@@ -1,26 +1,44 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Design tokens from docs/design.md section 3a: "G2 Professional", brand palette 3. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-ground: #f4f6f3;
+  --color-ink: #111113;
+  --color-muted: #52525b;
+  --color-line: #e4e4e7;
+  --color-code: #18181b;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-primary: #0e7c5a;
+  --color-primary-soft: #e2f4ec;
+  --color-primary-ink: #0a5a41;
+
+  --color-second: #ff7a1a;
+  --color-second-soft: #ffeddd;
+  --color-second-ink: #99400a;
+
+  --color-third: #2b6cb0;
+  --color-third-soft: #e4eef8;
+  --color-third-ink: #1e4e80;
+
+  --color-fail: #b91c1c;
+  --color-fail-soft: #fde8e8;
+
+  --radius-card: 16px;
+  --radius-control: 10px;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --shadow-float: 0 8px 30px rgb(17 17 19 / 0.1), 0 1px 3px rgb(17 17 19 / 0.06);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }

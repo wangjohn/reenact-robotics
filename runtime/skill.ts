@@ -175,7 +175,7 @@ export function importSkill(files: { skillMd: string; program: unknown; checks?:
 
 // --- store ---------------------------------------------------------------------
 
-const STORE_KEY = "reenact.skills.v1";
+export const STORE_KEY = "reenact.skills.v1";
 
 /** Skills are kept in the browser. Outside a browser the store is empty and writes are dropped. */
 export const skillStore = {

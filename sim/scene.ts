@@ -108,6 +108,13 @@ export class Scene {
     this.changed();
   }
 
+  /** An independent copy, for headless runs that must not disturb the view. */
+  clone(): Scene {
+    const copy = new Scene();
+    copy.state = structuredClone(this.state);
+    return copy;
+  }
+
   /** Move the racks and the reader to new, non-overlapping spots. */
   shuffle(seed: number): void {
     const rng = makeRng(seed);
