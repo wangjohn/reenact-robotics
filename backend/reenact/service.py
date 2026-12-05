@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import multiprocessing
 import threading
 import zlib
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -227,20 +228,23 @@ def rerun_simulation(sim_id: int) -> int:
         return start_simulation(row.skill_id, row.scene_id, kind=row.kind, initial_state=row.initial_state, **row.options)
 
 
+def _stress_run(job: tuple[str, str, float, int, bool]) -> tuple[bool, dict]:
+    skill, scene, noise, seed, checks = job
+    world = World(SceneSpec.model_validate_json(scene))
+    result = run_skill(SkillInput.model_validate_json(skill), world, verification=True, policy_noise=noise, seed=seed, checks_enabled=checks)
+    return checks, result.to_dict()["score"]
+
+
 def stress_test(skill_id: int, scene_id: int | None, *, policy_noise: float, runs: int = 10) -> dict:
-    """Run the skill many times with and without checks and count the goals met. Not recorded."""
+    """Run the skill many times with and without checks and count the goals met. Not recorded.
+    The runs are spread over worker processes, one per core."""
     with db.SessionLocal() as s:
         row = _get(s, db.Skill, skill_id, "skill")
-        skill, scene = skill_input(row), scene_spec(scene_id or row.scene_id)
-
-    def one(job: tuple[int, bool]) -> tuple[bool, dict]:
-        seed, checks = job
-        result = run_skill(skill, World(scene), verification=True, policy_noise=policy_noise, seed=seed, checks_enabled=checks)
-        return checks, result.to_dict()["score"]
-
+        skill, scene = skill_input(row).model_dump_json(by_alias=True), scene_spec(scene_id or row.scene_id).model_dump_json()
+    jobs = [(skill, scene, policy_noise, seed, checks) for seed in range(1, runs + 1) for checks in (True, False)]
     totals = {key: {"met": 0, "total": 0, "perfect_runs": 0} for key in ("with_checks", "without_checks")}
-    with ThreadPoolExecutor(max_workers=4) as pool:  # MuJoCo releases the interpreter lock while it steps
-        for checks, score in pool.map(one, [(seed, checks) for seed in range(1, runs + 1) for checks in (True, False)]):
+    with ProcessPoolExecutor(mp_context=multiprocessing.get_context("spawn")) as pool:
+        for checks, score in pool.map(_stress_run, jobs):
             bucket = totals["with_checks" if checks else "without_checks"]
             bucket["met"] += score["met"]
             bucket["total"] += score["total"]

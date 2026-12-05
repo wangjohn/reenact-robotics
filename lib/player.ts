@@ -8,23 +8,23 @@ import { api, type RunEvent, type Simulation } from "./api";
  * fetched as they are produced and shown at the run's own frame rate, so a live
  * run and a replay look the same.
  */
-export function useSimulationPlayer(simId: number | null, benchId: number | null) {
+export function useSimulationPlayer(simId: number | null, sceneId: number | null) {
   const poses = useRef<Float32Array | null>(null);
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [simulation, setSimulation] = useState<Simulation | null>(null);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // With nothing playing, show the bench at rest.
+  // With nothing playing, show the scene at rest.
   useEffect(() => {
-    if (simId !== null || benchId === null) return;
+    if (simId !== null || sceneId === null) return;
     let cancelled = false;
-    api.benchPose(benchId).then(
+    api.scenePose(sceneId).then(
       (pose) => !cancelled && (poses.current = pose),
       (e: Error) => !cancelled && setError(e.message),
     );
     return () => void (cancelled = true);
-  }, [simId, benchId]);
+  }, [simId, sceneId]);
 
   useEffect(() => {
     if (simId === null) return;

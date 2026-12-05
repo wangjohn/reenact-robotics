@@ -7,7 +7,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "Reenact",
-  description: "Teach a robot a bench task by showing it a video.",
+  description: "Teach a robot a tabletop task by showing it a video.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

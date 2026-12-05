@@ -1,11 +1,12 @@
 /** The browser's view of the backend. Types mirror backend/reenact/api.py. */
 
 export type Step = {
-  op: "pick" | "move_to" | "press" | "read" | "place" | "learned_skill" | "branch";
-  target?: string;
-  from?: string;
-  into?: string;
-  instruction?: string;
+  op: "pick" | "place" | "branch";
+  object?: string;
+  on?: string;
+  offset?: [number, number];
+  yaw?: number;
+  learned?: boolean;
   if?: string;
   then?: Step[];
   else?: Step[];
@@ -20,14 +21,16 @@ export type Skill = {
   description: string;
   intent: string;
   program: Program;
-  checks: { name: string; description: string }[];
+  goals: Goal[];
+  scene_id: number;
   evidence: { video?: string | null; prompt?: string; keyframes?: number[]; verdict?: string | null; taught_by?: string; session_id?: number };
   approved: boolean;
   session_id: number | null;
   files: Record<string, string>;
 };
 
-export type Bench = { id: number; name: string };
+export type Goal = { object: string; on: string; offset?: [number, number]; met?: boolean };
+export type Scene = { id: number; name: string; spec: { things: { name: string }[] } };
 
 export type RunEvent = {
   type: "item_start" | "step_start" | "step_ok" | "step_failed" | "escalate" | "recovery" | "item_done" | "item_skipped" | "stopped" | "completed";
@@ -41,21 +44,20 @@ export type RunEvent = {
   index?: number;
   total?: number;
   item?: string;
-  placed_in?: string | null;
   recovery?: string;
   source?: "policy" | "claude";
 };
 
-export type Score = { correct: number; returned: number; misplaced: number; total: number };
+export type Score = { met: number; total: number };
 
 export type Simulation = {
   id: number;
   skill_id: number;
-  bench_id: number | null;
+  scene_id: number;
   kind: "run" | "verification";
   status: "running" | "completed" | "stopped" | "failed";
-  options: { seed: number; policy_noise: number; dynamics: boolean; checks_enabled: boolean };
-  result: { status: string; reason: string | null; placed: unknown[]; skipped: string[]; score: Score } | null;
+  options: { seed: number; policy_noise: number; checks_enabled: boolean };
+  result: { status: string; reason: string | null; goals: Goal[]; skipped: string[]; score: Score } | null;
   fps: number;
   n_bodies: number;
   n_frames: number;
@@ -80,7 +82,7 @@ export type TeachingSession = {
   video_name: string | null;
   has_video: boolean;
   has_protocol: boolean;
-  bench_id: number;
+  scene_id: number | null;
   skill_id: number | null;
   keyframes: { t: number; image: string }[];
   log: LogEntry[];
@@ -97,7 +99,7 @@ export type SceneGeom = {
   rgba: number[];
   mesh: number | null;
 };
-export type SceneDescription = {
+export type SceneGeometry = {
   n_bodies: number;
   geoms: SceneGeom[];
   meshes: { vert_start: number; vert_count: number; face_start: number; face_count: number }[];
@@ -105,7 +107,8 @@ export type SceneDescription = {
   n_faces: number;
 };
 
-export type StressResult = { with_checks: Score; without_checks: Score; runs: number };
+export type StressScore = Score & { perfect_runs: number };
+export type StressResult = { with_checks: StressScore; without_checks: StressScore; runs: number };
 
 const PASSCODE_KEY = "reenact.passcode";
 export const getPasscode = () => (typeof localStorage === "undefined" ? "" : (localStorage.getItem(PASSCODE_KEY) ?? ""));
@@ -137,24 +140,26 @@ const post = <T>(path: string, body?: unknown) =>
 const floats = (path: string) => request(path).then(async (r) => new Float32Array(await r.arrayBuffer()));
 
 export const api = {
-  scene: () => json<SceneDescription>("/scene"),
-  meshes: () => request("/scene/meshes").then((r) => r.arrayBuffer()),
-  benches: () => json<Bench[]>("/benches"),
-  shuffleBench: () => post<Bench>("/benches/shuffle"),
-  benchPose: (id: number) => floats(`/benches/${id}/pose`),
+  scenes: () => json<Scene[]>("/scenes"),
+  shuffleScene: (id: number) => post<Scene>(`/scenes/${id}/shuffle`),
+  geometry: (id: number) => json<SceneGeometry>(`/scenes/${id}/geometry`),
+  meshes: (id: number) => request(`/scenes/${id}/meshes`).then((r) => r.arrayBuffer()),
+  scenePose: (id: number) => floats(`/scenes/${id}/pose`),
   skills: () => json<Skill[]>("/skills"),
   skill: (id: number) => json<Skill>(`/skills/${id}`),
   approve: (id: number) => post<Skill>(`/skills/${id}/approve`),
-  startSimulation: (body: { skill_id: number; bench_id?: number; policy_noise?: number; reader_silent?: boolean }) => post<Simulation>("/simulations", body),
+  startSimulation: (body: { skill_id: number; scene_id?: number; policy_noise?: number }) => post<Simulation>("/simulations", body),
   simulation: (id: number, afterEvent = 0) => json<Simulation>(`/simulations/${id}?after_event=${afterEvent}`),
   simulations: (skillId: number) => json<Simulation[]>(`/simulations?skill_id=${skillId}`),
   frames: (id: number, start = 0) => floats(`/simulations/${id}/frames?start=${start}`),
   stop: (id: number) => post(`/simulations/${id}/stop`),
   rerun: (id: number) => post<Simulation>(`/simulations/${id}/rerun`),
-  stress: (body: { skill_id: number; bench_id?: number; policy_noise: number; runs?: number }) => post<StressResult>("/stress", body),
+  stress: (body: { skill_id: number; scene_id?: number; policy_noise: number; runs?: number }) => post<StressResult>("/stress", body),
   createSession: (form: FormData) => json<TeachingSession>("/sessions", { method: "POST", body: form }),
   session: (id: number, after = 0) => json<TeachingSession>(`/sessions/${id}?after=${after}`),
   answer: (id: number, text: string) => post(`/sessions/${id}/answer`, { text }),
+  note: (id: number, text: string) => post(`/sessions/${id}/note`, { text }),
+  stopSession: (id: number) => post(`/sessions/${id}/stop`),
   // <img> and <video> cannot send a header, so the passcode goes in the query.
   sessionImage: (id: number, name: string) => `/api/sessions/${id}/images/${name}?passcode=${encodeURIComponent(getPasscode())}`,
   sessionVideo: (id: number) => `/api/sessions/${id}/video?passcode=${encodeURIComponent(getPasscode())}`,
