@@ -5,6 +5,13 @@ import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 import { Button, Card, inputClass } from "./ui";
 
+/** Where to go after signing in: the asked-for page if it is on this site, otherwise the front page. */
+function samePage(asked: string | null): string {
+  if (!asked || typeof window === "undefined") return "/";
+  const url = new URL(asked, window.location.origin);
+  return url.origin === window.location.origin ? url.pathname + url.search + url.hash : "/";
+}
+
 type Mode = "Sign in" | "Create account" | "Reset password" | "Choose a new password";
 
 /** Sign in or create an account with GitHub, Google or email. Also handles a forgotten password. */
@@ -12,8 +19,7 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
   const router = useRouter();
   const params = useSearchParams();
   const token = params.get("token"); // present when arriving from a password reset email
-  const asked = params.get("next") ?? "";
-  const next = /^\/(?![/\\])/.test(asked) ? asked : "/"; // a path on this site only, never another site
+  const next = samePage(params.get("next"));
   const [mode, setMode] = useState<Mode>(token ? "Choose a new password" : "Sign in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -40,7 +46,7 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
       const unverified = result.error.status === 403;
       setError(unverified ? "Confirm your email first. We just sent you a new link." : (result.error.message ?? "Something went wrong."));
     } else if (mode === "Sign in") router.push(next);
-    else if (mode === "Create account") setNotice(`We sent a link to ${email}. Open it to confirm your email and finish.`);
+    else if (mode === "Create account") setNotice(`We sent a link to ${email}. Open it to finish. Reenact is invite-only for now, so no link arrives unless this address was invited.`);
     else if (mode === "Reset password") setNotice(`If ${email} has an account, a reset link is on its way.`);
     else {
       setMode("Sign in");

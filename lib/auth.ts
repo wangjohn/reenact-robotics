@@ -2,7 +2,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { betterAuth } from "better-auth";
+import { betterAuth, getCurrentAdapter } from "better-auth";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { jwt, organization } from "better-auth/plugins";
 import { Pool } from "pg";
@@ -38,6 +39,12 @@ const github = provider(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET);
 const google = provider(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
 export const providers = { github: !!github, google: !!google };
 
+/** SIGNUP_ALLOWED lists who may create an account without an invitation: addresses, @domains, or * for anyone. */
+function mayJoin(email: string): boolean {
+  const allowed = (env.SIGNUP_ALLOWED ?? "").toLowerCase().split(",").map((entry) => entry.trim());
+  return allowed.some((entry) => entry === "*" || entry === email || (entry.startsWith("@") && email.endsWith(entry)));
+}
+
 /** The organization a token may name: the session's active one, but only while the user still belongs to it. */
 async function memberOrganization(userId: string, organizationId?: string | null): Promise<string | null> {
   if (!organizationId) return null;
@@ -70,6 +77,21 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
+        // Accounts are by invitation: the address must be listed in SIGNUP_ALLOWED or hold a pending invitation.
+        before: async (user, ctx) => {
+          const email = user.email.toLowerCase();
+          // Sign-up runs inside a database transaction, so ask for the adapter that is part of it.
+          const adapter = ctx && (await getCurrentAdapter(ctx.context.adapter));
+          const invitation = await adapter?.findOne<{ expiresAt: Date }>({
+            model: "invitation",
+            where: [
+              { field: "email", value: email },
+              { field: "status", value: "pending" },
+            ],
+          });
+          const invited = !!invitation && new Date(invitation.expiresAt) > new Date();
+          if (!invited && !mayJoin(email)) throw new APIError("FORBIDDEN", { message: "Reenact is invite-only for now. Ask for an invitation." });
+        },
         // Everyone gets a personal organization, so nobody starts in an empty state.
         after: async (user, ctx) => {
           if (!ctx) return;

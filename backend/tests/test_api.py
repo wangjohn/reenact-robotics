@@ -171,6 +171,16 @@ def test_starting_work_needs_a_signed_in_member(client, monkeypatch):
     assert client.post("/api/scenes/1/shuffle", headers=token(private)).status_code == 403
     assert client.post("/api/scenes/1/shuffle", headers=token(private, org="org-1")).status_code == 200
 
+    # A teaching session exists only for the organization that started it.
+    session = client.post("/api/sessions", data={"prompt": "Stack the blocks."}, headers=token(private, org="org-1")).json()
+    for path in ("", "/video", "/images/frame_0.jpg"):
+        assert client.get(f"/api/sessions/{session['id']}{path}", headers=token(private, org="org-2")).status_code == 404
+    for action in ("stop", "note", "answer"):
+        other = client.post(f"/api/sessions/{session['id']}/{action}", json={"text": "hi"}, headers=token(private, org="org-2"))
+        assert other.status_code == 404
+    assert client.get(f"/api/sessions/{session['id']}", headers=token(private, org="org-1")).status_code == 200
+    client.post(f"/api/sessions/{session['id']}/stop", headers=token(private, org="org-1"))
+
 
 def test_stress_refuses_a_scene_the_skill_does_not_fit(client):
     pen, stack = skill_named(client, "pen-to-tray"), skill_named(client, "stack-blocks")

@@ -44,7 +44,9 @@ To build the backend as a container: `docker build -f backend/Dockerfile -t reen
 
 Sign-in is [Better Auth](https://better-auth.com), configured in `lib/auth.ts` and served by this app
 at `/api/auth`. People sign up with GitHub, Google or email, get a personal organization, and can
-create others and invite people from `/organization`. `.env.example` lists every setting. Locally
+create others and invite people from `/organization`. Accounts are by invitation: an address can
+sign up only if it has a pending invitation or is listed in `SIGNUP_ALLOWED` (put your own address
+there to create the first account, or `*` locally). `.env.example` lists every setting. Locally
 nothing else is needed: accounts go in a SQLite file, GitHub and Google buttons stay hidden until
 their credentials are set, and emails (confirm, invite, reset) are printed to the `npm run dev` log.
 For a deployment set `AUTH_DATABASE_URL` to Postgres and `RESEND_API_KEY` to send real email.
@@ -54,8 +56,9 @@ keys (default `http://127.0.0.1:3000/api/auth/jwks`); `AUTH_DISABLED=1` turns th
 using the backend alone on your own machine. Reading scenes, skills and recorded runs stays public; starting anything, and every
 teaching-session route, needs a signed-in member of an organization. `proxy.ts` turns the sign-in
 cookie into a 15-minute signed token on each backend call, and the backend verifies it against the
-public keys at `/api/auth/jwks`. Work is not yet separated by organization, and there are no spend
-limits yet.
+public keys at `/api/auth/jwks`. A teaching session, with its video, is visible only to the
+organization that started it. Skills and runs are not yet separated by organization, and there are
+no spend limits yet.
 
 ## Check it
 

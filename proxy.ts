@@ -8,7 +8,10 @@ export async function proxy(request: NextRequest) {
   headers.delete("authorization"); // only a token made here is passed on
   // Reading scenes, skills and recorded runs is public, so only the calls the backend checks get a token.
   const checked = request.method !== "GET" || request.nextUrl.pathname.startsWith("/api/sessions");
-  if (checked && getSessionCookie(request)) {
+  // A page on another site must not be able to act as the signed-in visitor.
+  const site = request.headers.get("sec-fetch-site");
+  const ours = !site || site === "same-origin" || site === "none";
+  if (checked && ours && getSessionCookie(request)) {
     const made = await auth.api.getToken({ headers: request.headers }).catch(() => null);
     if (made) headers.set("authorization", `Bearer ${made.token}`);
   }

@@ -222,8 +222,23 @@ def _session_json(row: db.Session, after: int = 0) -> dict:
     }
 
 
+def _org(request: Request) -> str | None:
+    return getattr(request.state, "org", None)  # None only when AUTH_DISABLED=1
+
+
+def own_session(session_id: int, request: Request) -> None:
+    """A teaching session belongs to the organization that started it. To anyone else it does not exist."""
+    with db.SessionLocal() as s:
+        if service.get(s, db.Session, session_id, "session").org != _org(request):
+            raise service.NotFound("No such session")
+
+
+mine = [Depends(own_session)]
+
+
 @app.post("/api/sessions")
 def create_session(
+    request: Request,
     prompt: str = Form(""),
     scene_id: int | None = Form(None),
     skill_id: int | None = Form(None),
@@ -234,7 +249,7 @@ def create_session(
     """Start teaching. Without a scene, Claude builds one from the video. With skill_id and
     correction, reopen an existing skill for a change."""
     with db.SessionLocal() as s:
-        row = db.Session(prompt=prompt, correction=correction, scene_id=scene_id, base_skill_id=skill_id,
+        row = db.Session(org=_org(request), prompt=prompt, correction=correction, scene_id=scene_id, base_skill_id=skill_id,
                          protocol=protocol.file.read().decode("utf-8", "replace") if protocol else None)
         if scene_id:
             service.get(s, db.Scene, scene_id, "scene")
@@ -242,7 +257,7 @@ def create_session(
             skill = service.get(s, db.Skill, skill_id, "skill")
             row.scene_id = row.scene_id or skill.scene_id
             earlier = s.get(db.Session, skill.session_id or 0)
-            if earlier:
+            if earlier and earlier.org == row.org:
                 row.video_path, row.video_name, row.protocol = earlier.video_path, earlier.video_name, row.protocol or earlier.protocol
                 row.prompt = row.prompt or earlier.prompt
         s.add(row)
@@ -259,7 +274,7 @@ def create_session(
         return _session_json(row)
 
 
-@app.get("/api/sessions/{session_id}")
+@app.get("/api/sessions/{session_id}", dependencies=mine)
 def get_session(session_id: int, after: int = 0) -> dict:
     with db.SessionLocal() as s:
         return _session_json(service.get(s, db.Session, session_id, "session"), after)
@@ -269,7 +284,7 @@ class Answer(BaseModel):
     text: str = Field(min_length=1)
 
 
-@app.post("/api/sessions/{session_id}/answer")
+@app.post("/api/sessions/{session_id}/answer", dependencies=mine)
 def answer(session_id: int, body: Answer) -> dict:
     live = agent.live_sessions.get(session_id)
     if not live or not live.question:
@@ -279,7 +294,7 @@ def answer(session_id: int, body: Answer) -> dict:
     return {"ok": True}
 
 
-@app.post("/api/sessions/{session_id}/note")
+@app.post("/api/sessions/{session_id}/note", dependencies=mine)
 def note(session_id: int, body: Answer) -> dict:
     """Something the teacher wants changed while Claude is still working. Claude reads it at its next step."""
     live = agent.live_sessions.get(session_id)
@@ -289,7 +304,7 @@ def note(session_id: int, body: Answer) -> dict:
     return {"ok": True}
 
 
-@app.post("/api/sessions/{session_id}/stop")
+@app.post("/api/sessions/{session_id}/stop", dependencies=mine)
 def stop_session(session_id: int) -> dict:
     live = agent.live_sessions.get(session_id)
     if live:
@@ -298,7 +313,7 @@ def stop_session(session_id: int) -> dict:
     return {"stopping": live is not None}
 
 
-@app.get("/api/sessions/{session_id}/images/{name}")
+@app.get("/api/sessions/{session_id}/images/{name}", dependencies=mine)
 def session_image(session_id: int, name: str) -> FileResponse:
     path = db.DATA_DIR / "sessions" / str(session_id) / os.path.basename(name)
     if not path.is_file() or path.suffix != ".jpg":
@@ -306,7 +321,7 @@ def session_image(session_id: int, name: str) -> FileResponse:
     return FileResponse(path)
 
 
-@app.get("/api/sessions/{session_id}/video")
+@app.get("/api/sessions/{session_id}/video", dependencies=mine)
 def session_video(session_id: int) -> FileResponse:
     with db.SessionLocal() as s:
         row = service.get(s, db.Session, session_id, "session")

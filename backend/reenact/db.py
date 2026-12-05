@@ -89,6 +89,7 @@ class Session(Base):
 
     __tablename__ = "sessions"
     id: Mapped[int] = mapped_column(primary_key=True)
+    org: Mapped[str | None] = mapped_column(String(64), nullable=True)  # the organization that started it; only it may see it
     prompt: Mapped[str] = mapped_column(Text, default="")
     correction: Mapped[str | None] = mapped_column(Text, nullable=True)
     video_path: Mapped[str | None] = mapped_column(Text, nullable=True)
