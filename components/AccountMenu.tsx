@@ -26,7 +26,8 @@ export function AccountMenu() {
         className={`${controlClass} h-9 max-w-48`}
         aria-label="Organization"
         value={active}
-        onChange={(e) => void authClient.organization.setActive({ organizationId: e.target.value }).then(() => router.refresh())}
+        // Everything on screen belongs to the old organization, so load the page again in the new one.
+        onChange={(e) => void authClient.organization.setActive({ organizationId: e.target.value }).then(() => window.location.reload())}
       >
         {!active && <option value="">Choose organization</option>}
         {(organizations.data ?? []).map((org) => (

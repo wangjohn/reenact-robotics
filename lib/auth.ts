@@ -37,7 +37,6 @@ async function sendEmail(to: string, subject: string, text: string) {
 const provider = (id?: string, secret?: string) => (id && secret ? { clientId: id, clientSecret: secret } : undefined);
 const github = provider(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET);
 const google = provider(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
-export const providers = { github: !!github, google: !!google };
 
 /** SIGNUP_ALLOWED lists who may create an account without an invitation: addresses, @domains, or * for anyone. */
 function mayJoin(email: string): boolean {
@@ -134,10 +133,7 @@ export const auth = betterAuth({
     // A short-lived signed token that names the user and their organization, for the Python backend to verify.
     jwt({
       jwt: {
-        definePayload: async ({ user, session }) => ({
-          email: user.email,
-          org: await memberOrganization(user.id, session.activeOrganizationId),
-        }),
+        definePayload: async ({ user, session }) => ({ org: await memberOrganization(user.id, session.activeOrganizationId) }),
       },
     }),
     nextCookies(), // must stay last

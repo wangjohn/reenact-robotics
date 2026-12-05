@@ -234,7 +234,7 @@ def _session_json(row: db.Session, after: int = 0) -> dict:
 
 
 def own_session(session_id: int) -> None:
-    """Not found unless the session is this organization's. For the routes that do not read it themselves."""
+    """Not found unless the session is this organization's. For the routes that do not read the row themselves."""
     with db.SessionLocal() as s:
         service.get(s, db.Session, session_id, "session")
 
@@ -279,7 +279,7 @@ def create_session(
         return _session_json(row)
 
 
-@app.get("/api/sessions/{session_id}", dependencies=mine)
+@app.get("/api/sessions/{session_id}")
 def get_session(session_id: int, after: int = 0) -> dict:
     with db.SessionLocal() as s:
         return _session_json(service.get(s, db.Session, session_id, "session"), after)
@@ -326,7 +326,7 @@ def session_image(session_id: int, name: str) -> FileResponse:
     return FileResponse(path)
 
 
-@app.get("/api/sessions/{session_id}/video", dependencies=mine)
+@app.get("/api/sessions/{session_id}/video")
 def session_video(session_id: int) -> FileResponse:
     with db.SessionLocal() as s:
         row = service.get(s, db.Session, session_id, "session")

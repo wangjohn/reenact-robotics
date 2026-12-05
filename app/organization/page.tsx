@@ -50,14 +50,6 @@ export default function OrganizationPage() {
         </Link>
         <AccountMenu />
       </div>
-      {!session.isPending && !session.data && (
-        <p className="text-sm text-muted">
-          <Link href="/sign-in?next=/organization" className="font-medium text-primary hover:underline">
-            Sign in
-          </Link>{" "}
-          to see your organization.
-        </p>
-      )}
       {org && (
         <>
           <h1 className="text-2xl font-semibold">{org.name}</h1>
