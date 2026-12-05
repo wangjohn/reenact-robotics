@@ -68,7 +68,7 @@ function Working() {
           </Link>
         </div>
         <h1 className="text-xl font-semibold">
-          {!sessionId ? "Nothing in progress" : status === "ready" ? "Ready for you to review" : status === "stopped" ? "Stopped" : status === "error" ? "Something went wrong" : "Claude is working"}
+          {!sessionId ? "Nothing in progress" : status === "ready" ? "Ready for you to review" : status === "stopped" ? "Stopped" : status === "declined" ? "Claude could not learn a task from this" : status === "error" ? "Something went wrong" : "Claude is working"}
         </h1>
         {!sessionId && (
           <p className="text-sm text-muted">
