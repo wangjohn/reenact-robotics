@@ -1,0 +1,95 @@
+/** The component kit: the small pieces every screen is built from. */
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
+
+const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
+
+export function Logo() {
+  return (
+    <span className="flex items-center gap-2 text-[15px] font-semibold">
+      <span className="grid size-7 place-items-center rounded-lg bg-primary text-white">R</span>
+      Reenact
+    </span>
+  );
+}
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" };
+
+export function Button({ variant = "secondary", className, ...props }: ButtonProps) {
+  return (
+    <button
+      {...props}
+      className={cx(
+        "inline-flex h-11 items-center justify-center gap-2 rounded-control px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        variant === "primary" && "bg-primary text-white hover:bg-primary-ink",
+        variant === "secondary" && "border border-line bg-white text-ink hover:bg-ground",
+        variant === "ghost" && "text-muted hover:bg-ground hover:text-ink",
+        className,
+      )}
+    />
+  );
+}
+
+export function Card({ className, children, ...props }: HTMLAttributes<HTMLDivElement> & { children: ReactNode }) {
+  return (
+    <div {...props} className={cx("rounded-card border border-line bg-white", className)}>
+      {children}
+    </div>
+  );
+}
+
+const TAG = {
+  motion: "bg-primary-soft text-primary-ink",
+  learned: "bg-second-soft text-second-ink",
+  sensing: "bg-third-soft text-third-ink",
+  neutral: "bg-ground text-muted",
+} as const;
+
+export function Tag({ kind = "neutral", children }: { kind?: keyof typeof TAG; children: ReactNode }) {
+  return <span className={cx("rounded-md px-1.5 py-0.5 font-mono text-[11px]", TAG[kind])}>{children}</span>;
+}
+
+export function StatusPill({ tone, children }: { tone: "approved" | "pending"; children: ReactNode }) {
+  return (
+    <span
+      className={cx(
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+        tone === "approved" ? "bg-primary-soft text-primary-ink" : "bg-second-soft text-second-ink",
+      )}
+    >
+      <span className={cx("size-1.5 rounded-full", tone === "approved" ? "bg-primary" : "bg-second")} />
+      {children}
+    </span>
+  );
+}
+
+export function CodeBlock({ children }: { children: string }) {
+  return (
+    <pre className="overflow-x-auto rounded-control bg-code p-3 font-mono text-xs leading-relaxed text-zinc-100">
+      {children}
+    </pre>
+  );
+}
+
+export function Tabs<T extends string>({ value, options, onChange }: { value: T; options: readonly T[]; onChange: (v: T) => void }) {
+  return (
+    <div className="flex gap-5 border-b border-line" role="tablist">
+      {options.map((option) => (
+        <button
+          key={option}
+          role="tab"
+          aria-selected={option === value}
+          onClick={() => onChange(option)}
+          className={cx(
+            "-mb-px border-b-2 pb-2 text-sm font-medium",
+            option === value ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink",
+          )}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export const inputClass =
+  "w-full rounded-control border border-line bg-white px-3 text-sm placeholder:text-muted/70 focus:border-primary focus:outline-none";

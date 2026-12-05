@@ -1,0 +1,161 @@
+/** The browser's view of the backend. Types mirror backend/reenact/api.py. */
+
+export type Step = {
+  op: "pick" | "move_to" | "press" | "read" | "place" | "learned_skill" | "branch";
+  target?: string;
+  from?: string;
+  into?: string;
+  instruction?: string;
+  if?: string;
+  then?: Step[];
+  else?: Step[];
+  [key: string]: unknown;
+};
+export type Program = { for_each?: string; steps: Step[] };
+
+export type Skill = {
+  id: number;
+  name: string;
+  version: number;
+  description: string;
+  intent: string;
+  program: Program;
+  checks: { name: string; description: string }[];
+  evidence: { video?: string | null; prompt?: string; keyframes?: number[]; verdict?: string | null; taught_by?: string; session_id?: number };
+  approved: boolean;
+  session_id: number | null;
+  files: Record<string, string>;
+};
+
+export type Bench = { id: number; name: string };
+
+export type RunEvent = {
+  type: "item_start" | "step_start" | "step_ok" | "step_failed" | "escalate" | "recovery" | "item_done" | "item_skipped" | "stopped" | "completed";
+  frame: number;
+  path?: string;
+  op?: Step["op"];
+  attempt?: number;
+  attempts?: number;
+  detail?: string | null;
+  reason?: string;
+  index?: number;
+  total?: number;
+  item?: string;
+  placed_in?: string | null;
+  recovery?: string;
+  source?: "policy" | "claude";
+};
+
+export type Score = { correct: number; returned: number; misplaced: number; total: number };
+
+export type Simulation = {
+  id: number;
+  skill_id: number;
+  bench_id: number | null;
+  kind: "run" | "verification";
+  status: "running" | "completed" | "stopped" | "failed";
+  options: { seed: number; policy_noise: number; dynamics: boolean; checks_enabled: boolean };
+  result: { status: string; reason: string | null; placed: unknown[]; skipped: string[]; score: Score } | null;
+  fps: number;
+  n_bodies: number;
+  n_frames: number;
+  events: RunEvent[];
+  n_events: number;
+  created_at: string;
+};
+
+export type LogEntry = {
+  id: number;
+  kind: "note" | "thinking" | "tool" | "question" | "error" | "done";
+  text: string;
+  detail?: string;
+  status?: "running" | "ok" | "failed";
+  image?: string | null;
+};
+
+export type TeachingSession = {
+  id: number;
+  status: "working" | "ready" | "error";
+  prompt: string;
+  video_name: string | null;
+  has_video: boolean;
+  has_protocol: boolean;
+  bench_id: number;
+  skill_id: number | null;
+  keyframes: { t: number; image: string }[];
+  log: LogEntry[];
+  n_log: number;
+  question: { question: string; suggestions: string[] } | null;
+};
+
+export type SceneGeom = {
+  body: number;
+  type: "box" | "cylinder" | "capsule" | "sphere" | "mesh";
+  size: number[];
+  pos: number[];
+  quat: number[];
+  rgba: number[];
+  mesh: number | null;
+};
+export type SceneDescription = {
+  n_bodies: number;
+  geoms: SceneGeom[];
+  meshes: { vert_start: number; vert_count: number; face_start: number; face_count: number }[];
+  n_verts: number;
+  n_faces: number;
+};
+
+export type StressResult = { with_checks: Score; without_checks: Score; runs: number };
+
+const PASSCODE_KEY = "reenact.passcode";
+export const getPasscode = () => (typeof localStorage === "undefined" ? "" : (localStorage.getItem(PASSCODE_KEY) ?? ""));
+export const setPasscode = (value: string) => localStorage.setItem(PASSCODE_KEY, value);
+
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
+  const response = await fetch(`/api${path}`, { ...init, headers: { ...init.headers, "x-passcode": getPasscode() } });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const detail = body?.detail;
+    throw new Error(
+      response.status === 401
+        ? "Wrong or missing passcode."
+        : typeof detail === "string"
+          ? detail
+          : Array.isArray(detail)
+            ? detail.map((d) => (typeof d === "string" ? d : d.msg)).join("; ")
+            : response.status >= 500
+              ? "The backend is not reachable. Is it running?"
+              : `Request failed (${response.status})`,
+    );
+  }
+  return response;
+}
+
+const json = <T>(path: string, init?: RequestInit) => request(path, init).then((r) => r.json() as Promise<T>);
+const post = <T>(path: string, body?: unknown) =>
+  json<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+const floats = (path: string) => request(path).then(async (r) => new Float32Array(await r.arrayBuffer()));
+
+export const api = {
+  scene: () => json<SceneDescription>("/scene"),
+  meshes: () => request("/scene/meshes").then((r) => r.arrayBuffer()),
+  benches: () => json<Bench[]>("/benches"),
+  shuffleBench: () => post<Bench>("/benches/shuffle"),
+  benchPose: (id: number) => floats(`/benches/${id}/pose`),
+  skills: () => json<Skill[]>("/skills"),
+  skill: (id: number) => json<Skill>(`/skills/${id}`),
+  approve: (id: number) => post<Skill>(`/skills/${id}/approve`),
+  startSimulation: (body: { skill_id: number; bench_id?: number; policy_noise?: number; reader_silent?: boolean }) => post<Simulation>("/simulations", body),
+  simulation: (id: number, afterEvent = 0) => json<Simulation>(`/simulations/${id}?after_event=${afterEvent}`),
+  simulations: (skillId: number) => json<Simulation[]>(`/simulations?skill_id=${skillId}`),
+  frames: (id: number, start = 0) => floats(`/simulations/${id}/frames?start=${start}`),
+  stop: (id: number) => post(`/simulations/${id}/stop`),
+  rerun: (id: number) => post<Simulation>(`/simulations/${id}/rerun`),
+  stress: (body: { skill_id: number; bench_id?: number; policy_noise: number; runs?: number }) => post<StressResult>("/stress", body),
+  createSession: (form: FormData) => json<TeachingSession>("/sessions", { method: "POST", body: form }),
+  session: (id: number, after = 0) => json<TeachingSession>(`/sessions/${id}?after=${after}`),
+  answer: (id: number, text: string) => post(`/sessions/${id}/answer`, { text }),
+  // <img> and <video> cannot send a header, so the passcode goes in the query.
+  sessionImage: (id: number, name: string) => `/api/sessions/${id}/images/${name}?passcode=${encodeURIComponent(getPasscode())}`,
+  sessionVideo: (id: number) => `/api/sessions/${id}/video?passcode=${encodeURIComponent(getPasscode())}`,
+};

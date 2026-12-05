@@ -1,0 +1,344 @@
+"""The authoring loop. Claude gets tools and decides the order; every tool runs
+here on the server, beside the simulator. The transcript is append-only."""
+
+from __future__ import annotations
+
+import json
+import threading
+from dataclasses import dataclass, field
+
+import anthropic
+from pydantic import BaseModel, ValidationError
+
+from .. import db, service
+from ..runtime.executor import RecoverRequest, policy_recover, validate_program
+from ..runtime.skill import RECOVERIES, RECOVERY_LABELS, Recovery, SkillInput, skill_markdown
+from ..sim.bench import BenchSpec
+from ..sim.driver import REFERENCE
+from ..sim.world import World
+from ..viewer import CAMERAS, render
+from . import frames
+from .prompt import AGENT_SYSTEM, MODEL, RECOVER_SYSTEM, TOOLS
+
+MAX_TURNS = 40
+
+TOOL_LABELS = {
+    "sample_frames": "Picking keyframes from the video",
+    "look_at_frame": "Looking closely at a frame",
+    "read_document": "Reading the protocol",
+    "list_bench": "Looking at the bench",
+    "ask_teacher": "Asking you a question",
+    "write_skill": "Writing the skill",
+    "run_simulation": "Running it in simulation",
+    "compare_with_video": "Comparing with the video",
+}
+
+
+def client() -> anthropic.Anthropic:
+    return anthropic.Anthropic()
+
+
+def _text(value) -> dict:
+    return {"type": "text", "text": value if isinstance(value, str) else json.dumps(value, indent=2)}
+
+
+def _image(image) -> dict:
+    return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": frames.jpeg_b64(image)}}
+
+
+class ToolError(Exception):
+    pass
+
+
+@dataclass
+class LiveSession:
+    """The parts of a teaching session that only exist while it runs."""
+
+    question: dict | None = None
+    answer: str | None = None
+    answered: threading.Event = field(default_factory=threading.Event)
+    last_world: World | None = None
+
+
+live_sessions: dict[int, LiveSession] = {}
+
+
+class AgentSession:
+    def __init__(self, session_id: int):
+        self.id = session_id
+        self.live = live_sessions.setdefault(session_id, LiveSession())
+        with db.SessionLocal() as s:
+            row = s.get(db.Session, session_id)
+            self.prompt, self.correction = row.prompt, row.correction
+            self.video, self.video_name, self.protocol = row.video_path, row.video_name, row.protocol
+            self.bench_id, self.skill_id = row.bench_id, row.base_skill_id
+            self.bench = BenchSpec(**s.get(db.Bench, row.bench_id).spec)
+        self.dir = db.DATA_DIR / "sessions" / str(session_id)
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.keyframes: list[float] = []
+        self.images = 0
+
+    # --- the log the teacher watches ---------------------------------------------
+
+    def _update(self, **fields) -> None:
+        with db.SessionLocal() as s:
+            row = s.get(db.Session, self.id)
+            for key, value in fields.items():
+                setattr(row, key, value)
+            s.commit()
+
+    def log(self, kind: str, text: str, **extra) -> int:
+        with db.SessionLocal() as s:
+            row = s.get(db.Session, self.id)
+            entry = {"id": len(row.log) + 1, "kind": kind, "text": text, **extra}
+            row.log = [*row.log, entry]
+            s.commit()
+            return entry["id"]
+
+    def update_log(self, entry_id: int, **patch) -> None:
+        with db.SessionLocal() as s:
+            row = s.get(db.Session, self.id)
+            row.log = [{**e, **patch} if e["id"] == entry_id else e for e in row.log]
+            s.commit()
+
+    def save_image(self, image) -> str:
+        self.images += 1
+        name = f"image-{self.images}.jpg"
+        image.convert("RGB").save(self.dir / name, "JPEG", quality=82)
+        return name
+
+    @staticmethod
+    def views(world: World) -> list:
+        """Pictures of the world from each camera. Empty when the server has no OpenGL."""
+        return [image for image in (render(world, camera) for camera in CAMERAS) if image is not None]
+
+    # --- tools -------------------------------------------------------------------
+
+    def run_tool(self, name: str, args: dict) -> tuple[list[dict], str, str | None]:
+        """Returns (content for Claude, a short summary for the log, an image name for the log)."""
+        if name == "sample_frames":
+            if not self.video:
+                raise ToolError("No video was provided. Work from the teacher's prompt and the bench.")
+            picked = frames.sample_keyframes(self.video, int(args.get("max_frames") or 10))
+            names = [self.save_image(image) for _, image in picked]
+            self.keyframes = [round(t, 2) for t, _ in picked]
+            self._update(keyframes=[{"t": t, "image": n} for t, n in zip(self.keyframes, names)])
+            content = [block for t, image in picked for block in (_text(f"t = {t:.1f} s"), _image(image))]
+            return content, f"{len(picked)} keyframes", None
+        if name == "look_at_frame":
+            if not self.video:
+                raise ToolError("No video was provided.")
+            t, image = frames.frame_at(self.video, float(args["time_s"]))
+            return [_text(f"t = {t:.1f} s"), _image(image)], f"t = {t:.1f} s", self.save_image(image)
+        if name == "read_document":
+            if not self.protocol:
+                raise ToolError("No written protocol was uploaded.")
+            return [_text(self.protocol)], f"{len(self.protocol)} characters", None
+        if name == "list_bench":
+            return [_text({"bench": World(self.bench).describe(), "driver": REFERENCE})], "4 objects, driver limits", None
+        if name == "ask_teacher":
+            question = {"question": str(args["question"]), "suggestions": [str(a) for a in args.get("suggested_answers", [])]}
+            self.live.answered.clear()
+            self.live.question = question
+            self.live.answered.wait()
+            self.live.question = None
+            self.log("question", question["question"], detail=self.live.answer)
+            return [_text(f"The teacher answered: {self.live.answer}")], self.live.answer or "", None
+        if name == "write_skill":
+            try:
+                skill = SkillInput.model_validate(args)
+            except ValidationError as error:
+                problems = "\n".join(f"- {'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors())
+                raise ToolError(f"The skill is not valid:\n{problems}") from error
+            problems = validate_program(skill.program)
+            if problems:
+                raise ToolError("The program has problems:\n" + "\n".join(f"- {p}" for p in problems))
+            evidence = {"video": self.video_name, "prompt": self.prompt, "keyframes": self.keyframes, "session_id": self.id}
+            row = service.save_skill(skill, evidence=evidence, session_id=self.id)
+            self.skill_id = row.id
+            self._update(skill_id=row.id)
+            return [_text(f"Saved {row.name}, version {row.version}.")], f"{row.name} v{row.version}", None
+        if name == "run_simulation":
+            if not self.skill_id:
+                raise ToolError("There is no skill yet. Call write_skill first.")
+            sim_id = service.start_simulation(self.skill_id, self.bench_id, kind="verification", seed=7, dynamics=False, wait=True)
+            status = service.simulation_status(sim_id)
+            with db.SessionLocal() as s:
+                final = s.get(db.Simulation, sim_id).final_state
+            self.live.last_world = World.restore(final)
+            events = [json.dumps({k: v for k, v in e.items() if k not in ("frame", "t")}) for e in status["events"] if e["type"] != "step_start"]
+            result = status["result"]
+            views = self.views(self.live.last_world)
+            content = [_text({k: result[k] for k in ("status", "reason", "placed", "skipped")}), _text("Event log:\n" + "\n".join(events)),
+                       *[_image(v) for v in views]]
+            summary = f"{result['status']}: {len(result['placed'])} placed, {len(result['skipped'])} skipped (run {sim_id})"
+            return content, summary, self.save_image(views[0]) if views else None
+        if name == "compare_with_video":
+            if self.live.last_world is None:
+                raise ToolError("Run the simulation first.")
+            if not self.video:
+                raise ToolError("No video was provided, so there is no end state to compare with.")
+            _, last = frames.frame_at(self.video, float("inf"))
+            content = [_text("The simulated bench after the run, from the front and from above:"),
+                       *[_image(v) for v in self.views(self.live.last_world)]]
+            content += [_text("Last frame of the video:"), _image(last)]
+            return content, "simulation beside the video's last frame", self.save_image(last)
+        raise ToolError(f'Unknown tool "{name}"')
+
+    # --- the loop ----------------------------------------------------------------
+
+    def kickoff(self) -> str:
+        parts = [
+            f"The teacher gave a video: {self.video_name}." if self.video else "The teacher gave no video.",
+            "They also uploaded a written protocol." if self.protocol else "",
+            f"What they asked for:\n{self.prompt}" if self.prompt else "",
+        ]
+        if self.skill_id and self.correction:
+            with db.SessionLocal() as s:
+                skill = s.get(db.Skill, self.skill_id)
+                parts += [
+                    f"A skill already exists. Its SKILL.md:\n{skill_markdown(skill.name, skill.description, skill.intent)}",
+                    f"Its program.json:\n{json.dumps(skill.program, indent=2)}",
+                    f"The teacher reviewed it and wants this changed:\n{self.correction}",
+                ]
+        return "\n\n".join(p for p in parts if p)
+
+    def run(self) -> None:
+        try:
+            self._loop()
+        except anthropic.AuthenticationError:
+            self._fail("The server has no valid Anthropic credentials.")
+        except anthropic.RateLimitError:
+            self._fail("Rate limited by the Claude API. Wait a moment and try again.")
+        except anthropic.APIStatusError as error:
+            self._fail(f"Claude API error: {error.message}")
+        except anthropic.APIConnectionError:
+            self._fail("Could not reach the Claude API.")
+        except Exception as error:  # noqa: BLE001 - anything else is a bug; show it on the session, not in a dead thread
+            message = str(error)
+            if "api_key" in message or "auth_token" in message or "credentials" in message.lower():
+                message = "The server has no Anthropic credentials. Set ANTHROPIC_API_KEY."
+            self._fail(message)
+        finally:
+            live_sessions.pop(self.id, None)
+
+    def _fail(self, message: str) -> None:
+        self.log("error", message)
+        self._update(status="error")
+
+    def _loop(self) -> None:
+        api = client()
+        messages: list[dict] = [{"role": "user", "content": self.kickoff()}]
+        for _ in range(MAX_TURNS):
+            response = api.beta.messages.create(
+                model=MODEL,
+                max_tokens=16000,
+                system=AGENT_SYSTEM,
+                tools=TOOLS,
+                thinking={"type": "adaptive", "display": "summarized"},
+                output_config={"effort": "high"},
+                # If a safety classifier declines the request, the API re-runs it on a fallback model.
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+                cache_control={"type": "ephemeral"},
+                messages=messages,
+            )
+            messages.append({"role": "assistant", "content": response.content})
+            last_note = None
+            for block in response.content:
+                if block.type == "thinking" and block.thinking:
+                    self.log("thinking", block.thinking)
+                elif block.type == "text" and block.text.strip():
+                    last_note = block.text
+                    self.log("note", block.text)
+            if response.stop_reason == "refusal":
+                raise RuntimeError("Claude declined this request.")
+            if response.stop_reason == "max_tokens":
+                raise RuntimeError("Claude's reply was cut off. Try again.")
+
+            calls = [b for b in response.content if b.type == "tool_use"]
+            if not calls:
+                self._finish(last_note)
+                self._save_transcript(messages)
+                return
+            results = []
+            for call in calls:
+                entry = self.log("tool", TOOL_LABELS.get(call.name, call.name), detail=call.name, status="running")
+                try:
+                    content, summary, image = self.run_tool(call.name, dict(call.input))
+                    self.update_log(entry, status="ok", detail=summary, image=image)
+                    results.append({"type": "tool_result", "tool_use_id": call.id, "content": content})
+                except ToolError as error:
+                    self.update_log(entry, status="failed", detail=str(error))
+                    results.append({"type": "tool_result", "tool_use_id": call.id, "content": [_text(str(error))], "is_error": True})
+            messages.append({"role": "user", "content": results})
+            self._save_transcript(messages)
+        raise RuntimeError(f"Stopped after {MAX_TURNS} turns without finishing.")
+
+    def _finish(self, verdict: str | None) -> None:
+        if not self.skill_id:
+            self.log("done", "Finished without a skill")
+            self._update(status="error")
+            return
+        with db.SessionLocal() as s:
+            skill = s.get(db.Skill, self.skill_id)
+            skill.evidence = {**skill.evidence, "verdict": verdict}
+            s.commit()
+        self.log("done", "Ready for you to review")
+        self._update(status="ready")
+
+    def _save_transcript(self, messages: list[dict]) -> None:
+        """Keep the conversation for the record, without the image data."""
+
+        def strip(value):
+            if isinstance(value, BaseModel):
+                value = value.model_dump(exclude_none=True)
+            if isinstance(value, dict):
+                if value.get("type") == "image":
+                    return {"type": "image", "omitted": True}
+                return {k: strip(v) for k, v in value.items()}
+            if isinstance(value, list):
+                return [strip(v) for v in value]
+            return value
+
+        self._update(transcript=strip(messages))
+
+
+def start_session(session_id: int) -> None:
+    live_sessions[session_id] = LiveSession()
+    threading.Thread(target=AgentSession(session_id).run, daemon=True, name=f"session-{session_id}").start()
+
+
+# --- the one call at run time --------------------------------------------------
+
+
+class _Decision(BaseModel):
+    recovery: Recovery
+    reason: str
+
+
+def claude_recover(request: RecoverRequest) -> dict:
+    """Ask Claude to choose a recovery from the fixed list. Falls back to the fixed policy."""
+    try:
+        prompt = "\n\n".join([
+            f"SKILL.md:\n{skill_markdown(request.skill.name, request.skill.description, request.skill.intent)}",
+            f"Failed step:\n{json.dumps(request.step)}",
+            f"Why it failed: {request.reason}",
+            f"Current tube: {request.item}" if request.item else "",
+            f"Sensor state:\n{json.dumps(request.state)}",
+            "Allowed recoveries:\n" + "\n".join(f"- {r}: {RECOVERY_LABELS[r]}" for r in RECOVERIES),
+        ])
+        response = client().messages.parse(
+            model=MODEL,
+            max_tokens=4000,
+            system=RECOVER_SYSTEM,
+            output_config={"effort": "low"},
+            output_format=_Decision,
+            messages=[{"role": "user", "content": prompt}],
+        )
+        if response.stop_reason == "refusal" or response.parsed_output is None:
+            raise RuntimeError("no usable recovery")
+        return {**response.parsed_output.model_dump(), "source": "claude"}
+    except Exception:  # noqa: BLE001 - a run must never die because Claude was unreachable
+        fallback = policy_recover(request)
+        return {**fallback, "reason": f"{fallback['reason']} (Claude could not be reached; used the fixed policy.)"}

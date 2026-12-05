@@ -1,0 +1,115 @@
+"""Storage. SQLite by default; set DATABASE_URL for Postgres.
+
+Benches, skill versions, simulation runs (with their recordings) and teaching
+sessions are all saved, so a run can be replayed or re-run later.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import UTC, datetime
+from pathlib import Path
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    create_engine,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+
+DATA_DIR = Path(os.environ.get("REENACT_DATA_DIR", Path(__file__).resolve().parents[1] / "data"))
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Bench(Base):
+    __tablename__ = "benches"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    spec: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Skill(Base):
+    """One row per version of a skill. Editing a skill adds a row; it never changes one."""
+
+    __tablename__ = "skills"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    description: Mapped[str] = mapped_column(Text)
+    intent: Mapped[str] = mapped_column(Text)
+    program: Mapped[dict] = mapped_column(JSON)
+    checks: Mapped[list] = mapped_column(JSON)
+    evidence: Mapped[dict] = mapped_column(JSON, default=dict)
+    approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    session_id: Mapped[int | None] = mapped_column(ForeignKey("sessions.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Simulation(Base):
+    """One run of a skill on a bench: its inputs, event log, result and recording."""
+
+    __tablename__ = "simulations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    skill_id: Mapped[int] = mapped_column(ForeignKey("skills.id"), index=True)
+    bench_id: Mapped[int | None] = mapped_column(ForeignKey("benches.id"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(20), default="run")  # run | verification
+    initial_state: Mapped[dict] = mapped_column(JSON)  # World.snapshot() before the run
+    options: Mapped[dict] = mapped_column(JSON)  # seed, policy_noise, dynamics, checks_enabled
+    status: Mapped[str] = mapped_column(String(20), default="running")
+    result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    events: Mapped[list] = mapped_column(JSON, default=list)
+    final_state: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    fps: Mapped[float] = mapped_column(Float, default=30)
+    n_frames: Mapped[int] = mapped_column(Integer, default=0)
+    n_bodies: Mapped[int] = mapped_column(Integer, default=0)
+    frames: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)  # zlib float32 [frames, bodies, 7]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Session(Base):
+    """A teaching session: what the teacher gave and the agent's work on it."""
+
+    __tablename__ = "sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    prompt: Mapped[str] = mapped_column(Text, default="")
+    correction: Mapped[str | None] = mapped_column(Text, nullable=True)
+    video_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    video_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    protocol: Mapped[str | None] = mapped_column(Text, nullable=True)
+    bench_id: Mapped[int] = mapped_column(ForeignKey("benches.id"))
+    base_skill_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    skill_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="working")  # working | ready | error
+    log: Mapped[list] = mapped_column(JSON, default=list)
+    keyframes: Mapped[list] = mapped_column(JSON, default=list)  # times in seconds
+    transcript: Mapped[list] = mapped_column(JSON, default=list)  # messages, with image data removed
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+def make_engine(url: str | None = None):
+    url = url or os.environ.get("DATABASE_URL")
+    if not url:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        url = f"sqlite:///{DATA_DIR / 'reenact.db'}"
+    engine = create_engine(url, connect_args={"check_same_thread": False} if url.startswith("sqlite") else {})
+    Base.metadata.create_all(engine)
+    return engine
+
+
+engine = make_engine()
+SessionLocal = sessionmaker(engine, expire_on_commit=False)
