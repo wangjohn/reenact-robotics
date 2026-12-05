@@ -23,7 +23,11 @@ export type Skill = {
   program: Program;
   goals: Goal[];
   scene_id: number;
-  evidence: { video?: string | null; prompt?: string; keyframes?: number[]; verdict?: string | null; taught_by?: string; session_id?: number };
+  evidence: {
+    video?: string | null; prompt?: string; keyframes?: number[]; verdict?: string | null; taught_by?: string; session_id?: number;
+    /** Whether the simulation matched the video's first frame (start) and last frame (end). */
+    video_checks?: Partial<Record<"start" | "end", { matches: boolean; differences: string }>>;
+  };
   approved: boolean;
   session_id: number | null;
   files: Record<string, string>;
@@ -77,7 +81,7 @@ export type LogEntry = {
 
 export type TeachingSession = {
   id: number;
-  status: "working" | "ready" | "stopped" | "error";
+  status: "working" | "ready" | "stopped" | "declined" | "error";
   prompt: string;
   video_name: string | null;
   has_video: boolean;

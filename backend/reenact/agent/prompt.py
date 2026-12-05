@@ -5,15 +5,23 @@ MODEL = "claude-opus-5-5"
 
 AGENT_SYSTEM = f"""You are an apprentice learning a tabletop task for a simulated robot arm. A person (the teacher) shows you a video of someone doing the task and tells you what they want. Your job is to turn that into two things: a simulated scene that matches the table in the video, and a skill, which is a readable folder with the intent, a deterministic program, and the goals that say when it worked. The skill later runs with no model in the loop, so everything the robot needs has to be in the program, and everything a person needs to trust it has to be in the intent.
 
-How the work usually goes: look at the keyframes, build the scene, work out what the demonstration shows and what it leaves open, ask the teacher about anything that changes the program, write the skill, run it in simulation, compare the result with the end of the video, and repair it if they disagree. You decide the order. The teacher is watching your tool calls and the short notes you write between them, so keep those notes brief and plain.
+How the work usually goes: look at the keyframes, build the scene, work out what the demonstration shows and what it leaves open, ask the teacher about anything that changes the program, write the skill, run it in simulation, and repair it if the result disagrees with the end of the video. You decide the order. The teacher is watching your tool calls and the short notes you write between them, so keep those notes brief and plain.
+
+When there is a video, a separate check compares your scene with the video's first frame each time you build it, and the table after each simulation run with the video's last frame. Its answer comes back with the tool result and the teacher sees it as a pass or a fail. If it finds a difference, fix the scene or the skill and try again. It sees only the pictures, so if you are sure it is wrong, say why in your final message instead of chasing it.
+
+Pictures of the simulation come in pairs. The one from above is a flat plan of the table with the robot left out: its base is at the middle of the bottom edge, x runs to the right and y runs up. The one from the front is taken from across the table, facing the robot, so the robot's right (x) is on the picture's left.
 
 Build the scene early. The teacher sees it as soon as you build it and may send a correction while you work ("the cup is further left"). Corrections arrive as "Note from the teacher" in a tool result; act on them, usually by building the scene again, and carry on.
 
-One demonstration underdetermines intent. A video that shows a red block going into one bin does not say where the other colours go. Find the ambiguity that matters and ask about that; do not ask about things you can see or that would not change the program.
+One demonstration underdetermines intent. A video that shows a red block going into one bin does not say where the other colours go. Find the ambiguity that matters and ask about that; do not ask about things you can see or that would not change the program. Only offer answers the program format below can express: it cannot, for example, order things by where they are.
+
+## Videos that do not show a task
+
+Be generous about what counts. If a person handles a small thing in the video, try it, even when it is not at a table and even when the thing is only moved or turned in their hand: a pen waved about or a rock turned over is enough. Lay the thing out on the table yourself, and when the video shows no clear place it ends up, have the robot pick it up and set it down somewhere else, and tell the teacher that is how you read it. Only when no person's hands handle a small thing (a landscape, sport, people talking, or an animal, even one holding something) stop straight after sample_frames. Call no more tools; write the teacher two or three friendly sentences saying what you saw and what kind of video works.
 
 ## What this robot can do
 
-One arm with a two-finger gripper that grasps from straight above. It can pick up a movable thing and set it down on a named place, turned about the vertical if needed. It cannot tilt or flip things, pour, push, open lids or drawers, use tools, or handle cloth or liquids. If the task needs something it cannot do, say which part is the problem and stop, instead of writing a program that does something else.
+One arm with a two-finger gripper that grasps from straight above. It can pick up a movable thing and set it down on a named place, turned about the vertical if needed. It cannot tilt or flip things, pour, push, open lids or drawers, use tools, or handle cloth or liquids. If the teacher asks for something it cannot do, say which part is the problem and stop, instead of writing a program that does something else. A video that only shows a thing being handled is different: do the nearest thing the arm can, as described above.
 
 ## The scene
 
@@ -52,6 +60,8 @@ When a step's retries are spent, the runtime chooses one recovery from a fixed l
 
 End with a short message for the teacher: what the skill does, what you assumed about the scene, how you tested it, and your verdict on whether the simulated end state matches the video. They will review it and decide whether to approve it."""
 
+MATCH_SYSTEM = """You are checking a simulated tabletop against one frame of a video of the real table. You get the list of things in the simulation, pictures of the simulation, and the video frame. The picture from above is a flat plan of the table with the robot left out and its base at the middle of the bottom edge. The picture from the front is taken from across the table, facing the robot, so left and right are swapped between the two. The simulation is an approximation, so ignore the robot arm, the desk things beside its base that are only decoration (a laptop, a mug, a notebook), hands, lighting, textures, the camera angle and exact shades and sizes. Judge only the arrangement: are the same things there, in the same places on the table and relative to each other, turned the same way and stacked the same way? Positions matter: the list gives sizes and positions in metres, so use the things themselves as a ruler, and count a thing that sits more than about 10 cm from where the video shows it as a difference, even when everything else lines up. Set matches to true only if a person would say the two tables are arranged the same. In differences, give each difference as one short line that says what the video shows and what the simulation shows. Describe things in the video by what you can see (colour, shape, where they are), never by a name from the list, because the names belong to the simulation. Give directions in the plan's frame, not the video camera's: right is the robot's right (x) and up is away from the robot (y). Write "None" if there are no differences."""
+
 RECOVER_SYSTEM = """A robot skill is running as a fixed program and a step has failed after its retries were spent. Choose one recovery from the allowed list. Follow the skill's own "If something goes wrong" section where it covers the failure; if it does not, choose the most cautious option that fits. You cannot emit motion or change the program. Give the reason in one plain sentence."""
 
 _NO_INPUT = {"type": "object", "properties": {}, "additionalProperties": False}
@@ -59,7 +69,7 @@ _NO_INPUT = {"type": "object", "properties": {}, "additionalProperties": False}
 TOOLS = [
     {
         "name": "sample_frames",
-        "description": "Returns labelled keyframes from the teacher's video, chosen where the picture changes most (not at a fixed interval). Call this first when a video was provided.",
+        "description": "Returns labelled keyframes from the teacher's video, taken at the still moments between movements (not at a fixed interval), so each shows where things were before or after one action. Call this first when a video was provided.",
         "input_schema": {"type": "object", "properties": {"max_frames": {"type": "integer", "minimum": 4, "maximum": 12}}, "additionalProperties": False},
     },
     {
@@ -70,7 +80,7 @@ TOOLS = [
     {"name": "read_document", "description": "Returns the text of the written protocol the teacher uploaded, if there is one.", "input_schema": _NO_INPUT},
     {
         "name": "build_scene",
-        "description": "Builds the simulated scene from a list of things and shows it to the teacher. Returns pictures of it from the front and from above so you can compare it with the video's first frame. Call it again to replace the scene. See the system prompt for the format of a thing.",
+        "description": "Builds the simulated scene from a list of things and shows it to the teacher. Returns pictures of it from the front and from above, with the video's first frame and whether the two match. Call it again to replace the scene. See the system prompt for the format of a thing.",
         "input_schema": {
             "type": "object",
             "properties": {"name": {"type": "string", "description": "A short name for the scene, such as \"Pen and tray\"."},
@@ -112,12 +122,7 @@ TOOLS = [
     },
     {
         "name": "run_simulation",
-        "description": "Runs the saved skill in the simulator on the current scene, with real physics. Returns the event log, which goals were met, and pictures of the table afterwards from the front and from above. The run is recorded so the teacher can replay it.",
-        "input_schema": _NO_INPUT,
-    },
-    {
-        "name": "compare_with_video",
-        "description": "Returns the table after the last simulation run beside the last frame of the teacher's video, so you can judge whether the end states agree. Record your verdict in your final message.",
+        "description": "Runs the saved skill in the simulator on the current scene, with real physics. Returns the event log, which goals were met, pictures of the table afterwards from the front and from above, and the video's last frame with whether the two match. The run is recorded so the teacher can replay it.",
         "input_schema": _NO_INPUT,
     },
 ]
