@@ -9,7 +9,7 @@ WORKDIR /app/backend
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/ ./
-COPY skills/ /app/skills/
+COPY examples/ /app/examples/
 COPY public/look/ /app/public/look/
 RUN uv sync --frozen --no-dev && ./scripts/fetch_models.sh
 
