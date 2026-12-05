@@ -1,9 +1,9 @@
 # Reenact Robotics
 
-Teach a simulated robot a task from a video: Claude watches, asks questions, tests in simulation and
-writes a skill that then runs with no model in the loop. The backend (`backend/`, Python, FastAPI,
-MuJoCo) holds the simulator, executor, agent loop and storage. The frontend (repository root,
-Next.js) is three screens and a 3D viewer.
+This repo teaches a simulated robot a task from a video: Claude watches, asks questions, tests in
+simulation and writes code / skills that then run to perform that task. The backend (`backend/`,
+Python, FastAPI, MuJoCo) holds the simulator, executor, agent loop and storage. The frontend
+(repository root, Next.js) is three screens and a 3D viewer.
 
 Read [README.md](README.md) for the code layout and how to run both servers, and
 [docs/design.md](docs/design.md) for what the product is meant to be.
@@ -15,7 +15,7 @@ Read [README.md](README.md) for the code layout and how to run both servers, and
 - While iterating: `cd backend && uv run pytest -q tests/test_executor.py` for one test file, and
   `npm run typecheck` for the frontend.
 
-## Done means
+## PR checks needed to be ready to review
 
 - `make check` passes.
 - New behaviour has a test.
@@ -33,21 +33,3 @@ Read [README.md](README.md) for the code layout and how to run both servers, and
 - Keep it simple enough to understand in one read.
 - Keep pull requests small.
 - Add a dependency or a new abstraction only with a stated reason.
-
-<!-- BEGIN:nextjs-agent-rules -->
-
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
-
-<!-- BEGIN:nextjs-agent-upgrade -->
-
-## Next.js upgrade reminders
-
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
-
-<!-- END:nextjs-agent-upgrade -->
