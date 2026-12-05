@@ -164,6 +164,28 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
     assert "2 things, does not match the video's first frame" in details and "2 things, could not be checked against the video" in details
 
 
+def test_a_video_that_shows_no_task_ends_with_claudes_explanation(client, monkeypatch, tmp_path):
+    from test_frames import make_video
+
+    from reenact.agent import loop
+
+    script = [Reply(content=[Block(type="tool_use", id="1", name="sample_frames")]),
+              Reply(content=[Block(type="text", text="This video shows a gorilla, not a task.")], stop_reason="end_turn")]
+    calls = iter(script)
+    monkeypatch.setattr(loop, "client", lambda: SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=lambda **_: next(calls)))))
+    make_video(tmp_path / "gorilla.mp4")
+    with open(tmp_path / "gorilla.mp4", "rb") as video:
+        session = client.post("/api/sessions", data={"prompt": "Do what the video shows."}, files={"video": video}).json()
+    for _ in range(200):
+        state = client.get(f"/api/sessions/{session['id']}").json()
+        if state["status"] != "working":
+            break
+        time.sleep(0.05)
+    assert state["status"] == "declined" and state["scene_id"] is None and state["skill_id"] is None
+    assert [e["text"] for e in state["log"][-2:]] == ["This video shows a gorilla, not a task.", "Stopped without writing a skill"]
+    assert next(calls, None) is None  # no further calls to Claude
+
+
 def test_a_session_without_credentials_fails_cleanly(client, monkeypatch):
     for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
         monkeypatch.delenv(name, raising=False)

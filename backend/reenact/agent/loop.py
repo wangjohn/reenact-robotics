@@ -365,8 +365,8 @@ class AgentSession:
 
     def _finish(self, verdict: str | None) -> None:
         if not self.skill_id:
-            self.log("done", "Finished without a skill")
-            self._update(status="error")
+            self.log("done", "Stopped without writing a skill")  # Claude's last note says why
+            self._update(status="declined")
             return
         with db.SessionLocal() as s:
             skill = s.get(db.Skill, self.skill_id)
