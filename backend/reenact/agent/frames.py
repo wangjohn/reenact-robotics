@@ -1,10 +1,11 @@
 """Keyframes from a video. Claude receives sampled frames, not video. Frames are
-chosen where the picture changes most; uniform sampling is known to do badly here."""
+chosen at the still moments between movements; uniform sampling is known to do badly here."""
 
 from __future__ import annotations
 
 import base64
 import io
+import itertools
 
 import av
 import numpy as np
@@ -48,10 +49,11 @@ def frame_at(path: str, t: float, width: int = 1024) -> tuple[float, Image.Image
 
 
 def sample_keyframes(path: str, max_frames: int = 10, width: int = 768) -> list[tuple[float, Image.Image]]:
-    """The first frame, the last frame, and the moments of greatest change between them."""
-    total = max(duration(path), 0.1)
-    gap = total / 80  # look at about 80 candidates
-    candidates: list[tuple[float, Image.Image, float]] = []
+    """The first frame, the last frame, and one still moment between each burst of movement.
+    Still frames show where things ended up; a frame taken mid-movement is blurred and has a hand in the way."""
+    gap = max(duration(path), 0.1) / 80  # look at about 80 candidates
+    candidates: list[tuple[float, Image.Image]] = []
+    changes: list[float] = []  # how much each candidate differs from the one before
     previous, next_time = None, 0.0
     for time_s, frame in _decode(path):
         if time_s + 1e-6 < next_time:
@@ -59,19 +61,18 @@ def sample_keyframes(path: str, max_frames: int = 10, width: int = 768) -> list[
         next_time = time_s + gap
         image = frame.to_image()
         small = np.asarray(image.resize((64, 36)).convert("L"), dtype=np.float32)
-        change = float(np.abs(small - previous).mean()) if previous is not None else float("inf")
+        changes.append(float(np.abs(small - previous).mean()) if previous is not None else 0.0)
         previous = small
-        candidates.append((time_s, _fit(image, width), change))
+        candidates.append((time_s, _fit(image, width)))
     if not candidates:
         raise ValueError("The video has no frames")
-    last = candidates[-1]
-    candidates[-1] = (last[0], last[1], float("inf"))  # always keep the end state
 
-    min_gap = total / (max_frames * 2)
-    chosen: list[tuple[float, Image.Image]] = []
-    for time_s, image, _ in sorted(candidates, key=lambda c: -c[2]):
-        if len(chosen) >= max_frames:
-            break
-        if all(abs(time_s - c[0]) >= min_gap for c in chosen):
-            chosen.append((time_s, image))
-    return sorted(chosen, key=lambda c: c[0])
+    # The biggest bursts of movement, spaced apart. Anything under a tenth of the biggest is noise.
+    spacing = max(2, len(candidates) // (max_frames * 2))
+    noise = max(changes) / 10
+    bursts: list[int] = []
+    for i in sorted(range(len(candidates)), key=lambda i: -changes[i]):
+        if len(bursts) < max_frames - 1 and changes[i] > noise and all(abs(i - b) >= spacing for b in bursts):
+            bursts.append(i)
+    still = [min(range(a, b), key=lambda i: changes[i]) for a, b in itertools.pairwise(sorted(bursts))]
+    return [candidates[i] for i in sorted({0, *still, len(candidates) - 1})]
