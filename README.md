@@ -54,7 +54,8 @@ app/, components/, lib/   the three screens, the 3D viewer, the API client
 components/Cinematic.tsx  the Cinematic button: the same scene path traced, for stills
 components/look.tsx       how the 3D viewer looks: room lighting, shadows, surfaces, lens effects
 public/look/              the room photo, its light probe and wood textures (CC0, from Poly Haven)
-skills/<name>/            the five examples: each skill's files and the scene.json it was written for
+examples/<name>/          seed data: five example skills, each with the scene.json it was written for.
+                          Loaded into an empty database on first start; live skills are in the database
 ```
 
 ## Run it
