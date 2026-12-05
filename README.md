@@ -74,8 +74,23 @@ Frontend (Node 22):
 
 ```bash
 npm install
+cp .env.example .env.local         # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
+npm run auth:migrate               # creates the account tables, once and after auth changes
 npm run dev                        # http://localhost:3000, proxies /api to the backend
 ```
+
+### Accounts and organizations
+
+Sign-in is [Better Auth](https://better-auth.com), configured in `lib/auth.ts` and served by this app
+at `/api/auth`. People sign up with GitHub, Google or email, get a personal organization, and can
+create others and invite people from `/organization`. `.env.example` lists every setting. Locally
+nothing else is needed: accounts go in a SQLite file, GitHub and Google buttons stay hidden until
+their credentials are set, and emails (confirm, invite, reset) are printed to the `npm run dev` log.
+For a deployment set `AUTH_DATABASE_URL` to Postgres and `RESEND_API_KEY` to send real email.
+
+The Python backend does not check accounts yet. `GET /api/auth/token` returns a 15-minute signed
+token naming the user and their active organization, and `/api/auth/jwks` serves the public keys the
+backend will verify it with.
 
 Before opening a pull request, run `make check` from the repository root. It runs the same lint,
 tests, type check and build as CI.

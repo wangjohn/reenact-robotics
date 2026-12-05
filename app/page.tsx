@@ -3,6 +3,7 @@
 import { FileText, Film, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AccountMenu } from "@/components/AccountMenu";
 import { Button, Card, inputClass, Logo, StatusPill } from "@/components/ui";
 import { api, getPasscode, setPasscode } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
@@ -55,7 +56,10 @@ export default function ShowPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-10">
-      <Logo />
+      <div className="flex items-center justify-between">
+        <Logo />
+        <AccountMenu />
+      </div>
       <div>
         <h1 className="text-2xl font-semibold">Show the robot what to do</h1>
         <p className="mt-1 text-sm text-muted">Give it a video of someone doing a task on a table and say what you want. Claude builds the scene, asks if something is unclear, and tests its work in simulation.</p>
