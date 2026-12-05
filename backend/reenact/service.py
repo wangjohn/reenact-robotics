@@ -241,7 +241,11 @@ def stress_test(skill_id: int, scene_id: int | None, *, policy_noise: float, run
     The runs are spread over worker processes, one per core."""
     with db.SessionLocal() as s:
         row = get(s, db.Skill, skill_id, "skill")
-        skill, scene = skill_input(row).model_dump_json(by_alias=True), scene_spec(scene_id or row.scene_id).model_dump_json()
+        skill, scene = skill_input(row), scene_spec(scene_id or row.scene_id)
+    problems = validate_skill(skill, scene)
+    if problems:
+        raise Invalid("This skill does not fit this scene:\n" + "\n".join(f"- {p}" for p in problems))
+    skill, scene = skill.model_dump_json(by_alias=True), scene.model_dump_json()
     jobs = [(skill, scene, policy_noise, seed, checks) for seed in range(1, runs + 1) for checks in (True, False)]
     totals = {key: {"met": 0, "total": 0, "perfect_runs": 0} for key in ("with_checks", "without_checks")}
     with ProcessPoolExecutor(mp_context=multiprocessing.get_context("spawn")) as pool:

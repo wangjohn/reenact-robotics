@@ -19,3 +19,21 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T |
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { data, error, reload, set: setData };
 }
+
+/** Runs a button's work one at a time: `busy` while it runs, `error` if it throws. */
+export function useAction(): { busy: boolean; error: string | null; act: (work: () => Promise<void>) => Promise<void> } {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const act = async (work: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, error, act };
+}
