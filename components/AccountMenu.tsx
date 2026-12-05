@@ -17,14 +17,18 @@ export function AccountMenu() {
         Sign in
       </Link>
     );
+  const activeId = session.data.session.activeOrganizationId;
+  // The active organization, unless the person has since been removed from it.
+  const active = organizations.data?.find((org) => org.id === activeId)?.id ?? "";
   return (
     <div className="flex items-center gap-2 text-sm">
       <select
         className={`${controlClass} h-9 max-w-48`}
         aria-label="Organization"
-        value={session.data.session.activeOrganizationId ?? ""}
+        value={active}
         onChange={(e) => void authClient.organization.setActive({ organizationId: e.target.value }).then(() => router.refresh())}
       >
+        {!active && <option value="">Choose organization</option>}
         {(organizations.data ?? []).map((org) => (
           <option key={org.id} value={org.id}>
             {org.name}

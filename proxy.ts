@@ -6,7 +6,9 @@ import { auth } from "@/lib/auth";
 export async function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.delete("authorization"); // only a token made here is passed on
-  if (getSessionCookie(request)) {
+  // Reading scenes, skills and recorded runs is public, so only the calls the backend checks get a token.
+  const checked = request.method !== "GET" || request.nextUrl.pathname.startsWith("/api/sessions");
+  if (checked && getSessionCookie(request)) {
     const made = await auth.api.getToken({ headers: request.headers }).catch(() => null);
     if (made) headers.set("authorization", `Bearer ${made.token}`);
   }

@@ -161,12 +161,13 @@ def test_starting_work_needs_a_signed_in_member(client, monkeypatch):
     private = Ed25519PrivateKey.generate()
     monkeypatch.setenv("AUTH_JWKS_URL", "http://sign-in.test/jwks")
     monkeypatch.setattr(jwt.PyJWKClient, "get_signing_key_from_jwt", lambda *_: SimpleNamespace(key=private.public_key()))
-    token = lambda key, **claims: {"authorization": "Bearer " + jwt.encode({"sub": "user-1", **claims}, key, algorithm="EdDSA")}
+    token = lambda key, **claims: {"authorization": "Bearer " + jwt.encode({"sub": "user-1", "exp": time.time() + 60, **claims}, key, algorithm="EdDSA")}
 
     assert client.get("/api/skills").status_code == 200
     assert client.post("/api/scenes/1/shuffle").status_code == 401
     assert client.get("/api/sessions/1").status_code == 401
     assert client.post("/api/scenes/1/shuffle", headers=token(Ed25519PrivateKey.generate(), org="org-1")).status_code == 401
+    assert client.post("/api/scenes/1/shuffle", headers=token(private, org="org-1", exp=time.time() - 60)).status_code == 401
     assert client.post("/api/scenes/1/shuffle", headers=token(private)).status_code == 403
     assert client.post("/api/scenes/1/shuffle", headers=token(private, org="org-1")).status_code == 200
 

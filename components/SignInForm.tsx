@@ -12,7 +12,8 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
   const router = useRouter();
   const params = useSearchParams();
   const token = params.get("token"); // present when arriving from a password reset email
-  const next = params.get("next")?.startsWith("/") ? params.get("next")! : "/";
+  const asked = params.get("next") ?? "";
+  const next = /^\/(?![/\\])/.test(asked) ? asked : "/"; // a path on this site only, never another site
   const [mode, setMode] = useState<Mode>(token ? "Choose a new password" : "Sign in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");

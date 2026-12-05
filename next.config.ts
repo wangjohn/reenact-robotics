@@ -6,7 +6,8 @@ const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
 const nextConfig: NextConfig = {
   // Stop `next dev` from writing its own blocks into AGENTS.md.
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  // proxy.ts reads each backend call, and Next.js cuts bodies over 10 MB there unless told otherwise. Videos are bigger.
+  experimental: { agentUpgrade: false, proxyClientMaxBodySize: "200mb" },
   cacheComponents: true,
   devIndicators: false, // the development badge sat on top of the Review screen's bottom bar
   partialPrefetching: true,

@@ -38,6 +38,20 @@ const github = provider(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET);
 const google = provider(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
 export const providers = { github: !!github, google: !!google };
 
+/** The organization a token may name: the session's active one, but only while the user still belongs to it. */
+async function memberOrganization(userId: string, organizationId?: string | null): Promise<string | null> {
+  if (!organizationId) return null;
+  const { adapter } = await auth.$context;
+  const member = await adapter.findOne({
+    model: "member",
+    where: [
+      { field: "userId", value: userId },
+      { field: "organizationId", value: organizationId },
+    ],
+  });
+  return member ? organizationId : null;
+}
+
 export const auth = betterAuth({
   baseURL,
   database: database(),
@@ -48,6 +62,7 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: true,
+    sendOnSignIn: true, // signing in before confirming sends a fresh link
     autoSignInAfterVerification: true,
     sendVerificationEmail: ({ user, url }) => sendEmail(user.email, "Confirm your email for Reenact", `Confirm your email:\n${url}`),
   },
@@ -97,7 +112,10 @@ export const auth = betterAuth({
     // A short-lived signed token that names the user and their organization, for the Python backend to verify.
     jwt({
       jwt: {
-        definePayload: ({ user, session }) => ({ email: user.email, org: session.activeOrganizationId ?? null }),
+        definePayload: async ({ user, session }) => ({
+          email: user.email,
+          org: await memberOrganization(user.id, session.activeOrganizationId),
+        }),
       },
     }),
     nextCookies(), // must stay last

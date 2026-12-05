@@ -38,7 +38,7 @@ def require_member(request: Request) -> None:
     token = request.headers.get("authorization", "").removeprefix("Bearer ")
     try:
         key = _signing_keys(url).get_signing_key_from_jwt(token).key
-        claims = jwt.decode(token, key, algorithms=["EdDSA"], options={"verify_aud": False})
+        claims = jwt.decode(token, key, algorithms=["EdDSA"], options={"verify_aud": False, "require": ["exp", "sub"]})
     except jwt.PyJWTError as error:
         raise HTTPException(401, "Sign in to do this.") from error
     if not claims.get("org"):
