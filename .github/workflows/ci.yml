@@ -11,7 +11,11 @@ jobs:
       run:
         working-directory: backend
     steps:
+      # This repository uses SHA-256 object names, and checkout cannot fetch a pull request's
+      # merge commit by its hash here. Fetching the branch by name works.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref }}
       - uses: astral-sh/setup-uv@v5
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libosmesa6
       - run: uv sync
@@ -22,7 +26,11 @@ jobs:
   frontend:
     runs-on: ubuntu-latest
     steps:
+      # This repository uses SHA-256 object names, and checkout cannot fetch a pull request's
+      # merge commit by its hash here. Fetching the branch by name works.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
