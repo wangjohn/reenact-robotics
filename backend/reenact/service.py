@@ -27,7 +27,8 @@ class Invalid(Exception):
     """A request that cannot work, such as a skill that names things its scene does not have. A 422."""
 
 
-def _get(s, table, row_id: int, what: str):
+def get(s, table, row_id: int, what: str):
+    """The row with this id, or NotFound."""
     row = s.get(table, row_id) if row_id else None
     if row is None:
         raise NotFound(f"No such {what}")
@@ -62,13 +63,13 @@ def save_scene(scene: SceneSpec, name: str) -> db.Scene:
 
 def scene_spec(scene_id: int) -> SceneSpec:
     with db.SessionLocal() as s:
-        return SceneSpec(**_get(s, db.Scene, scene_id, "scene").spec)
+        return SceneSpec(**get(s, db.Scene, scene_id, "scene").spec)
 
 
 def shuffle_scene(scene_id: int, seed: int) -> db.Scene:
     """The same things in new places, saved as a new scene."""
     with db.SessionLocal() as s:
-        name = _get(s, db.Scene, scene_id, "scene").name.split(" (shuffled")[0]
+        name = get(s, db.Scene, scene_id, "scene").name.split(" (shuffled")[0]
     return save_scene(scene_spec(scene_id).shuffled(seed), f"{name} (shuffled {seed})")
 
 
@@ -147,10 +148,10 @@ def start_simulation(
     """Start a run in a background thread and return its id. With wait=True, return when it ends.
     Runs on the given scene, or on the scene the skill was written for."""
     with db.SessionLocal() as s:
-        skill_row = _get(s, db.Skill, skill_id, "skill")
+        skill_row = get(s, db.Skill, skill_id, "skill")
         skill, approved = skill_input(skill_row), skill_row.approved
         scene_id = scene_id or skill_row.scene_id
-        scene = SceneSpec(**_get(s, db.Scene, scene_id, "scene").spec)
+        scene = SceneSpec(**get(s, db.Scene, scene_id, "scene").spec)
     problems = validate_skill(skill, scene)
     if problems:
         raise Invalid("This skill does not fit this scene:\n" + "\n".join(f"- {p}" for p in problems))
@@ -196,7 +197,7 @@ def start_simulation(
 def simulation_status(sim_id: int, after_event: int = 0) -> dict:
     live = live_runs.get(sim_id)
     with db.SessionLocal() as s:
-        row = _get(s, db.Simulation, sim_id, "simulation")
+        row = get(s, db.Simulation, sim_id, "simulation")
         events = live.events if live else row.events
         return {
             "id": row.id, "skill_id": row.skill_id, "scene_id": row.scene_id, "kind": row.kind,
@@ -214,7 +215,7 @@ def simulation_frames(sim_id: int, start: int = 0) -> tuple[bytes, int]:
         frames = live.world.recording.frames[start:]
         return (np.stack(frames).astype(np.float32).tobytes() if frames else b""), len(frames)
     with db.SessionLocal() as s:
-        row = _get(s, db.Simulation, sim_id, "simulation")
+        row = get(s, db.Simulation, sim_id, "simulation")
         if row.frames is None:
             return b"", 0
         data = np.frombuffer(zlib.decompress(row.frames), np.float32).reshape(-1, row.n_bodies, 7)[start:]
@@ -224,7 +225,7 @@ def simulation_frames(sim_id: int, start: int = 0) -> tuple[bytes, int]:
 def rerun_simulation(sim_id: int) -> int:
     """Run again from a saved run's starting state, with the same seed and options."""
     with db.SessionLocal() as s:
-        row = _get(s, db.Simulation, sim_id, "simulation")
+        row = get(s, db.Simulation, sim_id, "simulation")
         return start_simulation(row.skill_id, row.scene_id, kind=row.kind, initial_state=row.initial_state, **row.options)
 
 
@@ -239,7 +240,7 @@ def stress_test(skill_id: int, scene_id: int | None, *, policy_noise: float, run
     """Run the skill many times with and without checks and count the goals met. Not recorded.
     The runs are spread over worker processes, one per core."""
     with db.SessionLocal() as s:
-        row = _get(s, db.Skill, skill_id, "skill")
+        row = get(s, db.Skill, skill_id, "skill")
         skill, scene = skill_input(row).model_dump_json(by_alias=True), scene_spec(scene_id or row.scene_id).model_dump_json()
     jobs = [(skill, scene, policy_noise, seed, checks) for seed in range(1, runs + 1) for checks in (True, False)]
     totals = {key: {"met": 0, "total": 0, "perfect_runs": 0} for key in ("with_checks", "without_checks")}

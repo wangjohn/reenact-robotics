@@ -47,12 +47,6 @@ def invalid(_: Request, error: service.Invalid) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, status_code=422)
 
 
-def _found(value):
-    if value is None:
-        raise HTTPException(404, "Not found")
-    return value
-
-
 @app.get("/api/health")
 def health() -> dict:
     return {"ok": True, "driver": REFERENCE, "recoveries": [{"id": r, "label": RECOVERY_LABELS[r]} for r in RECOVERIES]}
@@ -109,13 +103,13 @@ def list_skills() -> list[dict]:
 @app.get("/api/skills/{skill_id}")
 def get_skill(skill_id: int) -> dict:
     with db.SessionLocal() as s:
-        return service.skill_json(_found(s.get(db.Skill, skill_id)))
+        return service.skill_json(service.get(s, db.Skill, skill_id, "skill"))
 
 
 @app.get("/api/skills/{skill_id}/versions")
 def skill_versions(skill_id: int) -> list[dict]:
     with db.SessionLocal() as s:
-        row = _found(s.get(db.Skill, skill_id))
+        row = service.get(s, db.Skill, skill_id, "skill")
         rows = s.scalars(select(db.Skill).where(db.Skill.name == row.name).order_by(db.Skill.version.desc()))
         return [{"id": r.id, "version": r.version, "approved": r.approved, "created_at": r.created_at.isoformat()} for r in rows]
 
@@ -129,7 +123,7 @@ def create_skill(skill: SkillInput, scene_id: int) -> dict:
 @app.post("/api/skills/{skill_id}/approve")
 def approve_skill(skill_id: int) -> dict:
     with db.SessionLocal() as s:
-        row = _found(s.get(db.Skill, skill_id))
+        row = service.get(s, db.Skill, skill_id, "skill")
         row.approved = True
         s.commit()
         return service.skill_json(row)
@@ -162,7 +156,7 @@ def list_simulations(skill_id: int | None = None, limit: int = 50) -> list[dict]
     with db.SessionLocal() as s:
         query = select(db.Simulation).order_by(db.Simulation.id.desc()).limit(limit)
         if skill_id is not None:
-            name = _found(s.get(db.Skill, skill_id)).name
+            name = service.get(s, db.Skill, skill_id, "skill").name
             query = query.join(db.Skill, db.Skill.id == db.Simulation.skill_id).where(db.Skill.name == name)
         return [
             {"id": r.id, "skill_id": r.skill_id, "scene_id": r.scene_id, "kind": r.kind, "status": r.status,
@@ -186,7 +180,7 @@ def get_frames(sim_id: int, start: int = 0) -> Response:
 def simulation_image(sim_id: int, camera: str = "front") -> Response:
     """The end of a finished run, drawn by MuJoCo's own renderer."""
     with db.SessionLocal() as s:
-        row = _found(s.get(db.Simulation, sim_id))
+        row = service.get(s, db.Simulation, sim_id, "simulation")
     if row.final_state is None or camera not in viewer.CAMERAS:
         raise HTTPException(404, "No picture for this run yet.")
     image = viewer.render(World.restore(row.final_state), camera)
@@ -252,9 +246,9 @@ def create_session(
         row = db.Session(prompt=prompt, correction=correction, scene_id=scene_id, base_skill_id=skill_id,
                          protocol=protocol.file.read().decode("utf-8", "replace") if protocol else None)
         if scene_id:
-            _found(s.get(db.Scene, scene_id))
+            service.get(s, db.Scene, scene_id, "scene")
         if skill_id:  # carry the earlier session's video forward so Claude can look again
-            skill = _found(s.get(db.Skill, skill_id))
+            skill = service.get(s, db.Skill, skill_id, "skill")
             row.scene_id = row.scene_id or skill.scene_id
             earlier = s.get(db.Session, skill.session_id or 0)
             if earlier:
@@ -277,7 +271,7 @@ def create_session(
 @app.get("/api/sessions/{session_id}")
 def get_session(session_id: int, after: int = 0) -> dict:
     with db.SessionLocal() as s:
-        return _session_json(_found(s.get(db.Session, session_id)), after)
+        return _session_json(service.get(s, db.Session, session_id, "session"), after)
 
 
 class Answer(BaseModel):
@@ -324,7 +318,7 @@ def session_image(session_id: int, name: str) -> FileResponse:
 @app.get("/api/sessions/{session_id}/video")
 def session_video(session_id: int) -> FileResponse:
     with db.SessionLocal() as s:
-        row = _found(s.get(db.Session, session_id))
+        row = service.get(s, db.Session, session_id, "session")
     if not row.video_path or not os.path.isfile(row.video_path):
         raise HTTPException(404, "This session has no video.")
     return FileResponse(row.video_path)
