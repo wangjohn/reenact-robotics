@@ -100,6 +100,8 @@ class Block(BaseModel):
 class Reply(BaseModel):
     content: list[Block]
     stop_reason: str = "tool_use"
+    model: str = "scripted"
+    usage: Block = Block(type="usage")
 
 
 def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatch):
