@@ -1,0 +1,10 @@
+.git
+.github
+.next
+node_modules
+.env*
+**/.env*
+backend/.venv
+backend/data
+backend/models
+**/__pycache__

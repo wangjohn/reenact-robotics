@@ -6,6 +6,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # run by hand from the Actions tab to deploy main again
 
 jobs:
   backend:
@@ -44,3 +45,31 @@ jobs:
           cache: npm
       - run: npm ci
       - run: make check-frontend
+
+  # Puts main on the server once both checks pass. docs/deploy.md says how to set the server up.
+  # Skipped until the DEPLOY_HOST variable exists.
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_HOST != ''
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    concurrency: deploy # one deploy at a time
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" \
+            clone --depth 1 --branch main "https://github.com/$GITHUB_REPOSITORY" .
+      - name: Copy the code to the server and restart
+        env:
+          HOST: ${{ vars.DEPLOY_HOST }} # user@address
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519)
+          # The server keeps its own deploy/.env; rsync leaves it alone.
+          rsync -az --delete --exclude .git --exclude deploy/.env ./ "$HOST:reenact/"
+          ssh "$HOST" 'cd reenact/deploy && docker compose up -d --build --wait --remove-orphans && docker image prune -f'
