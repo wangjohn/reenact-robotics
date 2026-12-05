@@ -23,6 +23,7 @@ Colour = Literal["red", "green", "blue", "yellow", "orange", "purple", "black", 
 # Where thing centres may go: inside the arm's comfortable reach.
 AREA = {"x": (-0.4, 0.4), "y": (0.28, 0.66)}
 MARGIN = 0.02
+GRIPPER_OPENING = 0.06
 
 
 class Thing(BaseModel):
@@ -66,6 +67,8 @@ class SceneSpec(BaseModel):
                 raise ValueError(f"{t.name}: each size must be between 0.004 and 0.6 metres")
             if not (-0.55 <= t.pos[0] <= 0.55 and 0.2 <= t.pos[1] <= 0.75):
                 raise ValueError(f"{t.name}: position {t.pos} is off the table (x -0.55..0.55, y 0.2..0.75)")
+            if not t.fixed and min(t.size[:2]) > GRIPPER_OPENING:
+                raise ValueError(f"{t.name}: too wide to grasp. A movable thing must be at most {GRIPPER_OPENING} m across one way")
             if t.shape in ("bin", "cup") and not t.fixed:
                 raise ValueError(f"{t.name}: bins and cups must be fixed")
             if t.spots and not t.fixed:

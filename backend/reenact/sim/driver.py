@@ -106,8 +106,10 @@ class Driver:
             self._step()
         for _ in range(FPS):  # let the arm settle on the target
             if np.linalg.norm(self.position - target) < 0.002:
-                break
+                return
             self._step()
+        if np.linalg.norm(self.position - target) > 0.01:
+            raise DriverError("blocked", f"The arm could not get to {np.round(target, 3).tolist()}; something is in the way")
 
     def _step(self) -> None:
         self.world.advance(self._q, 1 / FPS)

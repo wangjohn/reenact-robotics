@@ -97,7 +97,7 @@ class Session(Base):
     scene_id: Mapped[int | None] = mapped_column(ForeignKey("scenes.id"), nullable=True)  # given, or built by Claude
     base_skill_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     skill_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    status: Mapped[str] = mapped_column(String(20), default="working")  # working | ready | error
+    status: Mapped[str] = mapped_column(String(20), default="working")  # working | ready | stopped | error
     log: Mapped[list] = mapped_column(JSON, default=list)
     keyframes: Mapped[list] = mapped_column(JSON, default=list)  # times in seconds
     transcript: Mapped[list] = mapped_column(JSON, default=list)  # messages, with image data removed

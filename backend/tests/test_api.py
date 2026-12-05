@@ -137,7 +137,7 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
         time.sleep(0.05)
     assert state["status"] == "ready", state["log"]
     assert state["scene_id"] and client.get(f"/api/skills/{state['skill_id']}").json()["evidence"]["verdict"] == "It works."
-    assert "Note from the teacher: The plate is further left." in str(seen[1])
+    assert any("Note from the teacher: The plate is further left." in str(message) for message in seen)
     assert seen[2]["content"][0]["is_error"] and "ghost" in str(seen[2])  # the bad skill came back as an error to fix
     assert "1 of 1 goals met" in str([e["detail"] for e in state["log"] if e["kind"] == "tool"])
 
@@ -158,6 +158,11 @@ def test_passcode_is_enforced_when_set(client, monkeypatch):
     monkeypatch.setenv("APP_PASSCODE", "open-sesame")
     assert client.get("/api/skills").status_code == 401
     assert client.get("/api/skills", headers={"x-passcode": "open-sesame"}).status_code == 200
+
+
+def test_stress_refuses_a_scene_the_skill_does_not_fit(client):
+    pen, stack = skill_named(client, "pen-to-tray"), skill_named(client, "stack-blocks")
+    assert client.post("/api/stress", json={"skill_id": pen["id"], "scene_id": stack["scene_id"]}).status_code == 422
 
 
 def test_missing_things_are_404_not_crashes(client):

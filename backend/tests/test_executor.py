@@ -87,6 +87,20 @@ def test_a_recovery_off_the_list_is_ignored():
     assert result.status == "stopped"
 
 
+def test_a_failed_pick_skips_that_item_and_leaves_the_others_alone():
+    """block_2 is out of reach. It is skipped; block_1, already in its bin, is not touched."""
+    things = [t.model_copy(update={"pos": (0.5, 0.74)}) if t.name == "block_2" else t for t in SORT_SCENE.things]
+    world = World(SceneSpec(things=things))
+    result = run_skill(SORT, world, verification=True)
+    assert result.status == "completed" and result.skipped == ["block_2"]
+    assert score(result) == {"met": 5, "total": 6} and world.is_on("block_1", "red_bin")
+
+
+def test_a_thing_too_wide_to_grasp_is_rejected():
+    with pytest.raises(ValidationError, match="too wide"):
+        SceneSpec(things=[Thing(name="slab", size=(0.2, 0.2, 0.05), pos=(0, 0.4))])
+
+
 def test_an_unapproved_skill_only_runs_as_verification():
     with pytest.raises(NotApproved):
         run_skill(STACK, World(STACK_SCENE))
