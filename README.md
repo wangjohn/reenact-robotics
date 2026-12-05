@@ -61,7 +61,6 @@ cd backend
 uv sync
 export ANTHROPIC_API_KEY=...       # or run `ant auth login`; needed only for teaching
 uv run uvicorn reenact.api:app --reload --port 8000
-uv run pytest                      # 23 tests
 ```
 
 Frontend (Node 22):
@@ -70,6 +69,9 @@ Frontend (Node 22):
 npm install
 npm run dev                        # http://localhost:3000, proxies /api to the backend
 ```
+
+Before opening a pull request, run `make check` from the repository root. It runs the same lint,
+tests, type check and build as CI.
 
 Without credentials everything except teaching works: open the `sort-samples` skill from the first
 screen, run it, shuffle the bench, replay saved runs, and open the stress test.
