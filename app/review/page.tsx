@@ -173,9 +173,9 @@ function Review() {
       )}
 
       <footer className="relative mt-auto p-4">
-        <Card className="flex flex-wrap items-center gap-2 p-2 shadow-float">
+        <Card className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 p-2 shadow-float">
           <form
-            className="flex min-w-64 flex-1 gap-2"
+            className="flex min-w-56 flex-1 gap-2 border-line sm:border-r sm:pr-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (correction.trim()) void requestChange();

@@ -5,6 +5,7 @@ const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  devIndicators: false, // the development badge sat on top of the Review screen's bottom bar
   partialPrefetching: true,
   turbopack: {
     rules: {
