@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { EvidencePanel, LogPanel, RunsPanel, SkillPanel, StressPanel } from "@/components/ReviewPanels";
-import { Button, Card, inputClass, Logo, StatusPill } from "@/components/ui";
+import { Button, Card, CardHeader, ErrorNote, inputClass, Logo, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
 import { statusLine } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
@@ -108,7 +108,7 @@ function Review() {
       </header>
 
       {(error || player.error) && (
-        <p className="relative mx-auto rounded-control bg-fail-soft px-3 py-2 text-sm text-fail shadow-float">{error ?? player.error}</p>
+        <ErrorNote className="relative mx-auto shadow-float">{error ?? player.error}</ErrorNote>
       )}
 
       {s.session_id && s.evidence.video && (
@@ -117,29 +117,29 @@ function Review() {
 
       <nav className="absolute top-20 right-4 flex flex-col gap-2" aria-label="Panels">
         {PANELS.map(({ name, icon: Icon }) => (
-          <button
+          <Button
             key={name}
             title={name}
             aria-label={name}
             aria-pressed={panel === name}
+            variant={panel === name ? "primary" : "secondary"}
+            size="icon"
+            className="shadow-float"
             onClick={() => setPanel(panel === name ? null : name)}
-            className={`grid size-11 place-items-center rounded-control border shadow-float ${
-              panel === name ? "border-primary bg-primary text-white" : "border-line bg-white text-muted hover:text-ink"
-            }`}
           >
             <Icon className="size-5" />
-          </button>
+          </Button>
         ))}
       </nav>
 
       {panel && (
         <Card className="absolute top-20 right-20 bottom-24 flex w-[380px] max-w-[calc(100vw-7rem)] flex-col overflow-hidden shadow-float">
-          <div className="flex items-center justify-between border-b border-line px-4 py-3">
-            <h2 className="text-sm font-semibold">{panel}</h2>
-            <button aria-label="Close" onClick={() => setPanel(null)} className="text-muted hover:text-ink">
+          <CardHeader>
+            <h2>{panel}</h2>
+            <Button variant="ghost" size="icon" aria-label="Close" className="-mr-3" onClick={() => setPanel(null)}>
               <X className="size-4" />
-            </button>
-          </div>
+            </Button>
+          </CardHeader>
           <div className="flex-1 overflow-y-auto p-4">
             {panel === "Skill" && <SkillPanel skill={s} runningPath={runningPath} lastGoals={running ? undefined : player.simulation?.result?.goals} />}
             {panel === "Evidence" && <EvidencePanel skill={s} />}

@@ -3,7 +3,7 @@
 import { FileText, Film, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Card, inputClass, Logo, StatusPill } from "@/components/ui";
+import { Button, Card, ErrorNote, inputClass, Logo, StatusPill } from "@/components/ui";
 import { api, getPasscode, setPasscode } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
 
@@ -122,7 +122,7 @@ export default function ShowPage() {
             {busy ? "Starting…" : "Teach"}
           </Button>
         </div>
-        {error && <p className="rounded-control bg-fail-soft px-3 py-2 text-sm text-fail">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
       </Card>
 
       <section className="flex flex-col gap-2">
@@ -145,7 +145,7 @@ export default function ShowPage() {
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium text-muted">Skills</h2>
         {skills.error ? (
-          <p className="rounded-control bg-fail-soft px-3 py-2 text-sm text-fail">{skills.error}</p>
+          <ErrorNote>{skills.error}</ErrorNote>
         ) : !skills.data ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : (

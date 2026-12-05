@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { StepRows } from "@/components/StepRows";
-import { Button, Card, CodeBlock, Tabs, Tag } from "@/components/ui";
+import { Button, Card, CodeBlock, ErrorNote, Tabs, Tag } from "@/components/ui";
 import { api, type Goal, type RunEvent, type Simulation, type Skill, type StressResult } from "@/lib/api";
 import { describeEvent } from "@/lib/describe";
 import { useAction } from "@/lib/hooks";
@@ -127,10 +127,10 @@ export function RunsPanel({ runs, current, onReplay, onRerun }: { runs: Simulati
             {run.result?.score && ` · ${run.result.score.met} of ${run.result.score.total} goals met`} · noise {run.options.policy_noise} · seed {run.options.seed}
           </p>
           <div className="mt-2 flex gap-2">
-            <Button className="h-9" disabled={run.status === "running"} onClick={() => onReplay(run.id)}>
+            <Button size="sm" disabled={run.status === "running"} onClick={() => onReplay(run.id)}>
               Replay
             </Button>
-            <Button className="h-9" disabled={run.status === "running"} onClick={() => onRerun(run.id)}>
+            <Button size="sm" disabled={run.status === "running"} onClick={() => onRerun(run.id)}>
               Run again from this start
             </Button>
           </div>
@@ -146,7 +146,7 @@ export function StressPanel(props: { skill: Skill; sceneId: number | null; noise
   const runMany = () => act(async () => setStats(await api.stress({ skill_id: props.skill.id, scene_id: props.sceneId ?? undefined, policy_noise: props.noise })));
   const percent = (n: number, total: number) => `${Math.round((100 * n) / total)}%`;
   return (
-    <div className="flex flex-col gap-5 text-sm">
+    <div className="flex flex-col gap-4 text-sm">
       <p className="text-xs text-muted">
         Steps tagged as learned are done by a simulated learned policy: a scripted stand-in for an action model such as π0, which lets go a little off target. The physics is real, so a bad placement can topple a stack. These numbers show the mechanism and say nothing about real action models.
       </p>
@@ -157,7 +157,7 @@ export function StressPanel(props: { skill: Skill; sceneId: number | null; noise
       <Button disabled={busy} onClick={() => void runMany()}>
         {busy ? "Running 10 times each way…" : "Run 10 times each way"}
       </Button>
-      {error && <p className="text-fail">{error}</p>}
+      {error && <ErrorNote>{error}</ErrorNote>}
       {stats && (
         <div className="grid grid-cols-2 gap-3">
           {(

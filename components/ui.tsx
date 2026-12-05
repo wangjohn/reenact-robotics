@@ -5,21 +5,22 @@ const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boo
 
 export function Logo() {
   return (
-    <span className="flex items-center gap-2 text-[15px] font-semibold">
-      <span className="grid size-7 place-items-center rounded-lg bg-primary text-white">R</span>
+    <span className="flex items-center gap-2 font-semibold">
+      <span className="grid size-7 place-items-center rounded-md bg-primary text-white">R</span>
       Reenact
     </span>
   );
 }
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" };
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost"; size?: "md" | "sm" | "icon" };
 
-export function Button({ variant = "secondary", className, ...props }: ButtonProps) {
+export function Button({ variant = "secondary", size = "md", className, ...props }: ButtonProps) {
   return (
     <button
       {...props}
       className={cx(
-        "inline-flex h-11 items-center justify-center gap-2 rounded-control px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center justify-center gap-2 rounded-control text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        size === "md" ? "h-11 px-4" : size === "sm" ? "h-9 px-3" : "size-11 shrink-0",
         variant === "primary" && "bg-primary text-white hover:bg-primary-ink",
         variant === "secondary" && "border border-line bg-white text-ink hover:bg-ground",
         variant === "ghost" && "text-muted hover:bg-ground hover:text-ink",
@@ -46,7 +47,7 @@ const TAG = {
 } as const;
 
 export function Tag({ kind = "neutral", children }: { kind?: keyof typeof TAG; children: ReactNode }) {
-  return <span className={cx("rounded-md px-1.5 py-0.5 font-mono text-[11px]", TAG[kind])}>{children}</span>;
+  return <span className={cx("rounded-md px-1.5 py-0.5 font-mono text-xs", TAG[kind])}>{children}</span>;
 }
 
 export function StatusPill({ tone, children }: { tone: "approved" | "pending"; children: ReactNode }) {
@@ -65,9 +66,23 @@ export function StatusPill({ tone, children }: { tone: "approved" | "pending"; c
 
 export function CodeBlock({ children }: { children: string }) {
   return (
-    <pre className="overflow-x-auto rounded-control bg-code p-3 font-mono text-xs leading-relaxed text-zinc-100">
+    <pre className="overflow-x-auto rounded-control bg-code p-3 font-mono text-xs leading-relaxed text-white">
       {children}
     </pre>
+  );
+}
+
+/** The title bar of a card. Put a button after the title to show it on the right. */
+export function CardHeader({ children }: { children: ReactNode }) {
+  return <div className="flex min-h-12 items-center justify-between gap-2 border-b border-line px-4 text-sm font-semibold">{children}</div>;
+}
+
+/** Something went wrong, said in one line. */
+export function ErrorNote({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <p role="alert" className={cx("rounded-control bg-fail-soft px-3 py-2 text-sm text-fail", className)}>
+      {children}
+    </p>
   );
 }
 
