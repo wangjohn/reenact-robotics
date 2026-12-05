@@ -10,14 +10,10 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
     steps:
       # This repository uses SHA-256 object names. actions/checkout creates a SHA-1 repository
       # and then cannot fetch from it, so clone the branch with git directly.
       - name: Check out
-        working-directory: ${{ github.workspace }}
         env:
           REF: ${{ github.head_ref || github.ref_name }}
           TOKEN: ${{ github.token }}
@@ -27,10 +23,7 @@ jobs:
             clone --depth 1 --branch "$REF" "https://github.com/$GITHUB_REPOSITORY" .
       - uses: astral-sh/setup-uv@v5
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libosmesa6
-      - run: uv sync
-      - run: ./scripts/fetch_models.sh
-      - run: uv run ruff check .
-      - run: uv run pytest -q
+      - run: make check-backend
 
   frontend:
     runs-on: ubuntu-latest
@@ -38,7 +31,6 @@ jobs:
       # This repository uses SHA-256 object names. actions/checkout creates a SHA-1 repository
       # and then cannot fetch from it, so clone the branch with git directly.
       - name: Check out
-        working-directory: ${{ github.workspace }}
         env:
           REF: ${{ github.head_ref || github.ref_name }}
           TOKEN: ${{ github.token }}
@@ -51,6 +43,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm run build
+      - run: make check-frontend
