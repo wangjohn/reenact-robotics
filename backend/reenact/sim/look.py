@@ -33,11 +33,11 @@ def dress(spec: mujoco.MjSpec, table: str) -> None:
         texture.data = image.tobytes()
         wood.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = "wood"
         wood.texuniform = True  # tile by metres, not once per face
-        wood.texrepeat = [1.25, 1.25]
+        wood.texrepeat = [1.5, 1.5]  # components/look.tsx uses the same number
     else:
         wood.rgba = [0.62, 0.45, 0.3, 1]
     geom = spec.geom(table)
-    geom.material, geom.rgba = "wood", [1, 1, 1, 1]
+    geom.material, geom.rgba = "wood", [0.5, 0.5, 0.5, 1]  # the default colour, which lets the material decide
 
     for material in spec.materials:  # the arm: painted metal and plastic, slightly glossy
         if material.name != "wood":

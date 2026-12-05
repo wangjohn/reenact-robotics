@@ -110,7 +110,7 @@ export default function BenchScene({ poses, interactive = true }: { poses: RefOb
   if (!loaded) return <div className="grid h-full place-items-center text-sm text-muted">Loading the bench…</div>;
 
   return (
-    <Canvas camera={{ position: [0.75, 0.8, -1.55], fov: 38 }} dpr={[1, 2]} shadows>
+    <Canvas camera={{ position: [0.75, 0.8, -1.55], fov: 38 }} dpr={[1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
       <Lighting />
       {/* The simulator is z-up; three.js is y-up. */}
       <group rotation={[-Math.PI / 2, 0, 0]}>
