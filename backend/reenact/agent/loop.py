@@ -51,6 +51,9 @@ class ToolError(Exception):
     pass
 
 
+ToolResult = tuple[list[dict], str, str | None]
+
+
 class Stopped(Exception):
     """The teacher pressed Stop."""
 
@@ -126,91 +129,103 @@ class AgentSession:
 
     # --- tools -------------------------------------------------------------------
 
-    def run_tool(self, name: str, args: dict) -> tuple[list[dict], str, str | None]:
-        """Returns (content for Claude, a short summary for the log, an image name for the log)."""
-        if name == "sample_frames":
-            if not self.video:
-                raise ToolError("No video was provided. Work from the teacher's prompt and the scene.")
-            picked = frames.sample_keyframes(self.video, int(args.get("max_frames") or 10))
-            names = [self.save_image(image) for _, image in picked]
-            self.keyframes = [round(t, 2) for t, _ in picked]
-            self._update(keyframes=[{"t": t, "image": n} for t, n in zip(self.keyframes, names)])
-            content = [block for t, image in picked for block in (_text(f"t = {t:.1f} s"), _image(image))]
-            return content, f"{len(picked)} keyframes", None
-        if name == "look_at_frame":
-            if not self.video:
-                raise ToolError("No video was provided.")
-            t, image = frames.frame_at(self.video, float(args["time_s"]))
-            return [_text(f"t = {t:.1f} s"), _image(image)], f"t = {t:.1f} s", self.save_image(image)
-        if name == "read_document":
-            if not self.protocol:
-                raise ToolError("No written protocol was uploaded.")
-            return [_text(self.protocol)], f"{len(self.protocol)} characters", None
-        if name == "build_scene":
-            try:
-                scene = SceneSpec.model_validate({"things": args.get("things")})
-                world = World(scene)
-            except (ValidationError, ValueError) as error:
-                raise ToolError(f"The scene is not valid:\n{error}") from error
-            self.scene_id = service.save_scene(scene, str(args.get("name") or "Scene from video")).id
-            self._update(scene_id=self.scene_id)
-            views = self.views(world)
-            again = " The skill was written for the old scene: call write_skill again." if self.skill_id else ""
-            return [_text(f"Built.{again} The scene from the front and from above:"), *map(_image, views)], f"{len(scene.things)} things", self.save_image(views[0]) if views else None
-        if name == "look_at_scene":
-            world = World(self.scene())
-            return [_text({"things": world.describe(), "driver": REFERENCE}), *map(_image, self.views(world))], f"{len(world.scene.things)} things", None
-        if name == "ask_teacher":
-            question = {"question": str(args["question"]), "suggestions": [str(a) for a in args.get("suggested_answers", [])]}
-            self.live.answered.clear()
-            self.live.question = question
-            self.live.answered.wait()
-            self.live.question = None
-            if self.live.stop.is_set():
-                raise Stopped
-            self.log("question", question["question"], detail=self.live.answer)
-            return [_text(f"The teacher answered: {self.live.answer}")], self.live.answer or "", None
-        if name == "write_skill":
-            try:
-                skill = SkillInput.model_validate(args)
-                evidence = {"video": self.video_name, "prompt": self.prompt, "keyframes": self.keyframes, "session_id": self.id}
-                row = service.save_skill(skill, self.scene_id if self.scene() else 0, evidence=evidence, session_id=self.id)
-            except ValidationError as error:
-                problems = "\n".join(f"- {'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors())
-                raise ToolError(f"The skill is not valid:\n{problems}") from error
-            except service.Invalid as error:
-                raise ToolError(f"The skill does not fit the scene:\n{error}") from error
-            self.skill_id, self.skill_scene = row.id, self.scene_id
-            self._update(skill_id=row.id)
-            return [_text(f"Saved {row.name}, version {row.version}.")], f"{row.name} v{row.version}", None
-        if name == "run_simulation":
-            if not self.skill_id:
-                raise ToolError("There is no skill yet. Call write_skill first.")
-            if self.skill_scene != self.scene_id:
-                raise ToolError("The skill has not been saved for the current scene. Call write_skill first.")
-            sim_id = service.start_simulation(self.skill_id, self.scene_id, kind="verification", seed=7, wait=True)
-            status = service.simulation_status(sim_id)
-            with db.SessionLocal() as s:
-                final = s.get(db.Simulation, sim_id).final_state
-            self.live.last_world = World.restore(final)
-            events = [json.dumps({k: v for k, v in e.items() if k not in ("frame", "t")}) for e in status["events"] if e["type"] != "step_start"]
-            result = status["result"]
-            views = self.views(self.live.last_world)
-            content = [_text({k: result[k] for k in ("status", "reason", "goals", "skipped")}), _text("Event log:\n" + "\n".join(events)),
-                       *map(_image, views)]
-            summary = f"{result['status']}: {result['score']['met']} of {result['score']['total']} goals met (run {sim_id})"
-            return content, summary, self.save_image(views[0]) if views else None
-        if name == "compare_with_video":
-            if self.live.last_world is None:
-                raise ToolError("Run the simulation first.")
-            if not self.video:
-                raise ToolError("No video was provided, so there is no end state to compare with.")
-            _, last = frames.frame_at(self.video, float("inf"))
-            content = [_text("The simulated table after the run, from the front and from above:"),
-                       *[_image(v) for v in self.views(self.live.last_world)]]
-            content += [_text("Last frame of the video:"), _image(last)]
-            return content, "simulation beside the video's last frame", self.save_image(last)
-        raise ToolError(f'Unknown tool "{name}"')
+    # Each tool returns (content for Claude, a short summary for the log, an image name for the log).
+
+    def run_tool(self, name: str, args: dict) -> ToolResult:
+        if name not in TOOL_LABELS:
+            raise ToolError(f'Unknown tool "{name}"')
+        return getattr(self, f"tool_{name}")(args)
+
+    def tool_sample_frames(self, args: dict) -> ToolResult:
+        if not self.video:
+            raise ToolError("No video was provided. Work from the teacher's prompt and the scene.")
+        picked = frames.sample_keyframes(self.video, int(args.get("max_frames") or 10))
+        names = [self.save_image(image) for _, image in picked]
+        self.keyframes = [round(t, 2) for t, _ in picked]
+        self._update(keyframes=[{"t": t, "image": n} for t, n in zip(self.keyframes, names)])
+        content = [block for t, image in picked for block in (_text(f"t = {t:.1f} s"), _image(image))]
+        return content, f"{len(picked)} keyframes", None
+
+    def tool_look_at_frame(self, args: dict) -> ToolResult:
+        if not self.video:
+            raise ToolError("No video was provided.")
+        t, image = frames.frame_at(self.video, float(args["time_s"]))
+        return [_text(f"t = {t:.1f} s"), _image(image)], f"t = {t:.1f} s", self.save_image(image)
+
+    def tool_read_document(self, args: dict) -> ToolResult:
+        if not self.protocol:
+            raise ToolError("No written protocol was uploaded.")
+        return [_text(self.protocol)], f"{len(self.protocol)} characters", None
+
+    def tool_build_scene(self, args: dict) -> ToolResult:
+        try:
+            scene = SceneSpec.model_validate({"things": args.get("things")})
+            world = World(scene)
+        except (ValidationError, ValueError) as error:
+            raise ToolError(f"The scene is not valid:\n{error}") from error
+        self.scene_id = service.save_scene(scene, str(args.get("name") or "Scene from video")).id
+        self._update(scene_id=self.scene_id)
+        views = self.views(world)
+        again = " The skill was written for the old scene: call write_skill again." if self.skill_id else ""
+        return [_text(f"Built.{again} The scene from the front and from above:"), *map(_image, views)], f"{len(scene.things)} things", self.save_image(views[0]) if views else None
+
+    def tool_look_at_scene(self, args: dict) -> ToolResult:
+        world = World(self.scene())
+        return [_text({"things": world.describe(), "driver": REFERENCE}), *map(_image, self.views(world))], f"{len(world.scene.things)} things", None
+
+    def tool_ask_teacher(self, args: dict) -> ToolResult:
+        question = {"question": str(args["question"]), "suggestions": [str(a) for a in args.get("suggested_answers", [])]}
+        self.live.answered.clear()
+        self.live.question = question
+        self.live.answered.wait()
+        self.live.question = None
+        if self.live.stop.is_set():
+            raise Stopped
+        self.log("question", question["question"], detail=self.live.answer)
+        return [_text(f"The teacher answered: {self.live.answer}")], self.live.answer or "", None
+
+    def tool_write_skill(self, args: dict) -> ToolResult:
+        try:
+            skill = SkillInput.model_validate(args)
+            evidence = {"video": self.video_name, "prompt": self.prompt, "keyframes": self.keyframes, "session_id": self.id}
+            row = service.save_skill(skill, self.scene_id if self.scene() else 0, evidence=evidence, session_id=self.id)
+        except ValidationError as error:
+            problems = "\n".join(f"- {'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors())
+            raise ToolError(f"The skill is not valid:\n{problems}") from error
+        except service.Invalid as error:
+            raise ToolError(f"The skill does not fit the scene:\n{error}") from error
+        self.skill_id, self.skill_scene = row.id, self.scene_id
+        self._update(skill_id=row.id)
+        return [_text(f"Saved {row.name}, version {row.version}.")], f"{row.name} v{row.version}", None
+
+    def tool_run_simulation(self, args: dict) -> ToolResult:
+        if not self.skill_id:
+            raise ToolError("There is no skill yet. Call write_skill first.")
+        if self.skill_scene != self.scene_id:
+            raise ToolError("The skill has not been saved for the current scene. Call write_skill first.")
+        sim_id = service.start_simulation(self.skill_id, self.scene_id, kind="verification", seed=7, wait=True)
+        status = service.simulation_status(sim_id)
+        with db.SessionLocal() as s:
+            final = s.get(db.Simulation, sim_id).final_state
+        self.live.last_world = World.restore(final)
+        events = [json.dumps({k: v for k, v in e.items() if k not in ("frame", "t")}) for e in status["events"] if e["type"] != "step_start"]
+        result = status["result"]
+        views = self.views(self.live.last_world)
+        content = [_text({k: result[k] for k in ("status", "reason", "goals", "skipped")}), _text("Event log:\n" + "\n".join(events)),
+                   *map(_image, views)]
+        summary = f"{result['status']}: {result['score']['met']} of {result['score']['total']} goals met (run {sim_id})"
+        return content, summary, self.save_image(views[0]) if views else None
+
+    def tool_compare_with_video(self, args: dict) -> ToolResult:
+        if self.live.last_world is None:
+            raise ToolError("Run the simulation first.")
+        if not self.video:
+            raise ToolError("No video was provided, so there is no end state to compare with.")
+        _, last = frames.frame_at(self.video, float("inf"))
+        content = [_text("The simulated table after the run, from the front and from above:"),
+                   *[_image(v) for v in self.views(self.live.last_world)]]
+        content += [_text("Last frame of the video:"), _image(last)]
+        return content, "simulation beside the video's last frame", self.save_image(last)
 
     # --- the loop ----------------------------------------------------------------
 
