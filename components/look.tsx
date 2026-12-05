@@ -67,9 +67,8 @@ const PHOTO_HEIGHT = 1.5; // how high above the floor the room photo was taken
 
 /** The photographed room around the table. Its floor is projected flat, so the table stands on it. */
 function Room() {
-  const photo = useTexture("/look/room_4k.jpg");
+  const photo = useTexture("/look/room_4k.jpg", (texture) => void (texture.colorSpace = THREE.SRGBColorSpace));
   const room = useMemo(() => {
-    photo.colorSpace = THREE.SRGBColorSpace;
     const mesh = new GroundedSkybox(photo, PHOTO_HEIGHT, 30);
     mesh.position.y = FLOOR + PHOTO_HEIGHT;
     mesh.rotation.y = ROOM_TURN;
