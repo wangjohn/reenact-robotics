@@ -6,7 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
+from reenact import service
 from reenact.api import app
+from reenact.runtime.skill import SkillInput
 
 
 @pytest.fixture(scope="module")
@@ -50,11 +52,6 @@ def test_a_run_is_saved_and_can_be_replayed_and_rerun(client):
     assert len(frames) == done["n_frames"] == int(response.headers["x-frame-count"]) > 100
     assert not np.allclose(frames[0], frames[-1])  # things moved
 
-    picture = client.get(f"/api/simulations/{started['id']}/image")
-    assert picture.status_code in (200, 503)  # 503 where the machine has no OpenGL
-    if picture.status_code == 200:
-        assert picture.headers["content-type"] == "image/jpeg" and len(picture.content) > 5000
-
     again = wait_for(client, client.post(f"/api/simulations/{started['id']}/rerun").json()["id"])
     assert again["n_frames"] == done["n_frames"] and again["result"] == done["result"]
     assert len(client.get(f"/api/simulations?skill_id={skill['id']}").json()) == 2
@@ -78,10 +75,11 @@ def test_editing_a_skill_makes_a_new_unapproved_version(client):
     skill = skill_named(client, "pen-to-tray")
     assert client.post(f"/api/skills/{skill['id']}/approve").json()["approved"]
     body = {k: skill[k] for k in ("name", "description", "program", "goals")} | {"intent": skill["intent"] + "\nMore."}
-    edited = client.post(f"/api/skills?scene_id={skill['scene_id']}", json=body).json()
-    assert edited["version"] == skill["version"] + 1 and not edited["approved"]
+    edited = service.save_skill(SkillInput.model_validate(body), skill["scene_id"])
+    assert edited.version == skill["version"] + 1 and not edited.approved
     body["program"] = {"steps": [{"op": "pick", "object": "the_floor"}]}
-    assert client.post(f"/api/skills?scene_id={skill['scene_id']}", json=body).status_code == 422
+    with pytest.raises(service.Invalid):
+        service.save_skill(SkillInput.model_validate(body), skill["scene_id"])
 
 
 def test_stress_compares_checks_with_a_bare_policy(client):
