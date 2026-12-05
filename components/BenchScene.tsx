@@ -116,7 +116,7 @@ export default function BenchScene({ poses, interactive = true }: { poses: RefOb
 
   return (
     <div className="relative h-full">
-      <Canvas camera={{ position: [0.75, 0.8, -1.55], fov: 38 }} dpr={[1, 2]} shadows="soft">
+      <Canvas camera={{ position: [0.75, 0.8, -1.55], fov: 38 }} dpr={[1, 2]} shadows>
         <Lighting traced={cinematic} />
         {/* The simulator is z-up; three.js is y-up. */}
         <group rotation={[-Math.PI / 2, 0, 0]}>
