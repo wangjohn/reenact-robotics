@@ -141,12 +141,13 @@ class World:
             self.recording.frames.append(np.hstack([self.data.xpos, self.data.xquat]).astype(np.float32))
 
     def arm_contacts(self) -> list[str]:
-        """Names of the table or fixed things the gripper is touching. Any touch counts: the gripper never needs to."""
+        """Names of the table or fixed things the arm or gripper is touching. Any touch counts:
+        the robot never needs to. (Its base is bolted to the table, so that one is left out.)"""
         m, d = self.model, self.data
         hits = []
         for c in d.contact[: d.ncon]:
             bodies = {m.body(m.geom_bodyid[g]).name for g in (c.geom1, c.geom2)}
-            if c.dist < 0 and bodies & {"robot/gripper", "robot/finger_left", "robot/finger_right"}:
+            if c.dist < 0 and any(b.startswith("robot/") and b != "robot/base" for b in bodies):
                 hits += [b if b != "world" else "table" for b in bodies if b == "world" or self.scene.thing(b)]
         return hits
 

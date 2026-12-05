@@ -77,7 +77,7 @@ export type LogEntry = {
 
 export type TeachingSession = {
   id: number;
-  status: "working" | "ready" | "error";
+  status: "working" | "ready" | "stopped" | "error";
   prompt: string;
   video_name: string | null;
   has_video: boolean;
@@ -98,6 +98,7 @@ export type SceneGeom = {
   quat: number[];
   rgba: number[];
   mesh: number | null;
+  material: string | null;
 };
 export type SceneGeometry = {
   n_bodies: number;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type RunEvent, type Simulation } from "./api";
 
 /**
@@ -11,7 +11,7 @@ import { api, type RunEvent, type Simulation } from "./api";
 export function useSimulationPlayer(simId: number | null, sceneId: number | null) {
   const poses = useRef<Float32Array | null>(null);
   const [events, setEvents] = useState<RunEvent[]>([]);
-  const [simulation, setSimulation] = useState<Simulation | null>(null);
+  const [simulation, setSimulation] = useState<Simulation | null>(null); // the run being shown: its scene and, once it ends, its goals
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,6 +41,7 @@ export function useSimulationPlayer(simId: number | null, sceneId: number | null
       while (!cancelled && !finished) {
         try {
           const status = await api.simulation(simId, all.length);
+          if (!cancelled) setSimulation(status);
           stride = status.n_bodies * 7;
           fps = status.fps;
           all = [...all, ...status.events];
@@ -52,7 +53,6 @@ export function useSimulationPlayer(simId: number | null, sceneId: number | null
             joined.set(more, frames.length);
             frames = joined;
           }
-          if (!cancelled) setSimulation(status);
           finished = status.status !== "running" && frames.length / stride >= status.n_frames;
         } catch (e) {
           if (!cancelled) setError((e as Error).message);
@@ -83,7 +83,6 @@ export function useSimulationPlayer(simId: number | null, sceneId: number | null
 
     // Starting a run resets what is on screen; this is the subscription's setup.
     setEvents([]); // eslint-disable-line react-hooks/set-state-in-effect
-    setSimulation(null);
     setError(null);
     setPlaying(true);
     void poll();
@@ -91,8 +90,7 @@ export function useSimulationPlayer(simId: number | null, sceneId: number | null
     return () => void (cancelled = true);
   }, [simId]);
 
-  const clearError = useCallback(() => setError(null), []);
-  return { poses, events, simulation, playing, error, clearError };
+  return { poses, events, simulation: simulation?.id === simId ? simulation : null, playing, error };
 }
 
 /** Playback speed relative to simulated time. */

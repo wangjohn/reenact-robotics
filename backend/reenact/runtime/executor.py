@@ -116,7 +116,7 @@ class _Run:
         try:
             items = [t.name for t in self.world.scene.group(parse_for_each(program))] if program.for_each else [None]
             for index, item in enumerate(items):
-                self.item = item
+                self.item, self.carrying = item, None
                 if item:
                     self.emit("item_start", item=item, index=index, total=len(items))
                 try:
@@ -168,9 +168,9 @@ class _Run:
             name = self.item if step.object == "item" else step.object
             if name is None:
                 raise StepFailure('"item" only means something inside a for_each')
-            self.picked_from = w.position(name)[:2]
+            where = w.position(name)[:2]
             d.pick(name)
-            self.carrying = name
+            self.carrying, self.picked_from = name, where
             return name
 
         name = self.carrying
@@ -184,6 +184,7 @@ class _Run:
         d.place(let_go_at, step.yaw, drop_from=w.position(target.name)[2] + w.half_height(target.name) if into else None)
         if self.checks and name and not w.is_on(name, step.on, step.offset or (0.0, 0.0)):
             raise StepFailure(f"{name} did not end up on {step.on}")
+        self.carrying = None  # it is where it belongs; a later recovery must not touch it
         return f"{name} on {step.on}"
 
     def escalate(self, step, path, reason) -> None:
@@ -204,10 +205,12 @@ class _Run:
         recovery = decision.get("recovery") if decision.get("recovery") in RECOVERIES else "stop"
         self.emit("recovery", recovery=recovery, reason=decision.get("reason", ""), source=decision.get("source", "claude"))
         try:
-            if recovery == "return_and_skip" and self.carrying:
-                if self.world.held != self.carrying:
-                    self.driver.pick(self.carrying)
-                self.driver.place(self.picked_from)
+            if recovery == "return_and_skip":
+                if self.carrying:
+                    if self.world.held != self.carrying:
+                        self.driver.pick(self.carrying)
+                    self.driver.place(self.picked_from)
+                    self.carrying = None
                 if self.item:
                     raise _SkipItem(decision.get("reason") or reason)
             elif recovery == "retry":  # one more try; if it fails again the run stops, it does not loop

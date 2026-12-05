@@ -54,6 +54,10 @@ class ToolError(Exception):
 ToolResult = tuple[list[dict], str, str | None]
 
 
+class Stopped(Exception):
+    """The teacher pressed Stop."""
+
+
 @dataclass
 class LiveSession:
     """The parts of a teaching session that only exist while it runs."""
@@ -80,6 +84,7 @@ class AgentSession:
             self.scene_id, self.skill_id = row.scene_id, row.base_skill_id
         self.dir = db.DATA_DIR / "sessions" / str(session_id)
         self.dir.mkdir(parents=True, exist_ok=True)
+        self.skill_scene: int | None = None  # the scene the current skill was saved for
         self.keyframes: list[float] = []
         self.images = 0
 
@@ -161,7 +166,8 @@ class AgentSession:
         self.scene_id = service.save_scene(scene, str(args.get("name") or "Scene from video")).id
         self._update(scene_id=self.scene_id)
         views = self.views(world)
-        return [_text("Built. The scene from the front and from above:"), *map(_image, views)], f"{len(scene.things)} things", self.save_image(views[0]) if views else None
+        again = " The skill was written for the old scene: call write_skill again." if self.skill_id else ""
+        return [_text(f"Built.{again} The scene from the front and from above:"), *map(_image, views)], f"{len(scene.things)} things", self.save_image(views[0]) if views else None
 
     def tool_look_at_scene(self, args: dict) -> ToolResult:
         world = World(self.scene())
@@ -173,6 +179,8 @@ class AgentSession:
         self.live.question = question
         self.live.answered.wait()
         self.live.question = None
+        if self.live.stop.is_set():
+            raise Stopped
         self.log("question", question["question"], detail=self.live.answer)
         return [_text(f"The teacher answered: {self.live.answer}")], self.live.answer or "", None
 
@@ -186,13 +194,15 @@ class AgentSession:
             raise ToolError(f"The skill is not valid:\n{problems}") from error
         except service.Invalid as error:
             raise ToolError(f"The skill does not fit the scene:\n{error}") from error
-        self.skill_id = row.id
+        self.skill_id, self.skill_scene = row.id, self.scene_id
         self._update(skill_id=row.id)
         return [_text(f"Saved {row.name}, version {row.version}.")], f"{row.name} v{row.version}", None
 
     def tool_run_simulation(self, args: dict) -> ToolResult:
         if not self.skill_id:
             raise ToolError("There is no skill yet. Call write_skill first.")
+        if self.skill_scene != self.scene_id:
+            raise ToolError("The skill has not been saved for the current scene. Call write_skill first.")
         sim_id = service.start_simulation(self.skill_id, self.scene_id, kind="verification", seed=7, wait=True)
         status = service.simulation_status(sim_id)
         with db.SessionLocal() as s:
@@ -232,6 +242,7 @@ class AgentSession:
                 parts += [
                     f"A skill already exists. Its SKILL.md:\n{skill_markdown(skill.name, skill.description, skill.intent)}",
                     f"Its program.json:\n{json.dumps(skill.program, indent=2)}",
+                    f"Its goals:\n{json.dumps(skill.goals, indent=2)}",
                     f"The teacher reviewed it and wants this changed:\n{self.correction}",
                 ]
         return "\n\n".join(p for p in parts if p)
@@ -239,6 +250,9 @@ class AgentSession:
     def run(self) -> None:
         try:
             self._loop()
+        except Stopped:
+            self.log("done", "Stopped")
+            self._update(status="stopped")
         except anthropic.AuthenticationError:
             self._fail("The server has no valid Anthropic credentials.")
         except anthropic.RateLimitError:
@@ -264,7 +278,7 @@ class AgentSession:
         messages: list[dict] = [{"role": "user", "content": self.kickoff()}]
         for _ in range(MAX_TURNS):
             if self.live.stop.is_set():
-                raise RuntimeError("Stopped by the teacher.")
+                raise Stopped
             response = api.beta.messages.create(
                 model=MODEL,
                 max_tokens=16000,
@@ -292,12 +306,20 @@ class AgentSession:
                 raise RuntimeError("Claude's reply was cut off. Try again.")
 
             calls = [b for b in response.content if b.type == "tool_use"]
+            notes, self.live.notes = self.live.notes, []  # a swap, so a note sent right now is not lost
+            for text in notes:
+                self.log("note", f"You: {text}")
+            if not calls and notes:  # Claude was finishing, but the teacher has more to say
+                messages.append({"role": "user", "content": [_text(f"Note from the teacher: {text}") for text in notes]})
+                continue
             if not calls:
                 self._finish(last_note)
                 self._save_transcript(messages)
                 return
             results = []
             for call in calls:
+                if self.live.stop.is_set():
+                    raise Stopped
                 entry = self.log("tool", TOOL_LABELS.get(call.name, call.name), detail=call.name, status="running")
                 try:
                     content, summary, image = self.run_tool(call.name, dict(call.input))
@@ -306,10 +328,7 @@ class AgentSession:
                 except ToolError as error:
                     self.update_log(entry, status="failed", detail=str(error))
                     results.append({"type": "tool_result", "tool_use_id": call.id, "content": [_text(str(error))], "is_error": True})
-            notes, self.live.notes[:] = list(self.live.notes), []
-            for text in notes:
-                self.log("note", f"You: {text}")
-                results.append(_text(f"Note from the teacher: {text}"))
+            results += [_text(f"Note from the teacher: {text}") for text in notes]
             messages.append({"role": "user", "content": results})
             self._save_transcript(messages)
         raise RuntimeError(f"Stopped after {MAX_TURNS} turns without finishing.")
