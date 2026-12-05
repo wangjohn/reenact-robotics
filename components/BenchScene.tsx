@@ -5,6 +5,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import { api, type SceneDescription, type SceneGeom } from "@/lib/api";
+import { Box, Lens, Lighting, Surface } from "./look";
 
 type Loaded = { scene: SceneDescription; geometries: THREE.BufferGeometry[] };
 
@@ -30,27 +31,33 @@ function loadScene(): Promise<Loaded> {
 
 // MuJoCo quaternions are (w, x, y, z); three.js wants (x, y, z, w).
 const quat = (q: number[]) => new THREE.Quaternion(q[1], q[2], q[3], q[0]);
+const TARGET: [number, number, number] = [0, 0.14, -0.3]; // what the camera looks at and focuses on
 const UPRIGHT = new THREE.Euler(Math.PI / 2, 0, 0); // three's cylinders lie along y; MuJoCo's along z
 
 function Geom({ geom, geometries }: { geom: SceneGeom; geometries: THREE.BufferGeometry[] }) {
-  const [r, g, b, a] = geom.rgba;
-  const material = <meshStandardMaterial color={new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace)} transparent={a < 1} opacity={a} roughness={0.6} />;
+  const material = <Surface geom={geom} />;
   const common = { position: new THREE.Vector3(...geom.pos), quaternion: quat(geom.quat) };
   if (geom.type === "mesh" && geom.mesh !== null) {
     return (
-      <mesh {...common} geometry={geometries[geom.mesh]}>
+      <mesh {...common} geometry={geometries[geom.mesh]} castShadow receiveShadow>
         {material}
       </mesh>
     );
   }
-  const [sx, sy, sz] = geom.size;
+  if (geom.type === "box") {
+    return (
+      <group {...common}>
+        <Box size={geom.size}>{material}</Box>
+      </group>
+    );
+  }
+  const [sx, sy] = geom.size;
   return (
     <group {...common}>
-      <mesh rotation={geom.type === "box" || geom.type === "sphere" ? undefined : UPRIGHT}>
-        {geom.type === "box" && <boxGeometry args={[sx * 2, sy * 2, sz * 2]} />}
-        {geom.type === "sphere" && <sphereGeometry args={[sx, 24, 16]} />}
-        {geom.type === "cylinder" && <cylinderGeometry args={[sx, sx, sy * 2, 24]} />}
-        {geom.type === "capsule" && <capsuleGeometry args={[sx, sy * 2, 8, 16]} />}
+      <mesh rotation={geom.type === "sphere" ? undefined : UPRIGHT} castShadow receiveShadow>
+        {geom.type === "sphere" && <sphereGeometry args={[sx, 32, 24]} />}
+        {geom.type === "cylinder" && <cylinderGeometry args={[sx, sx, sy * 2, 48]} />}
+        {geom.type === "capsule" && <capsuleGeometry args={[sx, sy * 2, 8, 24]} />}
         {material}
       </mesh>
     </group>
@@ -103,16 +110,14 @@ export default function BenchScene({ poses, interactive = true }: { poses: RefOb
   if (!loaded) return <div className="grid h-full place-items-center text-sm text-muted">Loading the bench…</div>;
 
   return (
-    <Canvas camera={{ position: [0.75, 0.8, -1.55], fov: 38 }} dpr={[1, 2]}>
-      <color attach="background" args={["#F4F6F3"]} />
-      <ambientLight intensity={1.1} />
-      <directionalLight position={[1, 2, -2]} intensity={2} />
-      <directionalLight position={[-1, 1.5, 1]} intensity={0.8} />
+    <Canvas camera={{ position: [0.75, 0.8, -1.55], fov: 38 }} dpr={[1, 2]} shadows="soft">
+      <Lighting />
       {/* The simulator is z-up; three.js is y-up. */}
       <group rotation={[-Math.PI / 2, 0, 0]}>
         <Bodies loaded={loaded} poses={poses} />
       </group>
-      {interactive && <OrbitControls makeDefault target={[0, 0.14, -0.3]} maxPolarAngle={Math.PI / 2.05} minDistance={0.5} maxDistance={2.5} />}
+      <Lens focus={TARGET} />
+      {interactive && <OrbitControls makeDefault target={TARGET} maxPolarAngle={Math.PI / 2.05} minDistance={0.5} maxDistance={2.5} />}
     </Canvas>
   );
 }

@@ -13,6 +13,7 @@ from pathlib import Path
 import mujoco
 
 from .bench import RACK_IDS, RACK_SIZE, READER_SIZE, SLOTS
+from .look import dress
 
 MODELS_DIR = Path(os.environ.get("REENACT_MODELS_DIR", Path(__file__).resolve().parents[2] / "models"))
 UR5E = MODELS_DIR / "universal_robots_ur5e" / "ur5e.xml"
@@ -39,8 +40,8 @@ def build_model() -> mujoco.MjModel:
     spec.visual.global_.offwidth, spec.visual.global_.offheight = 1280, 800  # largest server-side render
     box, cylinder = mujoco.mjtGeom.mjGEOM_BOX, mujoco.mjtGeom.mjGEOM_CYLINDER
 
-    world.add_light(pos=[0.4, -0.4, 1.6], dir=[-0.2, 0.5, -1], diffuse=[0.9, 0.9, 0.9])
-    world.add_light(pos=[-0.6, 1.2, 1.2], dir=[0.4, -0.6, -1], diffuse=[0.4, 0.4, 0.4])
+    world.add_light(pos=[0.4, -0.4, 1.6], dir=[-0.2, 0.5, -1], diffuse=[0.7, 0.7, 0.68])
+    world.add_light(pos=[-0.6, 1.2, 1.2], dir=[0.4, -0.6, -1], diffuse=[0.3, 0.3, 0.32], castshadow=False)
     world.add_geom(name="bench", type=box, size=[0.6, 0.5, 0.01], pos=[0, 0.3, -0.01], rgba=[1, 1, 1, 1], conaffinity=3)
 
     for rack in RACK_IDS:
@@ -80,4 +81,5 @@ def build_model() -> mujoco.MjModel:
         if not body.mocap and body.name != "world":
             body.gravcomp = 1
 
+    dress(spec, table="bench")
     return spec.compile()
