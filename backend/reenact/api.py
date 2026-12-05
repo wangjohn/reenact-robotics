@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 import os
 import random
 import shutil
@@ -16,7 +15,7 @@ from sqlalchemy import select
 from . import db, service, viewer
 from .agent import loop as agent
 from .runtime.executor import policy_recover
-from .runtime.skill import RECOVERIES, RECOVERY_LABELS, SkillInput
+from .runtime.skill import RECOVERIES, RECOVERY_LABELS
 from .sim.driver import REFERENCE
 from .sim.world import World
 
@@ -112,20 +111,6 @@ def get_skill(skill_id: int) -> dict:
         return service.skill_json(_found(s.get(db.Skill, skill_id)))
 
 
-@app.get("/api/skills/{skill_id}/versions")
-def skill_versions(skill_id: int) -> list[dict]:
-    with db.SessionLocal() as s:
-        row = _found(s.get(db.Skill, skill_id))
-        rows = s.scalars(select(db.Skill).where(db.Skill.name == row.name).order_by(db.Skill.version.desc()))
-        return [{"id": r.id, "version": r.version, "approved": r.approved, "created_at": r.created_at.isoformat()} for r in rows]
-
-
-@app.post("/api/skills")
-def create_skill(skill: SkillInput, scene_id: int) -> dict:
-    """Save a hand-edited skill as a new, unapproved version."""
-    return service.skill_json(service.save_skill(skill, scene_id, evidence={"taught_by": "Edited by hand."}))
-
-
 @app.post("/api/skills/{skill_id}/approve")
 def approve_skill(skill_id: int) -> dict:
     with db.SessionLocal() as s:
@@ -180,21 +165,6 @@ def get_simulation(sim_id: int, after_event: int = 0) -> dict:
 def get_frames(sim_id: int, start: int = 0) -> Response:
     data, count = service.simulation_frames(sim_id, start)
     return Response(data, media_type="application/octet-stream", headers={"x-frame-count": str(count)})
-
-
-@app.get("/api/simulations/{sim_id}/image")
-def simulation_image(sim_id: int, camera: str = "front") -> Response:
-    """The end of a finished run, drawn by MuJoCo's own renderer."""
-    with db.SessionLocal() as s:
-        row = _found(s.get(db.Simulation, sim_id))
-    if row.final_state is None or camera not in viewer.CAMERAS:
-        raise HTTPException(404, "No picture for this run yet.")
-    image = viewer.render(World.restore(row.final_state), camera)
-    if image is None:
-        raise HTTPException(503, "This server has no OpenGL, so MuJoCo cannot render pictures here.")
-    buffer = io.BytesIO()
-    image.save(buffer, "JPEG", quality=88)
-    return Response(buffer.getvalue(), media_type="image/jpeg")
 
 
 @app.post("/api/simulations/{sim_id}/stop")
