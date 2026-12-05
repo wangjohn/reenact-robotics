@@ -90,8 +90,8 @@ function Review() {
         {(player.simulation?.scene_id ?? scene) && <BenchView sceneId={(player.simulation?.scene_id ?? scene)!} poses={player.poses} />}
       </div>
 
-      <header className="pointer-events-none relative flex items-start justify-between gap-4 p-4">
-        <Card className="pointer-events-auto flex items-center gap-4 px-4 py-2.5 shadow-float">
+      <header className="pointer-events-none relative flex p-4 pr-40">
+        <Card className="pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 shadow-float">
           <Link href="/">
             <Logo />
           </Link>
@@ -99,12 +99,10 @@ function Review() {
             {s.name} <span className="font-normal text-muted">v{s.version}</span>
           </span>
           <StatusPill tone={s.approved ? "approved" : "pending"}>{s.approved ? "Approved" : "Not approved"}</StatusPill>
+          <span className="border-l border-line pl-4 text-sm text-muted" data-testid="status-line">
+            {simId === null ? "Ready" : `Run ${simId} · ${statusLine(player.events)}`}
+          </span>
         </Card>
-        <Card className="pointer-events-auto px-4 py-2.5 text-sm shadow-float" data-testid="status-line">
-          {simId === null ? "Ready" : statusLine(player.events)}
-          {simId !== null && <span className="ml-2 text-muted">run {simId}</span>}
-        </Card>
-        <span className="w-40" />
       </header>
 
       {(error || player.error) && (
