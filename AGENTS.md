@@ -1,17 +1,35 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# Reenact Robotics
 
-## This is NOT the Next.js you know
+This repo teaches a simulated robot a task from a video: Claude watches, asks questions, tests in
+simulation and writes code / skills that then run to perform that task. The backend (`backend/`,
+Python, FastAPI, MuJoCo) holds the simulator, executor, agent loop and storage. The frontend
+(repository root, Next.js) is three screens and a 3D viewer.
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+Read [README.md](README.md) for the code layout and how to run both servers, and
+[docs/design.md](docs/design.md) for what the product is meant to be.
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+## Commands
 
-<!-- END:nextjs-agent-rules -->
+- `make check` from the repository root runs everything CI runs. Run it before opening a pull request.
+- `make check-backend` or `make check-frontend` runs one side.
+- While iterating: `cd backend && uv run pytest -q tests/test_executor.py` for one test file, and
+  `npm run typecheck` for the frontend.
 
-<!-- BEGIN:nextjs-agent-upgrade -->
+## PR checks needed to be ready to review
 
-## Next.js upgrade reminders
+- `make check` passes.
+- New behaviour has a test.
+- The pull request says what changed, what was run, and anything that was not tested.
 
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+## Rules that must hold
 
-<!-- END:nextjs-agent-upgrade -->
+- Only `backend/reenact/sim/driver.py` moves the arm.
+- The executor calls Claude only through the recover callback, and only after a step's retries are spent.
+- The browser simulates nothing. It draws the geometry and poses the backend sends.
+
+## How to write code here
+
+- Prefer less code. Delete before adding.
+- Keep it simple enough to understand in one read.
+- Keep pull requests small.
+- Add a dependency or a new abstraction only with a stated reason.
