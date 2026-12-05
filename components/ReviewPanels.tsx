@@ -47,7 +47,7 @@ export function SkillPanel({ skill, runningPath, lastGoals }: { skill: Skill; ru
         </div>
       )}
       <Button className="self-start" onClick={download}>
-        Export the skill folder
+        Download the skill
       </Button>
     </div>
   );
@@ -75,7 +75,7 @@ export function EvidencePanel({ skill }: { skill: Skill }) {
               return (
                 check && (
                   <li key={moment} className="flex items-baseline gap-2">
-                    <Tag kind={check.matches ? "motion" : "fail"}>{check.matches ? "pass" : "fail"}</Tag>
+                    <Tag kind={check.matches ? "motion" : "fail"}>{check.matches ? "Pass" : "Fail"}</Tag>
                     <span>
                       {moment === "start" ? "Starting scene and the first frame" : "End of the run and the last frame"}
                       {!check.matches && <span className="block whitespace-pre-wrap text-muted">{check.differences}</span>}
@@ -89,7 +89,7 @@ export function EvidencePanel({ skill }: { skill: Skill }) {
       )}
       <section>
         <h3 className="font-medium">Claude&apos;s summary and verdict</h3>
-        <p className="mt-1 whitespace-pre-wrap text-muted">{e.verdict ?? "None recorded. This version was not written by the agent loop."}</p>
+        <p className="mt-1 whitespace-pre-wrap text-muted">{e.verdict ?? "None. A person wrote this version."}</p>
       </section>
       <p className="text-xs text-muted">Every run of this skill, including Claude&apos;s own test runs, is saved under Runs and can be replayed.</p>
     </div>
@@ -110,6 +110,8 @@ export function LogPanel({ events }: { events: RunEvent[] }) {
   );
 }
 
+const RUN_STATUS = { running: "Running", completed: "Finished", stopped: "Stopped", failed: "Failed" } as const;
+
 export function RunsPanel({ runs, current, onReplay, onRerun }: { runs: Simulation[]; current: number | null; onReplay: (id: number) => void; onRerun: (id: number) => void }) {
   if (runs.length === 0) return <p className="text-sm text-muted">No saved runs yet.</p>;
   return (
@@ -118,13 +120,13 @@ export function RunsPanel({ runs, current, onReplay, onRerun }: { runs: Simulati
         <li key={run.id} className={`rounded-control border p-3 text-sm ${run.id === current ? "border-primary" : "border-line"}`}>
           <div className="flex items-center justify-between">
             <span className="font-medium">
-              Run {run.id} <span className="font-normal text-muted">· {run.kind === "verification" ? "Claude's test" : "run"}</span>
+              Run {run.id} <span className="font-normal text-muted">{run.kind === "verification" && "· Claude's test"}</span>
             </span>
             <span className="text-xs text-muted">{new Date(run.created_at).toLocaleString()}</span>
           </div>
-          <p className="mt-0.5 text-xs text-muted">
-            {run.status}
-            {run.result?.score && ` · ${run.result.score.met} of ${run.result.score.total} goals met`} · noise {run.options.policy_noise} · seed {run.options.seed}
+          <p className="mt-0.5 text-xs text-muted" title={`Placement error ${run.options.policy_noise}, seed ${run.options.seed}`}>
+            {RUN_STATUS[run.status]}
+            {run.result?.score && ` · ${run.result.score.met} of ${run.result.score.total} goals met`}
           </p>
           <div className="mt-2 flex gap-2">
             <Button size="sm" disabled={run.status === "running"} onClick={() => onReplay(run.id)}>
@@ -147,11 +149,9 @@ export function StressPanel(props: { skill: Skill; sceneId: number | null; noise
   const percent = (n: number, total: number) => `${Math.round((100 * n) / total)}%`;
   return (
     <div className="flex flex-col gap-4 text-sm">
-      <p className="text-xs text-muted">
-        Steps tagged as learned are done by a simulated learned policy: a scripted stand-in for an action model such as π0, which lets go a little off target. The physics is real, so a bad placement can topple a stack. These numbers show the mechanism and say nothing about real action models.
-      </p>
+      <p>Some steps are done by a learned model, which is less exact. Here a script stands in for that model. This test runs the skill 10 times with checks and 10 times without.</p>
       <label className="flex flex-col gap-2 font-medium">
-        Policy noise: {props.noise.toFixed(2)}
+        Placement error: {props.noise.toFixed(2)}
         <input type="range" min={0} max={2} step={0.1} value={props.noise} onChange={(e) => props.setNoise(Number(e.target.value))} className="accent-primary" />
       </label>
       <Button disabled={busy} onClick={() => void runMany()}>
@@ -162,8 +162,8 @@ export function StressPanel(props: { skill: Skill; sceneId: number | null; noise
         <div className="grid grid-cols-2 gap-3">
           {(
             [
-              ["With checks and retries", stats.with_checks],
-              ["Bare learned policy", stats.without_checks],
+              ["With checks", stats.with_checks],
+              ["Without checks", stats.without_checks],
             ] as const
           ).map(([label, score]) => (
             <Card key={label} className="p-3">
@@ -179,7 +179,7 @@ export function StressPanel(props: { skill: Skill; sceneId: number | null; noise
           ))}
         </div>
       )}
-      <p className="text-xs text-muted">The noise setting also applies to the next run you start with Run.</p>
+      <p className="text-xs text-muted">The placement error also applies to the next run you start.</p>
     </div>
   );
 }

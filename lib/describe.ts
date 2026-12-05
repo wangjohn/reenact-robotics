@@ -8,13 +8,20 @@ export function stepKind(step: Step): StepKind {
   return step.op === "branch" ? "sensing" : "motion";
 }
 
-const words = (ref = "") => ref.replace(/[._]/g, " ");
+const words = (ref = "") => ref.replace(/[._-]/g, " ");
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** A stored name in plain words: "pen-to-tray" is shown as "Pen to tray". */
+export const title = (name: string) => capital(words(name));
+
+/** The word shown for each kind of step. */
+export const opLabel: Record<Step["op"], string> = { pick: "Pick", place: "Place", branch: "Check" };
 const thing = (name = "") => (name === "item" ? "it" : `the ${words(name)}`);
 
 export function describeStep(step: Step): string {
   switch (step.op) {
     case "pick":
-      return `Pick up ${thing(step.object)}`;
+      return step.object === "item" ? "Pick it up" : `Pick up ${thing(step.object)}`;
     case "place":
       return `Put it on the ${words(step.on)}${step.offset ? `, ${step.offset.map((v) => `${Math.round(v * 1000)} mm`).join(" and ")} from its centre` : ""}${step.yaw !== undefined ? `, turned to ${step.yaw}°` : ""}`;
     case "branch":
@@ -32,9 +39,9 @@ export function statusLine(events: RunEvent[]): string {
     if (e.type === "item_start") item = `${words(e.item)}, ${(e.index ?? 0) + 1} of ${e.total}`;
     if (e.type === "step_start" && e.op) {
       const tries = (e.attempts ?? 1) > 1 ? ` · try ${e.attempt} of ${e.attempts}` : "";
-      line = [item, progressive[e.op] + tries].filter(Boolean).join(" · ");
+      line = capital([item, progressive[e.op] + tries].filter(Boolean).join(" · "));
     }
-    if (e.type === "escalate") line = [item, "choosing a recovery"].filter(Boolean).join(" · ");
+    if (e.type === "escalate") line = capital([item, "choosing a recovery"].filter(Boolean).join(" · "));
     if (e.type === "completed") line = "Finished";
     if (e.type === "stopped") line = `Stopped: ${e.reason}`;
   }
@@ -44,16 +51,16 @@ export function statusLine(events: RunEvent[]): string {
 export function describeEvent(e: RunEvent): string | null {
   switch (e.type) {
     case "item_start":
-      return `${words(e.item)}, ${(e.index ?? 0) + 1} of ${e.total}`;
+      return capital(`${words(e.item)}, ${(e.index ?? 0) + 1} of ${e.total}`);
     case "step_start":
     case "item_done":
       return null;
     case "step_ok":
-      return `${e.op}${e.detail ? `: ${words(e.detail)}` : ""}`;
+      return `${e.op ? opLabel[e.op] : ""}${e.detail ? `: ${words(e.detail)}` : ""}`;
     case "step_failed":
       return `Failed, try ${e.attempt}: ${e.reason}`;
     case "escalate":
-      return "Retries spent. Asking for a recovery.";
+      return "No tries left. Choosing a recovery.";
     case "recovery":
       return `${e.source === "claude" ? "Claude" : "Fixed policy"} chose "${e.recovery?.replace(/_/g, " ")}": ${e.reason}`;
     case "item_skipped":

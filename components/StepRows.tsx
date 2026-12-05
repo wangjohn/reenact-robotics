@@ -1,7 +1,7 @@
 "use client";
 
 import type { Program, Step } from "@/lib/api";
-import { describeStep, stepKind } from "@/lib/describe";
+import { describeStep, opLabel, stepKind } from "@/lib/describe";
 import { CodeBlock, Tag } from "./ui";
 
 type Row = { kind: "step"; step: Step; path: string; depth: number; n: number } | { kind: "label"; text: string; depth: number };
@@ -26,7 +26,7 @@ function flatten(steps: Step[], path = "steps", depth = 0, rows: Row[] = []): Ro
 export function StepRows({ program, runningPath }: { program: Program; runningPath?: string | null }) {
   return (
     <div className="flex flex-col gap-1">
-      {program.for_each && <p className="pb-1 text-xs text-muted">For each {program.for_each.replace(/_/g, " ")}:</p>}
+      {program.for_each && <p className="pb-1 text-xs text-muted">For each {program.for_each.replace(/_/g, " ").replace(/^item in /, "of the ")}:</p>}
       {flatten(program.steps).map((row, i) =>
         row.kind === "label" ? (
           <p key={i} className="py-1 text-xs text-muted" style={{ marginLeft: row.depth * 16 + 28 }}>
@@ -41,7 +41,7 @@ export function StepRows({ program, runningPath }: { program: Program; runningPa
             >
               <span className="w-4 text-right font-mono text-xs text-muted">{row.n}</span>
               <span className="flex-1">{describeStep(row.step)}</span>
-              <Tag kind={stepKind(row.step)}>{row.step.op}</Tag>
+              <Tag kind={stepKind(row.step)}>{opLabel[row.step.op]}</Tag>
             </div>
             {row.path === runningPath && row.step.op !== "branch" && (
               <div className="mt-1 mb-2">

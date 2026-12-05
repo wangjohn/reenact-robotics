@@ -8,7 +8,7 @@ import { BenchView } from "@/components/BenchView";
 import { EvidencePanel, LogPanel, RunsPanel, SkillPanel, StressPanel } from "@/components/ReviewPanels";
 import { Button, Card, CardHeader, ErrorNote, inputClass, Logo, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
-import { statusLine } from "@/lib/describe";
+import { statusLine, title } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
 
@@ -57,7 +57,7 @@ function Review() {
       <main className="mx-auto flex max-w-xl flex-col gap-4 px-6 py-10">
         <Logo />
         <p className="text-sm text-muted">
-          {skill.error ?? "Loading…"} <Link className="underline" href="/">Back to Show.</Link>
+          {skill.error ?? "Loading…"} <Link className="underline" href="/">Back to the start.</Link>
         </p>
       </main>
     );
@@ -96,9 +96,9 @@ function Review() {
             <Logo />
           </Link>
           <span className="text-sm font-medium">
-            {s.name} <span className="font-normal text-muted">v{s.version}</span>
+            {title(s.name)} <span className="font-normal text-muted">Version {s.version}</span>
           </span>
-          <StatusPill tone={s.approved ? "approved" : "pending"}>{s.approved ? "Approved" : "Not approved"}</StatusPill>
+          <StatusPill tone={s.approved ? "approved" : "pending"}>{s.approved ? "Approved" : "Needs review"}</StatusPill>
           <span className="border-l border-line pl-4 text-sm text-muted" data-testid="status-line">
             {simId === null ? "Ready" : `Run ${simId} · ${statusLine(player.events)}`}
           </span>
@@ -168,7 +168,7 @@ function Review() {
           >
             <input className={`${inputClass} h-11`} placeholder="Tell Claude what to change" value={correction} onChange={(e) => setCorrection(e.target.value)} />
             <Button type="submit" disabled={!correction.trim() || running || busy}>
-              Send
+              Change
             </Button>
           </form>
           {running && simId !== null ? (
