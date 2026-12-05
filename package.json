@@ -19,7 +19,10 @@
     "postprocessing": "^6.39.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "three-gpu-pathtracer": "0.0.28",
+    "three-mesh-bvh": "0.9.17",
+    "xatlas-web": "^0.1.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
@@ -31,5 +34,8 @@
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
+  },
+  "overrides": {
+    "three-mesh-bvh": "0.9.17"
   }
 }

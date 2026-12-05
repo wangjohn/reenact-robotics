@@ -4,8 +4,9 @@
 import { Environment, RoundedBox, useTexture } from "@react-three/drei";
 import { Bloom, DepthOfField, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
-import { useMemo } from "react";
+import { Component, useMemo, type ReactNode } from "react";
 import * as THREE from "three";
+import { GroundedSkybox } from "three/addons/objects/GroundedSkybox.js";
 import type { SceneGeom } from "@/lib/api";
 
 /** Surface finishes by MuJoCo material name (backend/reenact/sim/look.py and the arm's own model). */
@@ -14,37 +15,56 @@ const FINISH: Record<string, THREE.MeshPhysicalMaterialParameters> = {
   jointgray: { metalness: 0.9, roughness: 0.5 },
   black: { roughness: 0.6 },
   urblue: { roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.3 },
+  steel: { metalness: 0.6, roughness: 0.55 }, // the table's powder-coated frame
+  aluminium: { metalness: 1, roughness: 0.4 },
+  ceramic: { roughness: 0.15, clearcoat: 1 },
+  coffee: { roughness: 0.05 },
+  paper: { roughness: 0.95 },
+  cover: { roughness: 0.8 },
+  screen: { roughness: 0.1, emissive: "#6f8fd0", emissiveIntensity: 0.45 }, // a lit laptop screen
 };
 const PLASTIC: THREE.MeshPhysicalMaterialParameters = { roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.4 };
-const GRAIN_PER_METRE = 1.6; // how many times the wood texture repeats per metre
+const GRAIN_PER_METRE = 1.5; // how many times the wood texture repeats per metre; sim/look.py uses the same number
 
-function Wood({ width, depth }: { width: number; depth: number }) {
+/** Shows the fallback if anything inside fails, such as a texture that will not load, so the page keeps working. */
+class Safe extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError = () => ({ failed: true });
+  render = () => (this.state.failed ? this.props.fallback : this.props.children);
+}
+
+function Wood() {
   const maps = useTexture({ map: "/look/wood_diff.jpg", normalMap: "/look/wood_nor_gl.jpg", roughnessMap: "/look/wood_rough.jpg" });
   const tiled = useMemo(() => {
     const out = {} as typeof maps;
     for (const key of Object.keys(maps) as (keyof typeof maps)[]) {
       const texture = maps[key].clone();
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-      texture.repeat.set(width * GRAIN_PER_METRE, depth * GRAIN_PER_METRE);
+      texture.repeat.set(GRAIN_PER_METRE, GRAIN_PER_METRE); // the box's texture coordinates are already in metres
       texture.anisotropy = 8;
       out[key] = texture;
     }
     out.map.colorSpace = THREE.SRGBColorSpace;
     return out;
-  }, [maps, width, depth]);
+  }, [maps]);
   return <meshPhysicalMaterial {...tiled} clearcoat={0.3} clearcoatRoughness={0.45} />;
 }
 
 /** The material for one geom: wood for the table, a finish by name for the arm, coloured plastic otherwise. */
 export function Surface({ geom }: { geom: SceneGeom }) {
-  if (geom.material === "wood") return <Wood width={geom.size[0] * 2} depth={geom.size[1] * 2} />;
   const [r, g, b, a] = geom.rgba;
   const finish = (geom.material && FINISH[geom.material]) || PLASTIC;
-  return <meshPhysicalMaterial color={new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace)} transparent={a < 1} opacity={a} {...finish} />;
+  const plain = <meshPhysicalMaterial color={new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace)} transparent={a < 1} opacity={a} {...finish} />;
+  if (geom.material !== "wood") return plain;
+  return (
+    <Safe fallback={<meshPhysicalMaterial color="#b98d5f" roughness={0.6} />}>
+      <Wood />
+    </Safe>
+  );
 }
 
 /** A box with slightly rounded edges, which catch the light the way real edges do. */
-export function Box({ size, children }: { size: number[]; children: React.ReactNode }) {
+export function Box({ size, children }: { size: number[]; children: ReactNode }) {
   const [x, y, z] = size.map((half) => half * 2);
   return (
     <RoundedBox args={[x, y, z]} radius={Math.min(0.003, Math.min(x, y, z) * 0.25)} smoothness={3} castShadow receiveShadow>
@@ -53,31 +73,63 @@ export function Box({ size, children }: { size: number[]; children: React.ReactN
   );
 }
 
-/** Light from a photographed room, plus one window-like light that casts the shadows. */
-export function Lighting() {
+const ROOM_TURN = -1.2; // radians; which way the photographed room faces
+const FLOOR = -0.75; // the table top is at height 0
+const PHOTO_HEIGHT = 1.5; // how high above the floor the room photo was taken
+
+/** The photographed room around the table. Its floor is projected flat, so the table stands on it. */
+function Room({ traced }: { traced: boolean }) {
+  const photo = useTexture("/look/room_4k.jpg", (texture) => void (texture.colorSpace = THREE.SRGBColorSpace));
+  const room = useMemo(() => {
+    // The room glows with its own photo. When path traced, that glow is also what lights the scene.
+    const glow = new THREE.MeshStandardMaterial({ color: 0, roughness: 1, emissive: 0xffffff, emissiveMap: photo });
+    const mesh = new THREE.Mesh(new GroundedSkybox(photo, PHOTO_HEIGHT, 30).geometry, glow);
+    mesh.position.y = FLOOR + PHOTO_HEIGHT;
+    mesh.rotation.y = ROOM_TURN;
+    return mesh;
+  }, [photo]);
   return (
     <>
-      <Environment files="/look/room_1k.hdr" background backgroundBlurriness={0.5} backgroundIntensity={1} environmentIntensity={0.9}
-        backgroundRotation={[0, ROOM_TURN, 0]} environmentRotation={[0, ROOM_TURN, 0]} />
+      <primitive object={room} />
+      {/* The photo's floor cannot receive drawn shadows, so an invisible floor catches them. */}
+      {!traced && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR + 0.001, 0]} receiveShadow>
+          <planeGeometry args={[8, 8]} />
+          <shadowMaterial transparent opacity={0.45} />
+        </mesh>
+      )}
+    </>
+  );
+}
+
+/** A photographed room to stand in and be lit by, plus one window-like light that casts the shadows. */
+export function Lighting({ traced = false }: { traced?: boolean }) {
+  return (
+    <>
+      <Safe fallback={<><ambientLight intensity={1.5} /><color attach="background" args={["#F4F6F3"]} /></>}>
+        <Environment files="/look/room_1k.hdr" environmentIntensity={0.9} environmentRotation={[0, ROOM_TURN, 0]} />
+        <Room traced={traced} />
+      </Safe>
       <directionalLight position={[-1.6, 2.4, -0.6]} intensity={3.5} color="#fff3e2" castShadow
         shadow-mapSize={[2048, 2048]} shadow-bias={-0.0002} shadow-normalBias={0.01} shadow-radius={6}>
-        <orthographicCamera attach="shadow-camera" args={[-1.2, 1.2, 1.2, -1.2, 0.5, 6]} />
+        <orthographicCamera attach="shadow-camera" args={[-1.6, 1.6, 1.6, -1.6, 0.5, 7]} />
       </directionalLight>
     </>
   );
 }
-const ROOM_TURN = -1.2; // radians; puts the room's windows on the side the shadow light comes from
 
 /** What a camera adds: contact shading, a little glow and blur, and filmic colour. */
 export function Lens({ focus }: { focus: [number, number, number] }) {
   return (
-    <EffectComposer multisampling={0}>
-      <N8AO aoRadius={0.06} distanceFalloff={0.5} intensity={2.5} halfRes />
-      <DepthOfField target={focus} worldFocusRange={1.6} bokehScale={2} />
-      <Bloom intensity={0.15} luminanceThreshold={1.2} mipmapBlur />
-      <Vignette darkness={0.35} offset={0.3} />
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      <SMAA />
-    </EffectComposer>
+    <Safe fallback={null}>
+      <EffectComposer multisampling={0}>
+        <N8AO aoRadius={0.06} distanceFalloff={0.5} intensity={2.5} halfRes />
+        <DepthOfField target={focus} worldFocusRange={1.6} bokehScale={2} />
+        <Bloom intensity={0.15} luminanceThreshold={1.2} mipmapBlur />
+        <Vignette darkness={0.35} offset={0.3} />
+        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        <SMAA />
+      </EffectComposer>
+    </Safe>
   );
 }

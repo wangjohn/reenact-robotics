@@ -33,7 +33,7 @@ and recording, so it can be replayed, or run again from the same start.
 backend/reenact/
   sim/bench.py        bench layouts (plain data) and shuffle
   sim/model.py        builds the MuJoCo model: arm, gripper, racks, reader, tubes
-  sim/look.py         how MuJoCo's own renders look: lights, backdrop, the wood table
+  sim/look.py         how MuJoCo's own renders look: lights, the wood table, its legs, desk clutter
   sim/world.py        MuJoCo data + the logical state of tubes and reader; snapshot and restore
   sim/driver.py       the only code that moves the arm: inverse kinematics, limits, collisions
   sim/learned.py      the learned-policy stand-in
@@ -45,8 +45,9 @@ backend/reenact/
   api.py              HTTP API
   viewer.py           scene description for the browser; MuJoCo's own renderer for pictures
 app/, components/, lib/   the three screens, the 3D viewer, the API client
+components/Cinematic.tsx  the Cinematic button: the same scene path traced, for stills
 components/look.tsx       how the 3D viewer looks: room lighting, shadows, surfaces, lens effects
-public/look/              the room light probe and wood textures (CC0, from Poly Haven)
+public/look/              the room photo, its light probe and wood textures (CC0, from Poly Haven)
 skills/sort-samples/      the hand-written reference skill
 ```
 
