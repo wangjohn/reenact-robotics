@@ -6,6 +6,7 @@ import { Bloom, DepthOfField, EffectComposer, N8AO, SMAA, ToneMapping, Vignette 
 import { ToneMappingMode } from "postprocessing";
 import { Component, useMemo, type ReactNode } from "react";
 import * as THREE from "three";
+import { GroundedSkybox } from "three/addons/objects/GroundedSkybox.js";
 import type { SceneGeom } from "@/lib/api";
 
 /** Surface finishes by MuJoCo material name (backend/reenact/sim/look.py and the arm's own model). */
@@ -14,6 +15,13 @@ const FINISH: Record<string, THREE.MeshPhysicalMaterialParameters> = {
   jointgray: { metalness: 0.9, roughness: 0.5 },
   black: { roughness: 0.6 },
   urblue: { roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.3 },
+  steel: { metalness: 0.6, roughness: 0.55 }, // the table's powder-coated frame
+  aluminium: { metalness: 1, roughness: 0.4 },
+  ceramic: { roughness: 0.15, clearcoat: 1 },
+  coffee: { roughness: 0.05 },
+  paper: { roughness: 0.95 },
+  cover: { roughness: 0.8 },
+  screen: { roughness: 0.1, emissive: "#6f8fd0", emissiveIntensity: 0.45 }, // a lit laptop screen
 };
 const PLASTIC: THREE.MeshPhysicalMaterialParameters = { roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.4 };
 const GRAIN_PER_METRE = 1.5; // how many times the wood texture repeats per metre; sim/look.py uses the same number
@@ -65,22 +73,46 @@ export function Box({ size, children }: { size: number[]; children: ReactNode })
   );
 }
 
-/** Light from a photographed room, plus one window-like light that casts the shadows. */
+const ROOM_TURN = -1.2; // radians; which way the photographed room faces
+const FLOOR = -0.75; // the table top is at height 0
+const PHOTO_HEIGHT = 1.5; // how high above the floor the room photo was taken
+
+/** The photographed room around the table. Its floor is projected flat, so the table stands on it. */
+function Room() {
+  const photo = useTexture("/look/room_4k.jpg", (texture) => void (texture.colorSpace = THREE.SRGBColorSpace));
+  const room = useMemo(() => {
+    const mesh = new GroundedSkybox(photo, PHOTO_HEIGHT, 30);
+    mesh.position.y = FLOOR + PHOTO_HEIGHT;
+    mesh.rotation.y = ROOM_TURN;
+    return mesh;
+  }, [photo]);
+  return (
+    <>
+      <primitive object={room} />
+      {/* The photo's floor cannot receive shadows, so an invisible floor catches them. */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR + 0.001, 0]} receiveShadow>
+        <planeGeometry args={[8, 8]} />
+        <shadowMaterial transparent opacity={0.45} />
+      </mesh>
+    </>
+  );
+}
+
+/** A photographed room to stand in and be lit by, plus one window-like light that casts the shadows. */
 export function Lighting() {
   return (
     <>
       <Safe fallback={<><ambientLight intensity={1.5} /><color attach="background" args={["#F4F6F3"]} /></>}>
-        <Environment files="/look/room_1k.hdr" background backgroundBlurriness={0.5} backgroundIntensity={1} environmentIntensity={0.9}
-          backgroundRotation={[0, ROOM_TURN, 0]} environmentRotation={[0, ROOM_TURN, 0]} />
+        <Environment files="/look/room_1k.hdr" environmentIntensity={0.9} environmentRotation={[0, ROOM_TURN, 0]} />
+        <Room />
       </Safe>
       <directionalLight position={[-1.6, 2.4, -0.6]} intensity={3.5} color="#fff3e2" castShadow
         shadow-mapSize={[2048, 2048]} shadow-bias={-0.0002} shadow-normalBias={0.01} shadow-radius={6}>
-        <orthographicCamera attach="shadow-camera" args={[-1.2, 1.2, 1.2, -1.2, 0.5, 6]} />
+        <orthographicCamera attach="shadow-camera" args={[-1.6, 1.6, 1.6, -1.6, 0.5, 7]} />
       </directionalLight>
     </>
   );
 }
-const ROOM_TURN = -1.2; // radians; puts the room's windows on the side the shadow light comes from
 
 /** What a camera adds: contact shading, a little glow and blur, and filmic colour. */
 export function Lens({ focus }: { focus: [number, number, number] }) {
