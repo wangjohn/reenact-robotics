@@ -119,7 +119,9 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
         Reply(content=[Block(type="tool_use", id="1", name="build_scene", input=scene)]),
         Reply(content=[Block(type="tool_use", id="2", name="write_skill", input=skill | {"goals": [{"object": "ghost", "on": "plate"}]})]),
         Reply(content=[Block(type="tool_use", id="3", name="write_skill", input=skill)]),
-        Reply(content=[Block(type="tool_use", id="4", name="run_simulation")]),
+        Reply(content=[Block(type="tool_use", id="4", name="build_scene", input=scene)]),
+        Reply(content=[Block(type="tool_use", id="5", name="write_skill", input=skill)]),
+        Reply(content=[Block(type="tool_use", id="6", name="run_simulation")]),
         Reply(content=[Block(type="text", text="It works.")], stop_reason="end_turn"),
     ]
     seen = []
@@ -128,7 +130,12 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
         seen.append(request["messages"][-1])
         return script[len(seen) - 1]
 
-    def parse(**request):  # the separate check against the video: the scene is off, the end state is right
+    checks = []
+
+    def parse(**request):  # the separate check against the video: unreachable at first, then the scene is off, then the end state is right
+        checks.append(request)
+        if len(checks) == 1:
+            raise ConnectionError
         start = "first frame" in str(request["messages"])
         return SimpleNamespace(parsed_output=loop._Match(matches=not start, differences="plate is further left" if start else "None"),
                                model="scripted", usage=Block(type="usage"))
@@ -149,11 +156,12 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
     evidence = client.get(f"/api/skills/{state['skill_id']}").json()["evidence"]
     assert state["scene_id"] and evidence["verdict"] == "It works."
     assert evidence["video_checks"] == {"start": {"matches": False, "differences": "plate is further left"}, "end": {"matches": True, "differences": "None"}}
-    assert "first frame:\nplate is further left" in seen[1]["content"][0]["content"][-1]["text"]  # Claude is told, so it can fix the scene
+    assert "first frame:\nplate is further left" in seen[4]["content"][0]["content"][-1]["text"]  # Claude is told, so it can fix the scene
     assert any("Note from the teacher: The plate is further left." in str(message) for message in seen)
     assert seen[2]["content"][0]["is_error"] and "ghost" in str(seen[2])  # the bad skill came back as an error to fix
     details = str([e["detail"] for e in state["log"] if e["kind"] == "tool"])
-    assert "1 of 1 goals met" in details and "matches the video's last frame" in details
+    assert "1 of 1 goals met (run" in details and ", matches the video's last frame" in details
+    assert "2 things, does not match the video's first frame" in details and "2 things, could not be checked against the video" in details
 
 
 def test_a_session_without_credentials_fails_cleanly(client, monkeypatch):

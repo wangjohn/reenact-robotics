@@ -85,8 +85,6 @@ def render(world: World, camera: str = "front", width: int = 960, height: int = 
                 option.geomgroup[:] = [g == THING_GROUP for g in range(6)]
                 renderer.scene.flags[mujoco.mjtRndFlag.mjRND_SHADOW] = False
             renderer.update_scene(world.data, cam, option)
-            for light in renderer.scene.lights[: renderer.scene.nlight] if camera == "top" else ():
-                light.diffuse[:] = [d / 2 for d in light.diffuse]  # the lights add up on a level surface and wash the colours out
             return Image.fromarray(renderer.render())
         finally:
             renderer.close()

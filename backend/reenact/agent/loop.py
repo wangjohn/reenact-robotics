@@ -138,13 +138,14 @@ class AgentSession:
 
     def check_against_video(self, moment: str, world: World, views: list) -> tuple[list[dict], str]:
         """Has a second Claude, which sees only the pictures, judge whether the simulated table matches
-        the video's first ("start") or last ("end") frame. Returns (content for Claude, words for the log)."""
+        the video's first ("start") or last ("end") frame. Returns (content for Claude, words to add to the log line)."""
+        self.video_checks.pop(moment, None)
         if not self.video or not views:
             return [], ""
         which = "first" if moment == "start" else "last"
-        _, frame = frames.frame_at(self.video, 0 if moment == "start" else float("inf"))
-        pictures = [_text(f"The {which} frame of the video:"), _image(frame)]
         try:
+            _, frame = frames.frame_at(self.video, 0 if moment == "start" else float("inf"))
+            pictures = [_text(f"The {which} frame of the video:"), _image(frame)]
             response = client().messages.parse(
                 model=MODEL,
                 max_tokens=4000,
@@ -155,14 +156,11 @@ class AgentSession:
                                                        *map(_image, views), *pictures]}],
             )
             self.record_usage(response)
-            check = response.parsed_output.model_dump()
+            check = self.video_checks[moment] = response.parsed_output.model_dump()
         except Exception:  # noqa: BLE001 - the check is a second opinion; teaching goes on without it
-            return [], "could not be checked against the video"
-        self.video_checks[moment] = check
-        if check["matches"]:
-            return [*pictures, _text(f"A separate check found that the simulation matches the video's {which} frame.")], f"matches the video's {which} frame"
-        return ([*pictures, _text(f"A separate check found that the simulation does not match the video's {which} frame:\n{check['differences']}")],
-                f"differs from the video's {which} frame: {check['differences']}")
+            return [], ", could not be checked against the video"
+        verdict = f"matches the video's {which} frame" if check["matches"] else f"does not match the video's {which} frame:\n{check['differences']}"
+        return [*pictures, _text(f"A separate check found that the simulation {verdict}")], f", {verdict}"
 
     # --- tools -------------------------------------------------------------------
 
@@ -203,11 +201,11 @@ class AgentSession:
         self.scene_id = service.save_scene(scene, str(args.get("name") or "Scene from video")).id
         self._update(scene_id=self.scene_id)
         views = self.views(world)
-        self.video_checks = {}
+        self.video_checks = {}  # the old scene's checks say nothing about this one
         check, verdict = self.check_against_video("start", world, views)
         again = " The skill was written for the old scene: call write_skill again." if self.skill_id else ""
         content = [_text(f"Built.{again} The scene from the front and from above:"), *map(_image, views), *check]
-        return content, ", ".join(filter(None, [f"{len(scene.things)} things", verdict])), self.save_image(views[0]) if views else None
+        return content, f"{len(scene.things)} things{verdict}", self.save_image(views[0]) if views else None
 
     def tool_look_at_scene(self, args: dict) -> ToolResult:
         world = World(self.scene())
@@ -235,6 +233,7 @@ class AgentSession:
         except service.Invalid as error:
             raise ToolError(f"The skill does not fit the scene:\n{error}") from error
         self.skill_id, self.skill_scene = row.id, self.scene_id
+        self.video_checks.pop("end", None)  # that check was of the skill this one replaces
         self._update(skill_id=row.id)
         return [_text(f"Saved {row.name}, version {row.version}.")], f"{row.name} v{row.version}", None
 
@@ -255,7 +254,7 @@ class AgentSession:
         content = [_text({k: result[k] for k in ("status", "reason", "goals", "skipped")}), _text("Event log:\n" + "\n".join(events)),
                    *map(_image, views), *check]
         summary = f"{result['status']}: {result['score']['met']} of {result['score']['total']} goals met (run {sim_id})"
-        return content, ", ".join(filter(None, [summary, verdict])), self.save_image(views[0]) if views else None
+        return content, summary + verdict, self.save_image(views[0]) if views else None
 
     # --- the loop ----------------------------------------------------------------
 

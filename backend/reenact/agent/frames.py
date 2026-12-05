@@ -69,10 +69,10 @@ def sample_keyframes(path: str, max_frames: int = 10, width: int = 768) -> list[
 
     # The biggest bursts of movement, spaced apart. Anything under a tenth of the biggest is noise.
     spacing = max(2, len(candidates) // (max_frames * 2))
+    noise = max(changes) / 10
     bursts: list[int] = []
     for i in sorted(range(len(candidates)), key=lambda i: -changes[i]):
-        if len(bursts) < max_frames - 1 and changes[i] > max(changes) / 10 and all(abs(i - b) >= spacing for b in bursts):
+        if len(bursts) < max_frames - 1 and changes[i] > noise and all(abs(i - b) >= spacing for b in bursts):
             bursts.append(i)
-    cuts = sorted(bursts)
-    still = [min(range(a, b), key=lambda i: changes[i]) for a, b in itertools.pairwise(cuts)]
+    still = [min(range(a, b), key=lambda i: changes[i]) for a, b in itertools.pairwise(sorted(bursts))]
     return [candidates[i] for i in sorted({0, *still, len(candidates) - 1})]
