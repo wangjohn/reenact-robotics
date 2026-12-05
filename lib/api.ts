@@ -98,6 +98,7 @@ export type SceneGeom = {
   quat: number[];
   rgba: number[];
   mesh: number | null;
+  material: string | null;
 };
 export type SceneGeometry = {
   n_bodies: number;
