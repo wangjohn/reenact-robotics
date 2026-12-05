@@ -1,48 +1,22 @@
-"""The simulated world: a MuJoCo model and data, plus the logical state of the tubes and reader.
-
-The logical state (which tube is where, what the reader holds) is the ground truth
-for the task. The MuJoCo side gives the arm real kinematics, dynamics, joint limits
-and collision checks, and is what gets recorded and replayed.
+"""The simulated world: a MuJoCo model and its state. Everything about the task
+(where a thing is, what is on what) is read from the physics, not kept separately.
 """
 
 from __future__ import annotations
 
-import random
+import math
 import zlib
 from dataclasses import dataclass, field
-from typing import Literal
 
 import mujoco
 import numpy as np
 
-from .bench import RACK_IDS, READER_SIZE, SLOT_PITCH, SLOTS, BenchSpec, RackId
-from .model import FINGER_CLOSED, FINGER_OPEN, TUBE_LENGTH, build_model
+from .model import FINGER_OPEN, THING_GROUP, build_model
+from .scene import SceneSpec, Thing
 
-GRIP_HEIGHT = 0.085  # height of the grip point on a tube standing in a rack
-READER_SLOT_Z = READER_SIZE[2] + 0.065
-READER_ABOVE_Z = READER_SLOT_Z + 0.12
-BUTTON_OFFSET = np.array([0.055, -0.035, READER_SIZE[2] + 0.012])
-HOME = np.array([0.0, 0.4, 0.32])
-GRIP_TO_CENTRE = np.array([0.0, 0.0, -(TUBE_LENGTH / 2 - 0.015)])
+HOME = np.array([0.0, 0.4, 0.35])
 FPS = 30
-
-
-@dataclass
-class Tube:
-    id: str
-    value: float  # what the reader will report; hidden from the skill until it reads
-    at: Literal["rack", "gripper", "reader"] = "rack"
-    rack: RackId | None = "input_rack"
-    slot: int | None = 0
-    state: Literal["seated", "tilted"] | None = None
-
-    def to_dict(self) -> dict:
-        return {"id": self.id, "value": self.value, "at": self.at, "rack": self.rack, "slot": self.slot, "state": self.state}
-
-
-@dataclass
-class Faults:
-    reader_silent: bool = False
+PLACE_TOLERANCE = 0.01  # a placed thing must end up this close to where it was meant to go
 
 
 @dataclass
@@ -58,123 +32,108 @@ class Recording:
 
 
 class World:
-    def __init__(self, bench: BenchSpec | None = None, *, tubes: int = SLOTS, seed: int = 1, dynamics: bool = False,
-                 record: bool = False):
-        self.model = build_model()
+    def __init__(self, scene: SceneSpec, *, record: bool = False):
+        self.scene = scene
+        self.model = build_model(scene)
         self.data = mujoco.MjData(self.model)
-        self.bench = bench or BenchSpec.default()
-        self.dynamics = dynamics
-        self.faults = Faults()
-        self.reader_value: float | None = None
-        self.gripper_closed = False
+        self.held: str | None = None
+        self.grip = FINGER_OPEN  # finger position the gripper is commanded to
         self.recording = Recording() if record else None
-        self._mocap = {
-            name: self.model.body_mocapid[mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, name)]
-            for name in [*RACK_IDS, "reader", *[f"tube-{i + 1}" for i in range(SLOTS)]]
-        }
         self.tcp_site = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SITE, "tcp")
-        rng = random.Random(seed)
-        self.tubes = [Tube(id=f"tube-{i + 1}", value=round(rng.random(), 2), slot=i) for i in range(tubes)]
+        self._gripper = self.model.body("robot/gripper").id
         mujoco.mj_resetDataKeyframe(self.model, self.data, 0)
         self.data.qpos[6:8] = FINGER_OPEN
         self.data.ctrl[:6] = self.data.qpos[:6]
         self.data.ctrl[6:8] = FINGER_OPEN
         mujoco.mj_forward(self.model, self.data)
-        self.sync()
 
-    # --- geometry ---------------------------------------------------------------
+    # --- where things are ---------------------------------------------------------
 
     @property
     def tcp(self) -> np.ndarray:
         return self.data.site_xpos[self.tcp_site].copy()
 
-    def slot_position(self, rack: RackId, slot: int) -> np.ndarray:
-        x, y = self.bench.racks[rack]
-        return np.array([x + (slot - (SLOTS - 1) / 2) * SLOT_PITCH, y, GRIP_HEIGHT])
+    def thing(self, name: str) -> Thing:
+        thing = self.scene.thing(name)
+        if thing is None:
+            raise KeyError(f'There is no "{name}" in the scene')
+        return thing
 
-    def reader_slot(self) -> np.ndarray:
-        return np.array([*self.bench.reader, READER_SLOT_Z])
+    def position(self, name: str) -> np.ndarray:
+        return self.data.xpos[self.model.body(name).id].copy()
 
-    def named_point(self, ref: str) -> np.ndarray | None:
-        x, y = self.bench.reader
-        return {
-            "reader.slot": self.reader_slot(),
-            "reader.above_slot": np.array([x, y, READER_ABOVE_Z]),
-            "reader.start_button": np.array([x, y, 0.0]) + BUTTON_OFFSET,
-            "home": HOME.copy(),
-        }.get(ref)
+    def yaw(self, name: str) -> float:
+        """Rotation about the vertical, in degrees."""
+        m = self.data.xmat[self.model.body(name).id]
+        return math.degrees(math.atan2(m[3], m[0]))
 
-    def tube_position(self, tube: Tube) -> np.ndarray:
-        """The tube's grip point."""
-        if tube.at == "rack":
-            return self.slot_position(tube.rack, tube.slot)
-        if tube.at == "gripper":
-            return self.tcp
-        return self.reader_slot()
+    def half_height(self, name: str) -> float:
+        """Half the thing's vertical extent as it lies now."""
+        up = np.abs(self.data.xmat[self.model.body(name).id].reshape(3, 3)[2])
+        return float(up @ np.array(self.thing(name).size) / 2)
 
-    # --- logical queries ----------------------------------------------------------
+    def point(self, ref: str, offset: tuple[float, float] = (0.0, 0.0)) -> np.ndarray:
+        """The x, y of a place named by role: "tray", "tray.spot_2", or either with an offset in the thing's own frame."""
+        name, _, spot = ref.partition(".")
+        thing = self.thing(name)
+        if spot and spot not in thing.spots:
+            raise KeyError(f'"{name}" has no spot "{spot}"')
+        local = np.array(thing.spots[spot] if spot else (0.0, 0.0)) + offset
+        a = math.radians(self.yaw(name))
+        return self.position(name)[:2] + np.array([local[0] * math.cos(a) - local[1] * math.sin(a), local[0] * math.sin(a) + local[1] * math.cos(a)])
 
-    def tubes_in(self, rack: RackId) -> list[Tube]:
-        return sorted((t for t in self.tubes if t.at == "rack" and t.rack == rack), key=lambda t: t.slot)
+    def surface_height(self, xy, ignore: str | None = None) -> float:
+        """Height of the highest table or thing surface under a point, ignoring one thing."""
+        groups = np.zeros(6, np.uint8)
+        groups[THING_GROUP] = 1
+        hit = np.zeros(1, np.int32)
+        exclude = self.model.body(ignore).id if ignore else -1
+        distance = mujoco.mj_ray(self.model, self.data, [xy[0], xy[1], 1.0], [0, 0, -1], groups, 1, exclude, hit)
+        return 0.0 if distance < 0 else 1.0 - distance
 
-    def free_slot(self, rack: RackId) -> int | None:
-        taken = {t.slot for t in self.tubes_in(rack)}
-        return next((i for i in range(SLOTS) if i not in taken), None)
+    def is_on(self, name: str, ref: str, offset: tuple[float, float] = (0.0, 0.0)) -> bool:
+        """Whether a thing rests where it was meant to go. For a bin or cup that is anywhere inside
+        it; for anything else it is within a centimetre of the place, and above it."""
+        target = self.thing(ref.partition(".")[0])
+        p, tp = self.position(name), self.position(target.name)
+        if target.shape not in ("bin", "cup"):
+            return bool(np.linalg.norm(p[:2] - self.point(ref, offset)) <= PLACE_TOLERANCE and p[2] > tp[2])
+        a = math.radians(self.yaw(target.name))
+        dx, dy = p[0] - tp[0], p[1] - tp[1]
+        lx, ly = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)
+        inside = math.hypot(lx, ly) <= target.size[0] / 2 if target.shape == "cup" else abs(lx) <= target.size[0] / 2 and abs(ly) <= target.size[1] / 2
+        return bool(inside and p[2] > tp[2] - self.half_height(target.name))
 
-    def held_tube(self) -> Tube | None:
-        return next((t for t in self.tubes if t.at == "gripper"), None)
+    # --- holding ------------------------------------------------------------------
 
-    def tube_in_reader(self) -> Tube | None:
-        return next((t for t in self.tubes if t.at == "reader"), None)
+    def hold(self, name: str) -> None:
+        """Weld a thing to the gripper where it is now."""
+        m, d = self.model, self.data
+        g, b = self._gripper, m.body(name).id
+        relquat, inverse = np.zeros(4), np.zeros(4)
+        mujoco.mju_negQuat(inverse, d.xquat[g])
+        mujoco.mju_mulQuat(relquat, inverse, d.xquat[b])
+        weld = m.equality(name).id
+        m.eq_data[weld, 0:3] = 0
+        m.eq_data[weld, 3:6] = d.xmat[g].reshape(3, 3).T @ (d.xpos[b] - d.xpos[g])
+        m.eq_data[weld, 6:10] = relquat
+        d.eq_active[weld] = 1
+        self.held = name
+        self.grip = min(FINGER_OPEN, min(self.thing(name).size[:2]) / 2)
 
-    # --- MuJoCo side ------------------------------------------------------------
+    def let_go(self) -> None:
+        if self.held:
+            self.data.eq_active[self.model.equality(self.held).id] = 0
+        self.held, self.grip = None, FINGER_OPEN
 
-    def sync(self) -> None:
-        """Write the logical state into the mocap bodies and refresh kinematics."""
-        d = self.data
-        for rack in RACK_IDS:
-            d.mocap_pos[self._mocap[rack]] = [*self.bench.racks[rack], 0]
-        d.mocap_pos[self._mocap["reader"]] = [*self.bench.reader, 0]
-        if not self.dynamics:
-            mujoco.mj_kinematics(self.model, d)
-        self._place_tubes()
-        if not self.dynamics:
-            mujoco.mj_forward(self.model, d)
-
-    def _place_tubes(self) -> None:
-        d = self.data
-        present = {t.id: t for t in self.tubes}
-        for i in range(SLOTS):
-            name = f"tube-{i + 1}"
-            mid = self._mocap[name]
-            tube = present.get(name)
-            if tube is None:
-                d.mocap_pos[mid] = [0, -5, -5]  # parked out of sight
-                continue
-            quat = [1, 0, 0, 0]
-            pos = self.tube_position(tube) + GRIP_TO_CENTRE
-            if tube.at == "reader" and tube.state == "tilted":
-                quat = [0.985, 0, 0.174, 0]  # leaning on the rim
-                pos = pos + np.array([0.008, 0, 0.02])
-            d.mocap_pos[mid] = pos
-            d.mocap_quat[mid] = quat
+    # --- time ---------------------------------------------------------------------
 
     def advance(self, arm_q: np.ndarray, seconds: float) -> None:
         """Move time forward with the arm commanded to the given joint angles."""
-        m, d = self.model, self.data
-        fingers = FINGER_CLOSED if self.gripper_closed else FINGER_OPEN
-        if self.dynamics:
-            d.ctrl[:6] = arm_q
-            d.ctrl[6:8] = fingers
-            for _ in range(max(1, round(seconds / m.opt.timestep))):
-                mujoco.mj_step(m, d)
-            self._place_tubes()
-            mujoco.mj_kinematics(m, d)
-        else:
-            d.qpos[:6] = arm_q
-            d.qpos[6:8] = fingers
-            d.time += seconds
-            self.sync()
+        self.data.ctrl[:6] = arm_q
+        self.data.ctrl[6:8] = self.grip
+        for _ in range(max(1, round(seconds / self.model.opt.timestep))):
+            mujoco.mj_step(self.model, self.data)
         self.record()
 
     def record(self) -> None:
@@ -182,57 +141,39 @@ class World:
             self.recording.frames.append(np.hstack([self.data.xpos, self.data.xquat]).astype(np.float32))
 
     def arm_contacts(self) -> list[str]:
-        """Names of bench objects the arm is touching or penetrating."""
+        """Names of the table or fixed things the arm or gripper is touching. Any touch counts:
+        the robot never needs to. (Its base is bolted to the table, so that one is left out.)"""
         m, d = self.model, self.data
         hits = []
         for c in d.contact[: d.ncon]:
-            names = [m.geom(g).name for g in (c.geom1, c.geom2)]
-            bodies = [m.body(m.geom_bodyid[g]).name for g in (c.geom1, c.geom2)]
-            obstacle = next((n for n in names if n in ("bench", "reader", *RACK_IDS)), None)
-            if obstacle and c.dist < -0.002 and any(b not in ("world", "reader", *RACK_IDS) for b in bodies):
-                hits.append(obstacle)
+            bodies = {m.body(m.geom_bodyid[g]).name for g in (c.geom1, c.geom2)}
+            if c.dist < 0 and any(b.startswith("robot/") and b != "robot/base" for b in bodies):
+                hits += [b if b != "world" else "table" for b in bodies if b == "world" or self.scene.thing(b)]
         return hits
 
-    # --- saving and restoring ---------------------------------------------------
+    # --- saving and restoring -------------------------------------------------------
 
     def snapshot(self) -> dict:
         """Everything needed to rebuild this world later."""
-        return {
-            "bench": self.bench.model_dump(),
-            "tubes": [t.to_dict() for t in self.tubes],
-            "reader_value": self.reader_value,
-            "faults": {"reader_silent": self.faults.reader_silent},
-            "gripper_closed": self.gripper_closed,
-            "qpos": self.data.qpos.tolist(),
-            "time": self.data.time,
-            "dynamics": self.dynamics,
-        }
+        return {"scene": self.scene.model_dump(), "qpos": self.data.qpos.tolist(), "qvel": self.data.qvel.tolist(),
+                "time": self.data.time, "held": self.held}
 
     @staticmethod
     def restore(snapshot: dict, *, record: bool = False) -> World:
-        world = World(BenchSpec(**snapshot["bench"]), tubes=0, dynamics=snapshot.get("dynamics", False), record=record)
-        world.tubes = [Tube(**t) for t in snapshot["tubes"]]
-        world.reader_value = snapshot["reader_value"]
-        world.faults = Faults(**snapshot["faults"])
-        world.gripper_closed = snapshot["gripper_closed"]
+        world = World(SceneSpec(**snapshot["scene"]), record=record)
         world.data.qpos[:] = snapshot["qpos"]
-        world.data.ctrl[:] = snapshot["qpos"]
+        world.data.qvel[:] = snapshot["qvel"]
+        world.data.ctrl[:8] = snapshot["qpos"][:8]
         world.data.time = snapshot["time"]
         mujoco.mj_forward(world.model, world.data)
-        world.sync()
+        if snapshot["held"]:
+            world.hold(snapshot["held"])
         return world
 
-    def describe(self) -> dict:
-        """A text description for the model: roles and where they are right now."""
-        return {
-            "objects": [
-                *[
-                    {"role": r, "kind": "rack", "position_xy": list(self.bench.racks[r]), "slots": SLOTS,
-                     "tubes": len(self.tubes_in(r)), "parts": ["free_slot"]}
-                    for r in RACK_IDS
-                ],
-                {"role": "reader", "kind": "reader", "position_xy": list(self.bench.reader),
-                 "parts": ["slot", "above_slot", "start_button", "value"]},
-            ],
-            "tubes": len(self.tubes),
-        }
+    def describe(self) -> list[dict]:
+        """The things and where they are now, for the model."""
+        return [
+            {**t.model_dump(exclude={"pos", "yaw"}, exclude_defaults=True), "shape": t.shape, "size": list(t.size),
+             "position": self.position(t.name).round(3).tolist(), "yaw": round(self.yaw(t.name), 1)}
+            for t in self.scene.things
+        ]

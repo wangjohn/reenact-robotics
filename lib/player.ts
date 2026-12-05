@@ -1,29 +1,30 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { api, type RunEvent } from "./api";
+import { api, type RunEvent, type Simulation } from "./api";
 
 /**
  * Plays a simulation run from the backend, live or saved. Frames and events are
  * fetched as they are produced and shown at the run's own frame rate, so a live
  * run and a replay look the same.
  */
-export function useSimulationPlayer(simId: number | null, benchId: number | null) {
+export function useSimulationPlayer(simId: number | null, sceneId: number | null) {
   const poses = useRef<Float32Array | null>(null);
   const [events, setEvents] = useState<RunEvent[]>([]);
+  const [simulation, setSimulation] = useState<Simulation | null>(null); // the run being shown: its scene and, once it ends, its goals
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // With nothing playing, show the bench at rest.
+  // With nothing playing, show the scene at rest.
   useEffect(() => {
-    if (simId !== null || benchId === null) return;
+    if (simId !== null || sceneId === null) return;
     let cancelled = false;
-    api.benchPose(benchId).then(
+    api.scenePose(sceneId).then(
       (pose) => !cancelled && (poses.current = pose),
       (e: Error) => !cancelled && setError(e.message),
     );
     return () => void (cancelled = true);
-  }, [simId, benchId]);
+  }, [simId, sceneId]);
 
   useEffect(() => {
     if (simId === null) return;
@@ -40,6 +41,7 @@ export function useSimulationPlayer(simId: number | null, benchId: number | null
       while (!cancelled && !finished) {
         try {
           const status = await api.simulation(simId, all.length);
+          if (!cancelled) setSimulation(status);
           stride = status.n_bodies * 7;
           fps = status.fps;
           all = [...all, ...status.events];
@@ -88,7 +90,7 @@ export function useSimulationPlayer(simId: number | null, benchId: number | null
     return () => void (cancelled = true);
   }, [simId]);
 
-  return { poses, events, playing, error };
+  return { poses, events, simulation: simulation?.id === simId ? simulation : null, playing, error };
 }
 
 /** Playback speed relative to simulated time. */

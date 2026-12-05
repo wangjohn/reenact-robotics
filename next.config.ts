@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   cacheComponents: true,
+  devIndicators: false, // the development badge sat on top of the Review screen's bottom bar
   partialPrefetching: true,
   turbopack: {
     rules: {

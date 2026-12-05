@@ -3,14 +3,14 @@
 import { useState } from "react";
 import { StepRows } from "@/components/StepRows";
 import { Button, Card, CodeBlock, Tabs } from "@/components/ui";
-import { api, type RunEvent, type Simulation, type Skill, type StressResult } from "@/lib/api";
+import { api, type Goal, type RunEvent, type Simulation, type Skill, type StressResult } from "@/lib/api";
 import { describeEvent } from "@/lib/describe";
 import { useAction } from "@/lib/hooks";
 
 /** The side panels of the Review screen. Each one shows a different view of the same skill. */
 
-export function SkillPanel({ skill, runningPath }: { skill: Skill; runningPath: string | null }) {
-  const [view, setView] = useState<"Steps" | "Code" | "Intent" | "Checks">("Steps");
+export function SkillPanel({ skill, runningPath, lastGoals }: { skill: Skill; runningPath: string | null; lastGoals?: Goal[] }) {
+  const [view, setView] = useState<"Steps" | "Code" | "Intent" | "Goals">("Steps");
   const download = () => {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([JSON.stringify(skill.files, null, 2)], { type: "application/json" }));
@@ -21,26 +21,26 @@ export function SkillPanel({ skill, runningPath }: { skill: Skill; runningPath: 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm">{skill.description}</p>
-      <Tabs value={view} options={["Steps", "Code", "Intent", "Checks"] as const} onChange={setView} />
+      <Tabs value={view} options={["Steps", "Code", "Intent", "Goals"] as const} onChange={setView} />
       {view === "Steps" && <StepRows program={skill.program} runningPath={runningPath} />}
       {view === "Code" && <CodeBlock>{JSON.stringify(skill.program, null, 2)}</CodeBlock>}
       {view === "Intent" && <div className="text-sm leading-relaxed whitespace-pre-wrap">{skill.intent}</div>}
-      {view === "Checks" && (
+      {view === "Goals" && (
         <div className="flex flex-col gap-4 text-sm">
-          <ul className="flex flex-col gap-2">
-            {skill.checks.map((check) => (
-              <li key={check.name}>
-                <span className="font-mono text-xs">{check.name}</span>
-                <span className="block text-muted">{check.description}</span>
+          <p className="text-muted">When a run ends, each of these is checked in the simulator. After every place, the same check decides whether to retry.</p>
+          <ul className="flex flex-col gap-1.5">
+            {(lastGoals ?? skill.goals).map((goal, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <span className={`size-2 rounded-full ${goal.met === undefined ? "bg-line" : goal.met ? "bg-primary" : "bg-fail"}`} />
+                {goal.object.replace(/_/g, " ")} on {goal.on.replace(/[._]/g, " ")}
               </li>
             ))}
           </ul>
           <div>
             <p className="font-medium">If retries run out, Claude may only choose one of:</p>
             <ul className="mt-1 list-disc pl-5 text-muted">
-              <li>Retry the step</li>
-              <li>Re-grasp and retry</li>
-              <li>Return the tube and skip it</li>
+              <li>Pick it up again and retry</li>
+              <li>Put it back where it was and skip it</li>
               <li>Stop and call a person</li>
             </ul>
           </div>
@@ -97,14 +97,13 @@ export function RunsPanel({ runs, current, onReplay, onRerun }: { runs: Simulati
         <li key={run.id} className={`rounded-control border p-3 text-sm ${run.id === current ? "border-primary" : "border-line"}`}>
           <div className="flex items-center justify-between">
             <span className="font-medium">
-              Run {run.id} <span className="font-normal text-muted">· {run.kind === "verification" ? "Claude's test" : run.options.dynamics ? "physics" : "kinematic"}</span>
+              Run {run.id} <span className="font-normal text-muted">· {run.kind === "verification" ? "Claude's test" : "run"}</span>
             </span>
             <span className="text-xs text-muted">{new Date(run.created_at).toLocaleString()}</span>
           </div>
           <p className="mt-0.5 text-xs text-muted">
             {run.status}
-            {run.result && ` · ${run.result.score.correct} of ${run.result.score.total} sorted`}
-            {run.result && run.result.score.misplaced > 0 && `, ${run.result.score.misplaced} misplaced`} · noise {run.options.policy_noise} · seed {run.options.seed}
+            {run.result?.score && ` · ${run.result.score.met} of ${run.result.score.total} goals met`} · noise {run.options.policy_noise} · seed {run.options.seed}
           </p>
           <div className="mt-2 flex gap-2">
             <Button className="h-9" disabled={run.status === "running"} onClick={() => onReplay(run.id)}>
@@ -120,22 +119,22 @@ export function RunsPanel({ runs, current, onReplay, onRerun }: { runs: Simulati
   );
 }
 
-export function StressPanel(props: { skill: Skill; benchId: number | null; noise: number; setNoise: (n: number) => void; readerSilent: boolean; setReaderSilent: (v: boolean) => void }) {
+export function StressPanel(props: { skill: Skill; sceneId: number | null; noise: number; setNoise: (n: number) => void }) {
   const [stats, setStats] = useState<StressResult | null>(null);
   const { busy, error, act } = useAction();
-  const runTwenty = () => act(async () => setStats(await api.stress({ skill_id: props.skill.id, bench_id: props.benchId ?? undefined, policy_noise: props.noise })));
+  const runMany = () => act(async () => setStats(await api.stress({ skill_id: props.skill.id, scene_id: props.sceneId ?? undefined, policy_noise: props.noise })));
   const percent = (n: number, total: number) => `${Math.round((100 * n) / total)}%`;
   return (
     <div className="flex flex-col gap-5 text-sm">
       <p className="text-xs text-muted">
-        The seating step is a simulated learned policy (a scripted stand-in for an action model such as π0). These numbers show the mechanism and say nothing about real action models.
+        Steps tagged as learned are done by a simulated learned policy: a scripted stand-in for an action model such as π0, which lets go a little off target. The physics is real, so a bad placement can topple a stack. These numbers show the mechanism and say nothing about real action models.
       </p>
       <label className="flex flex-col gap-2 font-medium">
         Policy noise: {props.noise.toFixed(2)}
-        <input type="range" min={0} max={1} step={0.05} value={props.noise} onChange={(e) => props.setNoise(Number(e.target.value))} className="accent-primary" />
+        <input type="range" min={0} max={2} step={0.1} value={props.noise} onChange={(e) => props.setNoise(Number(e.target.value))} className="accent-primary" />
       </label>
-      <Button disabled={busy} onClick={() => void runTwenty()}>
-        {busy ? "Running 20 times…" : "Run 20 times"}
+      <Button disabled={busy} onClick={() => void runMany()}>
+        {busy ? "Running 10 times each way…" : "Run 10 times each way"}
       </Button>
       {error && <p className="text-fail">{error}</p>}
       {stats && (
@@ -148,24 +147,18 @@ export function StressPanel(props: { skill: Skill; benchId: number | null; noise
           ).map(([label, score]) => (
             <Card key={label} className="p-3">
               <p className="text-xs text-muted">{label}</p>
-              <p className="text-2xl font-semibold" data-testid="stress-misplaced">
-                {percent(score.misplaced, score.total)}
+              <p className="text-2xl font-semibold" data-testid="stress-met">
+                {percent(score.met, score.total)}
               </p>
-              <p className="text-xs text-muted">of tubes misplaced</p>
+              <p className="text-xs text-muted">of goals met</p>
               <p className="mt-2 text-xs text-muted">
-                {percent(score.correct, score.total)} sorted, {percent(score.returned, score.total)} safely returned
+                {score.perfect_runs} of {stats.runs} runs met every goal
               </p>
             </Card>
           ))}
         </div>
       )}
-      <div className="flex flex-col gap-2">
-        <p className="font-medium">Faults for the next run</p>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" className="size-4 accent-primary" checked={props.readerSilent} onChange={(e) => props.setReaderSilent(e.target.checked)} />
-          The reader gives no reading
-        </label>
-      </div>
+      <p className="text-xs text-muted">The noise setting also applies to the next run you start with Run.</p>
     </div>
   );
 }

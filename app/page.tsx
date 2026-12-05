@@ -7,9 +7,13 @@ import { Button, Card, inputClass, Logo, StatusPill } from "@/components/ui";
 import { api, getPasscode, setPasscode } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
 
+/** Ready-made scenes, for trying it without a video. Each fills in the scene and a prompt. */
 const EXAMPLES = [
-  { title: "Sort samples by their reading", prompt: "Take each tube from the input rack, seat it in the reader, press start, and sort it by the reading." },
-  { title: "Read every tube, keep them all", prompt: "Run every tube in the input rack through the reader and put them all in the keep rack." },
+  { scene: "Pen to tray", prompt: "Pick up the pen and put it in the tray." },
+  { scene: "Sort blocks", prompt: "Sort the blocks by colour into the bins." },
+  { scene: "Pack kit", prompt: "Pack every part into its place in the kit tray." },
+  { scene: "Stack blocks", prompt: "Stack the four blocks into a tower on the mat." },
+  { scene: "Jenga tower", prompt: "Build a Jenga tower on the base, three blocks to a layer, each layer across the one below." },
 ];
 
 /** Screen 1, Show: gather what the teacher has. Nothing else happens here. */
@@ -18,12 +22,12 @@ export default function ShowPage() {
   const [video, setVideo] = useState<File | null>(null);
   const [protocol, setProtocol] = useState<File | null>(null);
   const [prompt, setPrompt] = useState("");
-  const [benchId, setBenchId] = useState<number | null>(null);
+  const [sceneId, setSceneId] = useState<number | null>(null);
   const [passcode, setPass] = useState(getPasscode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const skills = useLoad(api.skills, [passcode]);
-  const benches = useLoad(api.benches, [passcode]);
+  const scenes = useLoad(api.scenes, [passcode]);
 
   const onFiles = (files: FileList | null) => {
     for (const file of Array.from(files ?? [])) {
@@ -37,7 +41,7 @@ export default function ShowPage() {
     setError(null);
     const form = new FormData();
     form.set("prompt", prompt);
-    if (benchId) form.set("bench_id", String(benchId));
+    if (sceneId) form.set("scene_id", String(sceneId));
     if (video) form.set("video", video);
     if (protocol) form.set("protocol", protocol);
     try {
@@ -54,7 +58,7 @@ export default function ShowPage() {
       <Logo />
       <div>
         <h1 className="text-2xl font-semibold">Show the robot what to do</h1>
-        <p className="mt-1 text-sm text-muted">Give it a video of the task and say what you want. It will ask if something is unclear.</p>
+        <p className="mt-1 text-sm text-muted">Give it a video of someone doing a task on a table and say what you want. Claude builds the scene, asks if something is unclear, and tests its work in simulation.</p>
       </div>
 
       <Card className="flex flex-col gap-4 p-5">
@@ -86,11 +90,12 @@ export default function ShowPage() {
         )}
 
         <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Bench
-          <select className={`${inputClass} h-11`} value={benchId ?? ""} onChange={(e) => setBenchId(Number(e.target.value) || null)}>
-            {(benches.data ?? []).map((bench) => (
-              <option key={bench.id} value={bench.id}>
-                {bench.name} · UR5e arm, reader, three racks
+          Scene
+          <select className={`${inputClass} h-11`} value={sceneId ?? ""} onChange={(e) => setSceneId(Number(e.target.value) || null)}>
+            <option value="">Build it from my video</option>
+            {(scenes.data ?? []).map((scene) => (
+              <option key={scene.id} value={scene.id}>
+                {scene.name} · {scene.spec.things.length} things
               </option>
             ))}
           </select>
@@ -98,7 +103,7 @@ export default function ShowPage() {
 
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           What should it do?
-          <textarea className={`${inputClass} min-h-24 py-2.5`} placeholder="Sort the tubes by their reading." value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+          <textarea className={`${inputClass} min-h-24 py-2.5`} placeholder="Pick up the pen and put it in the tray." value={prompt} onChange={(e) => setPrompt(e.target.value)} />
         </label>
 
         <div className="flex items-center gap-3">
@@ -124,8 +129,14 @@ export default function ShowPage() {
         <h2 className="text-sm font-medium text-muted">No video? Try one of these</h2>
         <div className="flex flex-wrap gap-2">
           {EXAMPLES.map((example) => (
-            <Button key={example.title} onClick={() => setPrompt(example.prompt)}>
-              {example.title}
+            <Button
+              key={example.scene}
+              onClick={() => {
+                setPrompt(example.prompt);
+                setSceneId(scenes.data?.find((scene) => scene.name === example.scene)?.id ?? null);
+              }}
+            >
+              {example.scene}
             </Button>
           ))}
         </div>

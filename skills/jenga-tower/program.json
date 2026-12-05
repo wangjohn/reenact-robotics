@@ -1,0 +1,148 @@
+{
+  "steps": [
+    {
+      "op": "pick",
+      "object": "block_1"
+    },
+    {
+      "op": "place",
+      "on": "base",
+      "offset": [
+        0,
+        -0.026
+      ],
+      "yaw": 0,
+      "learned": true,
+      "retries": 2,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "block_2"
+    },
+    {
+      "op": "place",
+      "on": "base",
+      "offset": [
+        0,
+        0
+      ],
+      "yaw": 0,
+      "learned": true,
+      "retries": 2,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "block_3"
+    },
+    {
+      "op": "place",
+      "on": "base",
+      "offset": [
+        0,
+        0.026
+      ],
+      "yaw": 0,
+      "learned": true,
+      "retries": 2,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "block_4"
+    },
+    {
+      "op": "place",
+      "on": "base",
+      "offset": [
+        -0.026,
+        0
+      ],
+      "yaw": 90,
+      "learned": true,
+      "retries": 2,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "block_5"
+    },
+    {
+      "op": "place",
+      "on": "base",
+      "offset": [
+        0,
+        0
+      ],
+      "yaw": 90,
+      "learned": true,
+      "retries": 2,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "block_6"
+    },
+    {
+      "op": "place",
+      "on": "base",
+      "offset": [
+        0.026,
+        0
+      ],
+      "yaw": 90,
+      "learned": true,
+      "retries": 2,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "block_7"
+    },
+    {
+      "op": "place",
+      "on": "base",
+      "offset": [
+        0,
+        -0.026
+      ],
+      "yaw": 0,
+      "learned": true,
+      "retries": 2,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "block_8"
+    },
+    {
+      "op": "place",
+      "on": "base",
+      "offset": [
+        0,
+        0
+      ],
+      "yaw": 0,
+      "learned": true,
+      "retries": 2,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "block_9"
+    },
+    {
+      "op": "place",
+      "on": "base",
+      "offset": [
+        0,
+        0.026
+      ],
+      "yaw": 0,
+      "learned": true,
+      "retries": 2,
+      "on_fail": "stop"
+    }
+  ]
+}

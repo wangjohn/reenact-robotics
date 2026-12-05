@@ -1,0 +1,26 @@
+[
+  {
+    "object": "block_1",
+    "on": "red_bin"
+  },
+  {
+    "object": "block_2",
+    "on": "blue_bin"
+  },
+  {
+    "object": "block_3",
+    "on": "red_bin"
+  },
+  {
+    "object": "block_4",
+    "on": "blue_bin"
+  },
+  {
+    "object": "block_5",
+    "on": "blue_bin"
+  },
+  {
+    "object": "block_6",
+    "on": "red_bin"
+  }
+]
