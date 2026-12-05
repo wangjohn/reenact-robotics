@@ -70,7 +70,7 @@ export const auth = betterAuth({
     sendOnSignUp: true,
     sendOnSignIn: true, // signing in before confirming sends a fresh link
     autoSignInAfterVerification: true,
-    sendVerificationEmail: ({ user, url }) => sendEmail(user.email, "Confirm your email for Reenact", `Confirm your email:\n${url}`),
+    sendVerificationEmail: ({ user, url }) => sendEmail(user.email, "Confirm your email for Reenact", `Someone created a Reenact account with this address. If that was you, confirm it:\n${url}\n\nIf it was not you, do not open the link.`),
   },
   socialProviders: { ...(github && { github }), ...(google && { google }) },
   databaseHooks: {

@@ -9,7 +9,8 @@ import { Button, Card, inputClass } from "./ui";
 function samePage(asked: string | null): string {
   if (!asked || typeof window === "undefined") return "/";
   const url = new URL(asked, window.location.origin);
-  return url.origin === window.location.origin ? url.pathname + url.search + url.hash : "/";
+  // A path that starts with two slashes would be read as another site.
+  return url.origin === window.location.origin && !/^\/[/\\]/.test(url.pathname) ? url.pathname + url.search + url.hash : "/";
 }
 
 type Mode = "Sign in" | "Create account" | "Reset password" | "Choose a new password";

@@ -18,9 +18,12 @@ export async function proxy(request: NextRequest) {
   // Backend calls: swap the sign-in cookie for the short-lived signed token the backend checks.
   const headers = new Headers(request.headers);
   headers.delete("authorization"); // only a token made here is passed on
+  headers.delete("cookie"); // the backend only needs the token
   // A page on another site must not be able to act as the signed-in visitor.
+  // Older browsers do not say where a call came from, so fall back to the Origin they send.
   const site = request.headers.get("sec-fetch-site");
-  const ours = !site || site === "same-origin" || site === "none";
+  const origin = request.headers.get("origin");
+  const ours = site ? site === "same-origin" || site === "none" : !origin || origin.split("//")[1] === request.headers.get("host");
   if (signedIn && ours) {
     const made = await auth.api.getToken({ headers: request.headers }).catch(() => null);
     if (made) headers.set("authorization", `Bearer ${made.token}`);
