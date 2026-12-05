@@ -50,7 +50,8 @@ backend/reenact/
   api.py              HTTP API
   viewer.py           scene description for the browser; MuJoCo's own renderer for pictures
 app/, components/, lib/   the three screens, the 3D viewer, the API client
-skills/<name>/            the five examples: each skill's files and the scene.json it was written for
+examples/<name>/          seed data: five example skills, each with the scene.json it was written for.
+                          Loaded into an empty database on first start; live skills are in the database
 ```
 
 ## Run it
