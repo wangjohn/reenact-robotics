@@ -157,9 +157,9 @@ def test_a_session_without_credentials_fails_cleanly(client, monkeypatch):
 
 
 def test_starting_work_needs_a_signed_in_member(client, monkeypatch):
-    """With accounts on, reading stays public and anything else needs a token signed by the sign-in service."""
+    """Reading stays public and anything else needs a token signed by the sign-in service."""
     private = Ed25519PrivateKey.generate()
-    monkeypatch.setenv("AUTH_JWKS_URL", "http://sign-in.test/jwks")
+    monkeypatch.delenv("AUTH_DISABLED")
     monkeypatch.setattr(jwt.PyJWKClient, "get_signing_key_from_jwt", lambda *_: SimpleNamespace(key=private.public_key()))
     token = lambda key, **claims: {"authorization": "Bearer " + jwt.encode({"sub": "user-1", "exp": time.time() + 60, **claims}, key, algorithm="EdDSA")}
 

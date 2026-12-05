@@ -28,13 +28,15 @@ def _signing_keys(url: str) -> jwt.PyJWKClient:
 
 
 def require_member(request: Request) -> None:
-    """When AUTH_JWKS_URL is set, only a signed-in member of an organization may start work or see a teaching session.
+    """Only a signed-in member of an organization may start work or see a teaching session.
 
     Reading scenes, skills and recorded runs stays public. The Next.js app adds the token (see proxy.ts).
+    AUTH_JWKS_URL says where the sign-in service's public keys are. AUTH_DISABLED=1 turns the check off,
+    for tests and for running the backend alone on your own machine.
     """
-    url = os.environ.get("AUTH_JWKS_URL")
-    if not url or (request.method == "GET" and not request.url.path.startswith("/api/sessions")):
+    if os.environ.get("AUTH_DISABLED") == "1" or (request.method == "GET" and not request.url.path.startswith("/api/sessions")):
         return
+    url = os.environ.get("AUTH_JWKS_URL", "http://127.0.0.1:3000/api/auth/jwks")
     token = request.headers.get("authorization", "").removeprefix("Bearer ")
     try:
         key = _signing_keys(url).get_signing_key_from_jwt(token).key
