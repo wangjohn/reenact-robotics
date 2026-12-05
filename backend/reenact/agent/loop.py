@@ -218,7 +218,7 @@ class AgentSession:
         parts = [
             "The teacher chose an existing scene. Call look_at_scene to see it." if self.scene_id else "There is no scene yet. Build one from the video.",
             f"The teacher gave a video: {self.video_name}." if self.video else "The teacher gave no video.",
-            "They also uploaded a written protocol." if self.protocol else "",
+            "They also uploaded a written protocol." if self.protocol else "There is no written protocol.",
             f"What they asked for:\n{self.prompt}" if self.prompt else "",
         ]
         if self.skill_id and self.correction:
@@ -278,6 +278,8 @@ class AgentSession:
                 messages=messages,
             )
             messages.append({"role": "assistant", "content": response.content})
+            with (self.dir / "usage.jsonl").open("a") as out:  # tokens per turn, to work out what a session cost
+                out.write(json.dumps({"model": response.model, **response.usage.model_dump(exclude_none=True)}) + "\n")
             last_note = None
             for block in response.content:
                 if block.type == "thinking" and block.thinking:
