@@ -136,18 +136,19 @@ class AgentSession:
         which = "first" if moment == "start" else "last"
         _, frame = frames.frame_at(self.video, 0 if moment == "start" else float("inf"))
         pictures = [_text(f"The {which} frame of the video:"), _image(frame)]
-        response = client().messages.parse(
-            model=MODEL,
-            max_tokens=4000,
-            system=MATCH_SYSTEM,
-            output_config={"effort": "low"},
-            output_format=_Match,
-            messages=[{"role": "user", "content": [_text({"things": world.describe()}), _text("The simulation, from the front and from above:"),
-                                                   *map(_image, views), *pictures]}],
-        )
-        if response.parsed_output is None:
-            raise RuntimeError("The check against the video gave no answer.")
-        check = response.parsed_output.model_dump()
+        try:
+            response = client().messages.parse(
+                model=MODEL,
+                max_tokens=4000,
+                system=MATCH_SYSTEM,
+                output_config={"effort": "low"},
+                output_format=_Match,
+                messages=[{"role": "user", "content": [_text({"things": world.describe()}), _text("The simulation, from the front and from above:"),
+                                                       *map(_image, views), *pictures]}],
+            )
+            check = response.parsed_output.model_dump()
+        except Exception:  # noqa: BLE001 - the check is a second opinion; teaching goes on without it
+            return [], "could not be checked against the video"
         self.video_checks[moment] = check
         if check["matches"]:
             return [*pictures, _text(f"A separate check found that the simulation matches the video's {which} frame.")], f"matches the video's {which} frame"

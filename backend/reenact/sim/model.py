@@ -15,6 +15,7 @@ from pathlib import Path
 
 import mujoco
 
+from .look import dress
 from .scene import COLOURS, SceneSpec, Thing
 
 MODELS_DIR = Path(os.environ.get("REENACT_MODELS_DIR", Path(__file__).resolve().parents[2] / "models"))
@@ -78,8 +79,8 @@ def _compile(scene_json: str) -> mujoco.MjModel:
     spec.option.impratio = 10  # firmer friction, so stacks do not creep
     spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
 
-    world.add_light(pos=[0.4, -0.4, 1.6], dir=[-0.2, 0.5, -1], diffuse=[0.9, 0.9, 0.9])
-    world.add_light(pos=[-0.6, 1.2, 1.2], dir=[0.4, -0.6, -1], diffuse=[0.4, 0.4, 0.4])
+    world.add_light(pos=[0.4, -0.4, 1.6], dir=[-0.2, 0.5, -1], diffuse=[0.7, 0.7, 0.68])
+    world.add_light(pos=[-0.6, 1.2, 1.2], dir=[0.4, -0.6, -1], diffuse=[0.3, 0.3, 0.32], castshadow=False)
     world.add_geom(name="table/top", type=BOX, size=[0.65, 0.5, 0.01], pos=[0, 0.35, -0.01], rgba=[1, 1, 1, 1],
                    conaffinity=3, group=THING_GROUP, friction=[1.0, 0.01, 0.001])
 
@@ -105,4 +106,5 @@ def _compile(scene_json: str) -> mujoco.MjModel:
 
     for thing in scene.things:
         _add_thing(spec, thing)
+    dress(spec, table="table/top")
     return spec.compile()
