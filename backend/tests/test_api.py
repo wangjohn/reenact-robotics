@@ -104,8 +104,10 @@ class Reply(BaseModel):
     stop_reason: str = "tool_use"
 
 
-def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatch):
+def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatch, tmp_path):
     """The whole teaching loop with Claude's replies scripted, so every tool runs for real."""
+    from test_frames import make_video
+
     from reenact.agent import loop
 
     scene = {"name": "Two cubes", "things": [
@@ -126,8 +128,15 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
         seen.append(request["messages"][-1])
         return script[len(seen) - 1]
 
-    monkeypatch.setattr(loop, "client", lambda: SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create))))
-    session = client.post("/api/sessions", data={"prompt": "Put the cube on the plate."}).json()
+    def parse(**request):  # the separate check against the video: the scene is off, the end state is right
+        start = "first frame" in str(request["messages"])
+        return SimpleNamespace(parsed_output=loop._Match(matches=not start, differences="plate is further left" if start else "None"))
+
+    monkeypatch.setattr(loop, "client", lambda: SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)),
+                                                                messages=SimpleNamespace(parse=parse)))
+    make_video(tmp_path / "demo.mp4")
+    with open(tmp_path / "demo.mp4", "rb") as video:
+        session = client.post("/api/sessions", data={"prompt": "Put the cube on the plate."}, files={"video": video}).json()
     assert session["scene_id"] is None
     assert client.post(f"/api/sessions/{session['id']}/note", json={"text": "The plate is further left."}).status_code == 200
     for _ in range(400):
@@ -136,10 +145,14 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
             break
         time.sleep(0.05)
     assert state["status"] == "ready", state["log"]
-    assert state["scene_id"] and client.get(f"/api/skills/{state['skill_id']}").json()["evidence"]["verdict"] == "It works."
+    evidence = client.get(f"/api/skills/{state['skill_id']}").json()["evidence"]
+    assert state["scene_id"] and evidence["verdict"] == "It works."
+    assert evidence["video_checks"] == {"start": {"matches": False, "differences": "plate is further left"}, "end": {"matches": True, "differences": "None"}}
+    assert "first frame:\nplate is further left" in seen[1]["content"][0]["content"][-1]["text"]  # Claude is told, so it can fix the scene
     assert any("Note from the teacher: The plate is further left." in str(message) for message in seen)
     assert seen[2]["content"][0]["is_error"] and "ghost" in str(seen[2])  # the bad skill came back as an error to fix
-    assert "1 of 1 goals met" in str([e["detail"] for e in state["log"] if e["kind"] == "tool"])
+    details = str([e["detail"] for e in state["log"] if e["kind"] == "tool"])
+    assert "1 of 1 goals met" in details and "matches the video's last frame" in details
 
 
 def test_a_session_without_credentials_fails_cleanly(client, monkeypatch):

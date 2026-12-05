@@ -17,15 +17,13 @@ def make_video(path, seconds=4, fps=10):
             container.mux(packet)
 
 
-def test_keyframes_include_the_change_and_the_end(tmp_path):
+def test_keyframes_are_the_still_moments_around_a_change(tmp_path):
     path = tmp_path / "demo.mp4"
     make_video(path)
     assert 3.5 < frames.duration(str(path)) < 4.5
     picked = frames.sample_keyframes(str(path), max_frames=4)
-    times = [t for t, _ in picked]
-    assert times == sorted(times) and 2 <= len(times) <= 4
-    assert times[0] == 0 and times[-1] > 3.5  # first and last frames
-    assert any(1.8 <= t <= 2.2 for t in times)  # the moment the picture changed
+    assert [round(float(np.asarray(image).mean()), -2) for _, image in picked] == [100, 200]  # one before the change, one after
+    assert picked[0][0] == 0 and picked[-1][0] > 3.5  # the first and last frames
     t, image = frames.frame_at(str(path), 3.0)
     assert 2.9 <= t <= 3.2 and np.asarray(image).mean() > 150
     assert len(frames.jpeg_b64(image)) > 100

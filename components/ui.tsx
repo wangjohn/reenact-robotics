@@ -42,6 +42,7 @@ const TAG = {
   learned: "bg-second-soft text-second-ink",
   sensing: "bg-third-soft text-third-ink",
   neutral: "bg-ground text-muted",
+  fail: "bg-fail-soft text-fail",
 } as const;
 
 export function Tag({ kind = "neutral", children }: { kind?: keyof typeof TAG; children: ReactNode }) {

@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { StepRows } from "@/components/StepRows";
-import { Button, Card, CodeBlock, inputClass, Logo, StatusPill, Tabs } from "@/components/ui";
+import { Button, Card, CodeBlock, inputClass, Logo, StatusPill, Tabs, Tag } from "@/components/ui";
 import { api, type Goal, type RunEvent, type Simulation, type Skill, type StressResult } from "@/lib/api";
 import { describeEvent, statusLine } from "@/lib/describe";
 import { useLoad } from "@/lib/hooks";
@@ -262,6 +262,27 @@ function EvidencePanel({ skill }: { skill: Skill }) {
           <li>{e.keyframes?.length ?? 0} keyframes used</li>
         </ul>
       </section>
+      {e.video_checks && Object.keys(e.video_checks).length > 0 && (
+        <section>
+          <h3 className="font-medium">Checked against the video</h3>
+          <ul className="mt-1 flex flex-col gap-1">
+            {(["start", "end"] as const).map((moment) => {
+              const check = e.video_checks?.[moment];
+              return (
+                check && (
+                  <li key={moment} className="flex items-baseline gap-2">
+                    <Tag kind={check.matches ? "motion" : "fail"}>{check.matches ? "pass" : "fail"}</Tag>
+                    <span>
+                      {moment === "start" ? "Starting scene and the first frame" : "End of the run and the last frame"}
+                      {!check.matches && <span className="block whitespace-pre-wrap text-muted">{check.differences}</span>}
+                    </span>
+                  </li>
+                )
+              );
+            })}
+          </ul>
+        </section>
+      )}
       <section>
         <h3 className="font-medium">Claude&apos;s summary and verdict</h3>
         <p className="mt-1 whitespace-pre-wrap text-muted">{e.verdict ?? "None recorded. This version was not written by the agent loop."}</p>

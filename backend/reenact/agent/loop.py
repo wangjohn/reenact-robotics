@@ -18,7 +18,7 @@ from ..sim.scene import SceneSpec
 from ..sim.world import World
 from ..viewer import CAMERAS, render
 from . import frames
-from .prompt import AGENT_SYSTEM, MODEL, RECOVER_SYSTEM, TOOLS
+from .prompt import AGENT_SYSTEM, MATCH_SYSTEM, MODEL, RECOVER_SYSTEM, TOOLS
 
 MAX_TURNS = 40
 
@@ -31,7 +31,6 @@ TOOL_LABELS = {
     "ask_teacher": "Asking you a question",
     "write_skill": "Writing the skill",
     "run_simulation": "Running it in simulation",
-    "compare_with_video": "Comparing with the video",
 }
 
 
@@ -51,6 +50,11 @@ class ToolError(Exception):
     pass
 
 
+class _Match(BaseModel):
+    matches: bool
+    differences: str
+
+
 class Stopped(Exception):
     """The teacher pressed Stop."""
 
@@ -64,7 +68,6 @@ class LiveSession:
     answered: threading.Event = field(default_factory=threading.Event)
     notes: list[str] = field(default_factory=list)  # corrections the teacher sent while Claude works
     stop: threading.Event = field(default_factory=threading.Event)
-    last_world: World | None = None
 
 
 live_sessions: dict[int, LiveSession] = {}
@@ -83,6 +86,7 @@ class AgentSession:
         self.dir.mkdir(parents=True, exist_ok=True)
         self.skill_scene: int | None = None  # the scene the current skill was saved for
         self.keyframes: list[float] = []
+        self.video_checks: dict[str, dict] = {}  # "start" and "end": whether the simulation matched the video there
         self.images = 0
 
     # --- the log the teacher watches ---------------------------------------------
@@ -124,6 +128,32 @@ class AgentSession:
         """Pictures of the world from each camera. Empty when the server has no OpenGL."""
         return [image for image in (render(world, camera) for camera in CAMERAS) if image is not None]
 
+    def check_against_video(self, moment: str, world: World, views: list) -> tuple[list[dict], str]:
+        """Has a second Claude, which sees only the pictures, judge whether the simulated table matches
+        the video's first ("start") or last ("end") frame. Returns (content for Claude, words for the log)."""
+        if not self.video or not views:
+            return [], ""
+        which = "first" if moment == "start" else "last"
+        _, frame = frames.frame_at(self.video, 0 if moment == "start" else float("inf"))
+        pictures = [_text(f"The {which} frame of the video:"), _image(frame)]
+        response = client().messages.parse(
+            model=MODEL,
+            max_tokens=4000,
+            system=MATCH_SYSTEM,
+            output_config={"effort": "low"},
+            output_format=_Match,
+            messages=[{"role": "user", "content": [_text({"things": world.describe()}), _text("The simulation, from the front and from above:"),
+                                                   *map(_image, views), *pictures]}],
+        )
+        if response.parsed_output is None:
+            raise RuntimeError("The check against the video gave no answer.")
+        check = response.parsed_output.model_dump()
+        self.video_checks[moment] = check
+        if check["matches"]:
+            return [*pictures, _text(f"A separate check found that the simulation matches the video's {which} frame.")], f"matches the video's {which} frame"
+        return ([*pictures, _text(f"A separate check found that the simulation does not match the video's {which} frame:\n{check['differences']}")],
+                f"differs from the video's {which} frame: {check['differences']}")
+
     # --- tools -------------------------------------------------------------------
 
     def run_tool(self, name: str, args: dict) -> tuple[list[dict], str, str | None]:
@@ -155,8 +185,11 @@ class AgentSession:
             self.scene_id = service.save_scene(scene, str(args.get("name") or "Scene from video")).id
             self._update(scene_id=self.scene_id)
             views = self.views(world)
+            self.video_checks = {}
+            check, verdict = self.check_against_video("start", world, views)
             again = " The skill was written for the old scene: call write_skill again." if self.skill_id else ""
-            return [_text(f"Built.{again} The scene from the front and from above:"), *map(_image, views)], f"{len(scene.things)} things", self.save_image(views[0]) if views else None
+            content = [_text(f"Built.{again} The scene from the front and from above:"), *map(_image, views), *check]
+            return content, ", ".join(filter(None, [f"{len(scene.things)} things", verdict])), self.save_image(views[0]) if views else None
         if name == "look_at_scene":
             world = World(self.scene())
             return [_text({"things": world.describe(), "driver": REFERENCE}), *map(_image, self.views(world))], f"{len(world.scene.things)} things", None
@@ -192,24 +225,15 @@ class AgentSession:
             status = service.simulation_status(sim_id)
             with db.SessionLocal() as s:
                 final = s.get(db.Simulation, sim_id).final_state
-            self.live.last_world = World.restore(final)
+            world = World.restore(final)
             events = [json.dumps({k: v for k, v in e.items() if k not in ("frame", "t")}) for e in status["events"] if e["type"] != "step_start"]
             result = status["result"]
-            views = self.views(self.live.last_world)
+            views = self.views(world)
+            check, verdict = self.check_against_video("end", world, views)
             content = [_text({k: result[k] for k in ("status", "reason", "goals", "skipped")}), _text("Event log:\n" + "\n".join(events)),
-                       *map(_image, views)]
+                       *map(_image, views), *check]
             summary = f"{result['status']}: {result['score']['met']} of {result['score']['total']} goals met (run {sim_id})"
-            return content, summary, self.save_image(views[0]) if views else None
-        if name == "compare_with_video":
-            if self.live.last_world is None:
-                raise ToolError("Run the simulation first.")
-            if not self.video:
-                raise ToolError("No video was provided, so there is no end state to compare with.")
-            _, last = frames.frame_at(self.video, float("inf"))
-            content = [_text("The simulated table after the run, from the front and from above:"),
-                       *[_image(v) for v in self.views(self.live.last_world)]]
-            content += [_text("Last frame of the video:"), _image(last)]
-            return content, "simulation beside the video's last frame", self.save_image(last)
+            return content, ", ".join(filter(None, [summary, verdict])), self.save_image(views[0]) if views else None
         raise ToolError(f'Unknown tool "{name}"')
 
     # --- the loop ----------------------------------------------------------------
@@ -325,7 +349,7 @@ class AgentSession:
             return
         with db.SessionLocal() as s:
             skill = s.get(db.Skill, self.skill_id)
-            skill.evidence = {**skill.evidence, "verdict": verdict}
+            skill.evidence = {**skill.evidence, "verdict": verdict, "video_checks": self.video_checks}
             s.commit()
         self.log("done", "Ready for you to review")
         self._update(status="ready")
