@@ -11,6 +11,7 @@ import mujoco
 import numpy as np
 from PIL import Image
 
+from .sim.model import THING_GROUP
 from .sim.world import World
 
 _TYPES = {
@@ -69,6 +70,7 @@ def render(world: World, camera: str = "front", width: int = 960, height: int = 
     lookat, distance, azimuth, elevation = CAMERAS[camera]
     cam = mujoco.MjvCamera()
     cam.lookat[:], cam.distance, cam.azimuth, cam.elevation = lookat, distance, azimuth, elevation
+    cam.orthographic = camera == "top"  # a flat plan view: perspective makes a tower look off-centre
     with _render_lock:  # an OpenGL context belongs to one thread at a time
         try:
             renderer = mujoco.Renderer(world.model, height, width)
@@ -76,7 +78,13 @@ def render(world: World, camera: str = "front", width: int = 960, height: int = 
             return None
         try:
             mujoco.mj_forward(world.model, world.data)
-            renderer.update_scene(world.data, cam)
+            option = mujoco.MjvOption()
+            if camera == "top":  # a plan of the table: no arm in the way, and no shadows, which read as extra things
+                option.geomgroup[:] = [g == THING_GROUP for g in range(6)]
+                renderer.scene.flags[mujoco.mjtRndFlag.mjRND_SHADOW] = False
+            renderer.update_scene(world.data, cam, option)
+            for light in renderer.scene.lights[: renderer.scene.nlight] if camera == "top" else ():
+                light.diffuse[:] = [d / 2 for d in light.diffuse]  # the lights add up on a level surface and wash the colours out
             return Image.fromarray(renderer.render())
         finally:
             renderer.close()

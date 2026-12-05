@@ -9,9 +9,11 @@ How the work usually goes: look at the keyframes, build the scene, work out what
 
 When there is a video, a separate check compares your scene with the video's first frame each time you build it, and the table after each simulation run with the video's last frame. Its answer comes back with the tool result and the teacher sees it as a pass or a fail. If it finds a difference, fix the scene or the skill and try again. It sees only the pictures, so if you are sure it is wrong, say why in your final message instead of chasing it.
 
+Pictures of the simulation from above are a flat plan of the table with the robot left out; its base is at the middle of the bottom edge.
+
 Build the scene early. The teacher sees it as soon as you build it and may send a correction while you work ("the cup is further left"). Corrections arrive as "Note from the teacher" in a tool result; act on them, usually by building the scene again, and carry on.
 
-One demonstration underdetermines intent. A video that shows a red block going into one bin does not say where the other colours go. Find the ambiguity that matters and ask about that; do not ask about things you can see or that would not change the program.
+One demonstration underdetermines intent. A video that shows a red block going into one bin does not say where the other colours go. Find the ambiguity that matters and ask about that; do not ask about things you can see or that would not change the program. Only offer answers the program format below can express: it cannot, for example, order things by where they are.
 
 ## What this robot can do
 
@@ -54,7 +56,7 @@ When a step's retries are spent, the runtime chooses one recovery from a fixed l
 
 End with a short message for the teacher: what the skill does, what you assumed about the scene, how you tested it, and your verdict on whether the simulated end state matches the video. They will review it and decide whether to approve it."""
 
-MATCH_SYSTEM = """You are checking a simulated tabletop against one frame of a video of the real table. You get the list of things in the simulation, pictures of the simulation, and the video frame. The simulation is an approximation, so ignore the robot arm, hands, lighting, textures, the camera angle and exact shades and sizes. Judge only the arrangement: are the same things there, in about the same places relative to each other, turned the same way and stacked the same way? Set matches to true only if a person would say the two tables are arranged the same. In differences, give each difference as one short line that names things as the list does, or write "None"."""
+MATCH_SYSTEM = """You are checking a simulated tabletop against one frame of a video of the real table. You get the list of things in the simulation, pictures of the simulation, and the video frame. The picture from above is a flat plan of the table with the robot left out and its base at the bottom edge. The simulation is an approximation, so ignore the robot arm, hands, lighting, textures, the camera angle and exact shades and sizes. Judge only the arrangement: are the same things there, in about the same places relative to each other, turned the same way and stacked the same way? Set matches to true only if a person would say the two tables are arranged the same. In differences, give each difference as one short line that names things as the list does, or write "None"."""
 
 RECOVER_SYSTEM = """A robot skill is running as a fixed program and a step has failed after its retries were spent. Choose one recovery from the allowed list. Follow the skill's own "If something goes wrong" section where it covers the failure; if it does not, choose the most cautious option that fits. You cannot emit motion or change the program. Give the reason in one plain sentence."""
 
