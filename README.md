@@ -40,6 +40,7 @@ and recording, so it can be replayed, or run again from the same start.
 backend/reenact/
   sim/scene.py        the scene: a list of things (box, cylinder, rod, bin, cup), and shuffle
   sim/model.py        compiles a scene into a MuJoCo model: arm, gripper, table, things
+  sim/look.py         how MuJoCo's own renders look: lights, the wood table, its legs, desk clutter
   sim/world.py        the model's state: where things are, what is held; snapshot and restore
   sim/driver.py       the only code that moves the arm: inverse kinematics, limits, pick, place
   runtime/skill.py    skill schema (program.json, checks.json, SKILL.md)
@@ -50,7 +51,11 @@ backend/reenact/
   api.py              HTTP API
   viewer.py           scene description for the browser; MuJoCo's own renderer for pictures
 app/, components/, lib/   the three screens, the 3D viewer, the API client
-skills/<name>/            the five examples: each skill's files and the scene.json it was written for
+components/Cinematic.tsx  the Cinematic button: the same scene path traced, for stills
+components/look.tsx       how the 3D viewer looks: room lighting, shadows, surfaces, lens effects
+public/look/              the room photo, its light probe and wood textures (CC0, from Poly Haven)
+examples/<name>/          seed data: five example skills, each with the scene.json it was written for.
+                          Loaded into an empty database on first start; live skills are in the database
 ```
 
 ## Run it
@@ -63,7 +68,6 @@ cd backend
 uv sync
 export ANTHROPIC_API_KEY=...       # or run `ant auth login`; needed only for teaching
 uv run uvicorn reenact.api:app --reload --port 8000
-uv run pytest                      # 30 tests
 ```
 
 Frontend (Node 22):
@@ -72,6 +76,9 @@ Frontend (Node 22):
 npm install
 npm run dev                        # http://localhost:3000, proxies /api to the backend
 ```
+
+Before opening a pull request, run `make check` from the repository root. It runs the same lint,
+tests, type check and build as CI.
 
 Without credentials everything except teaching works: open any of the five skills from the first
 screen, run it, shuffle the scene, replay saved runs, and open the stress test.
