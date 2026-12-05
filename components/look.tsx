@@ -1,0 +1,83 @@
+"use client";
+
+// How the 3D view looks: room lighting, shadows, surfaces and lens effects. Nothing here simulates.
+import { Environment, RoundedBox, useTexture } from "@react-three/drei";
+import { Bloom, DepthOfField, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
+import { useMemo } from "react";
+import * as THREE from "three";
+import type { SceneGeom } from "@/lib/api";
+
+/** Surface finishes by MuJoCo material name (backend/reenact/sim/look.py and the arm's own model). */
+const FINISH: Record<string, THREE.MeshPhysicalMaterialParameters> = {
+  linkgray: { metalness: 1, roughness: 0.32 }, // the arm's aluminium tubes
+  jointgray: { metalness: 0.9, roughness: 0.5 },
+  black: { roughness: 0.6 },
+  urblue: { roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.3 },
+};
+const PLASTIC: THREE.MeshPhysicalMaterialParameters = { roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.4 };
+const GRAIN_PER_METRE = 1.6; // how many times the wood texture repeats per metre
+
+function Wood({ width, depth }: { width: number; depth: number }) {
+  const maps = useTexture({ map: "/look/wood_diff.jpg", normalMap: "/look/wood_nor_gl.jpg", roughnessMap: "/look/wood_rough.jpg" });
+  const tiled = useMemo(() => {
+    const out = {} as typeof maps;
+    for (const key of Object.keys(maps) as (keyof typeof maps)[]) {
+      const texture = maps[key].clone();
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(width * GRAIN_PER_METRE, depth * GRAIN_PER_METRE);
+      texture.anisotropy = 8;
+      out[key] = texture;
+    }
+    out.map.colorSpace = THREE.SRGBColorSpace;
+    return out;
+  }, [maps, width, depth]);
+  return <meshPhysicalMaterial {...tiled} clearcoat={0.3} clearcoatRoughness={0.45} />;
+}
+
+/** The material for one geom: wood for the table, a finish by name for the arm, coloured plastic otherwise. */
+export function Surface({ geom }: { geom: SceneGeom }) {
+  if (geom.material === "wood") return <Wood width={geom.size[0] * 2} depth={geom.size[1] * 2} />;
+  const [r, g, b, a] = geom.rgba;
+  const finish = (geom.material && FINISH[geom.material]) || PLASTIC;
+  return <meshPhysicalMaterial color={new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace)} transparent={a < 1} opacity={a} {...finish} />;
+}
+
+/** A box with slightly rounded edges, which catch the light the way real edges do. */
+export function Box({ size, children }: { size: number[]; children: React.ReactNode }) {
+  const [x, y, z] = size.map((half) => half * 2);
+  return (
+    <RoundedBox args={[x, y, z]} radius={Math.min(0.003, Math.min(x, y, z) * 0.25)} smoothness={3} castShadow receiveShadow>
+      {children}
+    </RoundedBox>
+  );
+}
+
+/** Light from a photographed room, plus one window-like light that casts the shadows. */
+export function Lighting() {
+  return (
+    <>
+      <Environment files="/look/room_1k.hdr" background backgroundBlurriness={0.5} backgroundIntensity={1} environmentIntensity={0.9}
+        backgroundRotation={[0, ROOM_TURN, 0]} environmentRotation={[0, ROOM_TURN, 0]} />
+      <directionalLight position={[-1.6, 2.4, -0.6]} intensity={3.5} color="#fff3e2" castShadow
+        shadow-mapSize={[2048, 2048]} shadow-bias={-0.0002} shadow-normalBias={0.01} shadow-radius={6}>
+        <orthographicCamera attach="shadow-camera" args={[-1.2, 1.2, 1.2, -1.2, 0.5, 6]} />
+      </directionalLight>
+    </>
+  );
+}
+const ROOM_TURN = -1.2; // radians; puts the room's windows on the side the shadow light comes from
+
+/** What a camera adds: contact shading, a little glow and blur, and filmic colour. */
+export function Lens({ focus }: { focus: [number, number, number] }) {
+  return (
+    <EffectComposer multisampling={0}>
+      <N8AO aoRadius={0.06} distanceFalloff={0.5} intensity={2.5} halfRes />
+      <DepthOfField target={focus} worldFocusRange={1.6} bokehScale={2} />
+      <Bloom intensity={0.15} luminanceThreshold={1.2} mipmapBlur />
+      <Vignette darkness={0.35} offset={0.3} />
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      <SMAA />
+    </EffectComposer>
+  );
+}

@@ -32,11 +32,13 @@ def scene_description() -> dict:
         kind = _TYPES.get(int(m.geom_type[g]))
         if kind is None or m.geom_group[g] == 3:  # group 3 is the arm's collision capsules
             continue
-        rgba = m.mat_rgba[m.geom_matid[g]] if m.geom_matid[g] >= 0 else m.geom_rgba[g]
+        mat = int(m.geom_matid[g])
+        rgba = m.mat_rgba[mat] if mat >= 0 else m.geom_rgba[g]
         geoms.append({
             "body": int(m.geom_bodyid[g]), "type": kind, "size": m.geom_size[g].round(5).tolist(),
             "pos": m.geom_pos[g].round(5).tolist(), "quat": m.geom_quat[g].round(6).tolist(),
             "rgba": np.asarray(rgba).round(3).tolist(), "mesh": int(m.geom_dataid[g]) if kind == "mesh" else None,
+            "material": m.material(mat).name if mat >= 0 else None,
         })
     meshes = [
         {"vert_start": int(m.mesh_vertadr[i]), "vert_count": int(m.mesh_vertnum[i]),
