@@ -1,8 +1,10 @@
 import time
 from types import SimpleNamespace
 
+import jwt
 import numpy as np
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
@@ -152,10 +154,19 @@ def test_a_session_without_credentials_fails_cleanly(client, monkeypatch):
     assert state["status"] == "error" and "credentials" in state["log"][-1]["text"].lower()
 
 
-def test_passcode_is_enforced_when_set(client, monkeypatch):
-    monkeypatch.setenv("APP_PASSCODE", "open-sesame")
-    assert client.get("/api/skills").status_code == 401
-    assert client.get("/api/skills", headers={"x-passcode": "open-sesame"}).status_code == 200
+def test_starting_work_needs_a_signed_in_member(client, monkeypatch):
+    """With accounts on, reading stays public and anything else needs a token signed by the sign-in service."""
+    private = Ed25519PrivateKey.generate()
+    monkeypatch.setenv("AUTH_JWKS_URL", "http://sign-in.test/jwks")
+    monkeypatch.setattr(jwt.PyJWKClient, "get_signing_key_from_jwt", lambda *_: SimpleNamespace(key=private.public_key()))
+    token = lambda key, **claims: {"authorization": "Bearer " + jwt.encode({"sub": "user-1", **claims}, key, algorithm="EdDSA")}
+
+    assert client.get("/api/skills").status_code == 200
+    assert client.post("/api/scenes/1/shuffle").status_code == 401
+    assert client.get("/api/sessions/1").status_code == 401
+    assert client.post("/api/scenes/1/shuffle", headers=token(Ed25519PrivateKey.generate(), org="org-1")).status_code == 401
+    assert client.post("/api/scenes/1/shuffle", headers=token(private)).status_code == 403
+    assert client.post("/api/scenes/1/shuffle", headers=token(private, org="org-1")).status_code == 200
 
 
 def test_stress_refuses_a_scene_the_skill_does_not_fit(client):

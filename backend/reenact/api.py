@@ -6,8 +6,10 @@ import os
 import random
 import shutil
 from contextlib import asynccontextmanager
+from functools import lru_cache
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, Response, UploadFile
+import jwt
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -20,11 +22,28 @@ from .sim.driver import REFERENCE
 from .sim.world import World
 
 
-def require_passcode(x_passcode: str | None = Header(default=None), passcode: str | None = None) -> None:
-    """When APP_PASSCODE is set, every route requires it: as a header, or in the query for <img> and <video>."""
-    expected = os.environ.get("APP_PASSCODE")
-    if expected and expected not in (x_passcode, passcode):
-        raise HTTPException(401, "Wrong or missing passcode.")
+@lru_cache
+def _signing_keys(url: str) -> jwt.PyJWKClient:
+    return jwt.PyJWKClient(url)  # fetches the sign-in service's public keys and keeps them
+
+
+def require_member(request: Request) -> None:
+    """When AUTH_JWKS_URL is set, only a signed-in member of an organization may start work or see a teaching session.
+
+    Reading scenes, skills and recorded runs stays public. The Next.js app adds the token (see proxy.ts).
+    """
+    url = os.environ.get("AUTH_JWKS_URL")
+    if not url or (request.method == "GET" and not request.url.path.startswith("/api/sessions")):
+        return
+    token = request.headers.get("authorization", "").removeprefix("Bearer ")
+    try:
+        key = _signing_keys(url).get_signing_key_from_jwt(token).key
+        claims = jwt.decode(token, key, algorithms=["EdDSA"], options={"verify_aud": False})
+    except jwt.PyJWTError as error:
+        raise HTTPException(401, "Sign in to do this.") from error
+    if not claims.get("org"):
+        raise HTTPException(403, "Choose an organization first.")
+    request.state.user, request.state.org = claims["sub"], claims["org"]
 
 
 @asynccontextmanager
@@ -33,7 +52,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Reenact", lifespan=lifespan, dependencies=[Depends(require_passcode)])
+app = FastAPI(title="Reenact", lifespan=lifespan, dependencies=[Depends(require_member)])
 
 
 @app.exception_handler(service.NotFound)

@@ -111,19 +111,13 @@ export type SceneGeometry = {
 export type StressScore = Score & { perfect_runs: number };
 export type StressResult = { with_checks: StressScore; without_checks: StressScore; runs: number };
 
-const PASSCODE_KEY = "reenact.passcode";
-export const getPasscode = () => (typeof localStorage === "undefined" ? "" : (localStorage.getItem(PASSCODE_KEY) ?? ""));
-export const setPasscode = (value: string) => localStorage.setItem(PASSCODE_KEY, value);
-
 async function request(path: string, init: RequestInit = {}): Promise<Response> {
-  const response = await fetch(`/api${path}`, { ...init, headers: { ...init.headers, "x-passcode": getPasscode() } });
+  const response = await fetch(`/api${path}`, init);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     const detail = body?.detail;
     throw new Error(
-      response.status === 401
-        ? "Wrong or missing passcode."
-        : typeof detail === "string"
+      typeof detail === "string"
           ? detail
           : Array.isArray(detail)
             ? detail.map((d) => (typeof d === "string" ? d : d.msg)).join("; ")
@@ -161,7 +155,6 @@ export const api = {
   answer: (id: number, text: string) => post(`/sessions/${id}/answer`, { text }),
   note: (id: number, text: string) => post(`/sessions/${id}/note`, { text }),
   stopSession: (id: number) => post(`/sessions/${id}/stop`),
-  // <img> and <video> cannot send a header, so the passcode goes in the query.
-  sessionImage: (id: number, name: string) => `/api/sessions/${id}/images/${name}?passcode=${encodeURIComponent(getPasscode())}`,
-  sessionVideo: (id: number) => `/api/sessions/${id}/video?passcode=${encodeURIComponent(getPasscode())}`,
+  sessionImage: (id: number, name: string) => `/api/sessions/${id}/images/${name}`,
+  sessionVideo: (id: number) => `/api/sessions/${id}/video`,
 };

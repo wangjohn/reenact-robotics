@@ -11,6 +11,7 @@ dependencies = [
   "numpy>=2",
   "pillow>=11",
   "pydantic>=2.9",
+  "pyjwt[crypto]>=2.10",
   "python-multipart>=0.0.12",
   "sqlalchemy>=2.0",
   "uvicorn[standard]>=0.32",

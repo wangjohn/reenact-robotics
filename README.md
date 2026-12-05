@@ -88,9 +88,12 @@ nothing else is needed: accounts go in a SQLite file, GitHub and Google buttons 
 their credentials are set, and emails (confirm, invite, reset) are printed to the `npm run dev` log.
 For a deployment set `AUTH_DATABASE_URL` to Postgres and `RESEND_API_KEY` to send real email.
 
-The Python backend does not check accounts yet. `GET /api/auth/token` returns a 15-minute signed
-token naming the user and their active organization, and `/api/auth/jwks` serves the public keys the
-backend will verify it with.
+The Python backend checks accounts when `AUTH_JWKS_URL` is set (always set it on a public
+deployment). Reading scenes, skills and recorded runs stays public; starting anything, and every
+teaching-session route, needs a signed-in member of an organization. `proxy.ts` turns the sign-in
+cookie into a 15-minute signed token on each backend call, and the backend verifies it against the
+public keys at `/api/auth/jwks`. Work is not yet separated by organization, and there are no spend
+limits yet.
 
 Before opening a pull request, run `make check` from the repository root. It runs the same lint,
 tests, type check and build as CI.
