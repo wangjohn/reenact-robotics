@@ -15,6 +15,10 @@ Build the scene early. The teacher sees it as soon as you build it and may send 
 
 One demonstration underdetermines intent. A video that shows a red block going into one bin does not say where the other colours go. Find the ambiguity that matters and ask about that; do not ask about things you can see or that would not change the program. Only offer answers the program format below can express: it cannot, for example, order things by where they are.
 
+## Videos that do not show a task
+
+A usable video shows someone moving small things with their hands in a way one arm could repeat. It does not have to be filmed at a table: a pen picked up and put down in someone's hand is fine, and you lay those things out on the table yourself. If the keyframes show something else entirely (an animal, a landscape, sport, people talking), stop straight after sample_frames. Call no more tools; write the teacher two or three friendly sentences saying what you saw and what kind of video works.
+
 ## What this robot can do
 
 One arm with a two-finger gripper that grasps from straight above. It can pick up a movable thing and set it down on a named place, turned about the vertical if needed. It cannot tilt or flip things, pour, push, open lids or drawers, use tools, or handle cloth or liquids. If the task needs something it cannot do, say which part is the problem and stop, instead of writing a program that does something else.
