@@ -45,6 +45,7 @@ backend/reenact/
   api.py              HTTP API
   viewer.py           scene description for the browser; MuJoCo's own renderer for pictures
 app/, components/, lib/   the three screens, the 3D viewer, the API client
+components/Cinematic.tsx  the Cinematic button: the same scene path traced, for stills
 components/look.tsx       how the 3D viewer looks: room lighting, shadows, surfaces, lens effects
 public/look/              the room photo, its light probe and wood textures (CC0, from Poly Haven)
 skills/sort-samples/      the hand-written reference skill
