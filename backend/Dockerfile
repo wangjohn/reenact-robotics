@@ -10,6 +10,7 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/ ./
 COPY examples/ /app/examples/
+COPY public/look/ /app/public/look/
 RUN uv sync --frozen --no-dev && ./scripts/fetch_models.sh
 
 ENV MUJOCO_GL=egl REENACT_DATA_DIR=/data
