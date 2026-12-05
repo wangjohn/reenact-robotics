@@ -28,22 +28,21 @@ def test_sorts_every_tube_by_its_reading(dynamics):
     result = run(world)
     assert result.status == "completed"
     assert len(result.placed) == 6
-    assert score_sort(world) == {"correct": 6, "total": 6}
+    assert score_sort(world)["correct"] == 6
 
 
 def test_still_works_after_the_bench_is_shuffled():
     for seed in range(11, 19):
         world = World(BenchSpec.shuffled(seed), seed=seed)
         assert run(world).status == "completed"
-        assert score_sort(world) == {"correct": 6, "total": 6}
+        assert score_sort(world)["correct"] == 6
 
 
 def test_catches_a_tilted_tube_and_retries():
     world = World(seed=5)
     result = run(world, policy_noise=0.6, seed=2)
     assert any(e["type"] == "step_failed" for e in result.events)
-    # Every tube is either sorted correctly or back in the input rack: none is misplaced.
-    assert score_sort(world)["correct"] + len(world.tubes_in("input_rack")) == 6
+    assert score_sort(world)["misplaced"] == 0  # sorted correctly or safely back in the input rack
 
 
 def test_recover_is_called_only_after_retries_and_is_obeyed():
@@ -79,11 +78,11 @@ def test_checks_beat_a_bare_policy_when_noise_is_high():
     for seed in range(1, 9):
         a = World(seed=seed)
         run(a, policy_noise=0.6, seed=seed)
-        with_checks += score_sort(a)["correct"]
+        with_checks += score_sort(a)["misplaced"]
         b = World(seed=seed)
         run(b, policy_noise=0.6, seed=seed, checks_enabled=False)
-        without += score_sort(b)["correct"]
-    assert with_checks > without
+        without += score_sort(b)["misplaced"]
+    assert with_checks == 0 < without
 
 
 def test_an_unapproved_skill_only_runs_as_verification():

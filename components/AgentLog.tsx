@@ -1,21 +1,21 @@
 "use client";
 
 import { Check, CircleAlert, Loader2, MessageCircleQuestion } from "lucide-react";
-import type { LogEntry } from "@/lib/session";
+import { api, type LogEntry } from "@/lib/api";
 import { Tag } from "./ui";
 
 /** The agent loop as it happens: one line per tool call, Claude's notes between them. */
-export function AgentLog({ entries }: { entries: LogEntry[] }) {
+export function AgentLog({ sessionId, entries }: { sessionId: number; entries: LogEntry[] }) {
   return (
     <ol className="flex flex-col gap-2">
       {entries.map((entry) => (
-        <li key={entry.id}>{render(entry)}</li>
+        <li key={entry.id}>{render(entry, sessionId)}</li>
       ))}
     </ol>
   );
 }
 
-function render(entry: LogEntry) {
+function render(entry: LogEntry, sessionId: number) {
   switch (entry.kind) {
     case "tool":
       return (
@@ -27,7 +27,7 @@ function render(entry: LogEntry) {
           {entry.status !== "running" && entry.detail && <span className="truncate text-muted">{entry.detail}</span>}
           {entry.image && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={entry.image} alt="" className="ml-auto h-8 rounded border border-line" />
+            <img src={api.sessionImage(sessionId, entry.image)} alt="" className="ml-auto h-8 rounded border border-line" />
           )}
         </div>
       );

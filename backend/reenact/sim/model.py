@@ -37,8 +37,11 @@ def build_model() -> mujoco.MjModel:
         raise FileNotFoundError(f"UR5e model not found at {UR5E}. Run backend/scripts/fetch_models.sh.")
     spec = mujoco.MjSpec.from_file(str(UR5E))
     world = spec.worldbody
+    spec.visual.global_.offwidth, spec.visual.global_.offheight = 1280, 800  # largest server-side render
     box, cylinder = mujoco.mjtGeom.mjGEOM_BOX, mujoco.mjtGeom.mjGEOM_CYLINDER
 
+    world.add_light(pos=[0.4, -0.4, 1.6], dir=[-0.2, 0.5, -1], diffuse=[0.9, 0.9, 0.9])
+    world.add_light(pos=[-0.6, 1.2, 1.2], dir=[0.4, -0.6, -1], diffuse=[0.4, 0.4, 0.4])
     world.add_geom(name="bench", type=box, size=[0.6, 0.5, 0.01], pos=[0, 0.3, -0.01], rgba=[1, 1, 1, 1], conaffinity=3)
 
     for rack in RACK_IDS:

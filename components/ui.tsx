@@ -1,5 +1,5 @@
 /** The component kit: the small pieces every screen is built from. */
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
@@ -29,8 +29,12 @@ export function Button({ variant = "secondary", className, ...props }: ButtonPro
   );
 }
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cx("rounded-card border border-line bg-white", className)}>{children}</div>;
+export function Card({ className, children, ...props }: HTMLAttributes<HTMLDivElement> & { children: ReactNode }) {
+  return (
+    <div {...props} className={cx("rounded-card border border-line bg-white", className)}>
+      {children}
+    </div>
+  );
 }
 
 const TAG = {

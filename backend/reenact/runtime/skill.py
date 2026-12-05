@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Annotated, Literal, Union
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -66,11 +66,11 @@ class Branch(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
     op: Literal["branch"]
     if_: str = Field(alias="if")
-    then: list["Step"]
-    else_: list["Step"] | None = Field(default=None, alias="else")
+    then: list[Step]
+    else_: list[Step] | None = Field(default=None, alias="else")
 
 
-Step = Annotated[Union[Pick, MoveTo, Press, Read, Place, LearnedSkill, Branch], Field(discriminator="op")]
+Step = Annotated[Pick | MoveTo | Press | Read | Place | LearnedSkill | Branch, Field(discriminator="op")]
 Branch.model_rebuild()
 
 
@@ -125,12 +125,12 @@ def export_files(skill: SkillInput, evidence: dict | None = None) -> dict[str, s
 
 
 def import_files(skill_md: str, program: dict, checks: list | None = None) -> SkillInput:
-    match = re.match(r"^---\n(.*?)\n---\n(.*)$", skill_md, re.S)
+    match = re.match(r"^---\n(.*?)\n---\n(.*)$", skill_md, re.DOTALL)
     if not match:
         raise ValueError("SKILL.md has no front matter")
 
     def front(key: str) -> str:
-        found = re.search(rf"^{key}:\s*(.+)$", match.group(1), re.M)
+        found = re.search(rf"^{key}:\s*(.+)$", match.group(1), re.MULTILINE)
         return found.group(1).strip() if found else ""
 
     data = {"name": front("name"), "description": front("description"), "intent": match.group(2).strip(), "program": program}

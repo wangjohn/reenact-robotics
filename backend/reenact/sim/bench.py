@@ -29,14 +29,14 @@ class BenchSpec(BaseModel):
     reader: tuple[float, float]
 
     @staticmethod
-    def default() -> "BenchSpec":
+    def default() -> BenchSpec:
         return BenchSpec(
             racks={"input_rack": (-0.22, 0.36), "keep_rack": (0.22, 0.36), "discard_rack": (0.22, 0.58)},
             reader=(-0.18, 0.56),
         )
 
     @staticmethod
-    def shuffled(seed: int) -> "BenchSpec":
+    def shuffled(seed: int) -> BenchSpec:
         """A random layout with no overlapping objects."""
         rng = random.Random(seed)
         sizes = [RACK_SIZE[:2]] * 3 + [READER_SIZE[:2]]

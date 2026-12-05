@@ -94,6 +94,11 @@ chosen frame is "G2 colour 3: green, tangerine, blue". None of the canvas frames
 
 ## 4. Architecture
 
+> **Superseded 2026-12-04 (John):** the simulator, executor, skill store and agent loop moved to a
+> Python backend running MuJoCo, and every run is saved and replayable. The browser is a viewer.
+> The rules below still hold. See the README for the current layout; the diagram and sections 7
+> and 8 describe the earlier browser-side design.
+
 ```
 Browser                                              Vercel routes            Claude
 -------                                              -------------            ------

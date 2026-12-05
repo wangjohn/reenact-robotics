@@ -32,3 +32,6 @@ pythonpath = ["."]
 
 [tool.ruff]
 line-length = 110
+
+[tool.ruff.lint.per-file-ignores]
+"reenact/api.py" = ["B008"]  # FastAPI declares parameters with calls in defaults

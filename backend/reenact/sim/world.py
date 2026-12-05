@@ -213,7 +213,7 @@ class World:
         }
 
     @staticmethod
-    def restore(snapshot: dict, *, record: bool = False) -> "World":
+    def restore(snapshot: dict, *, record: bool = False) -> World:
         world = World(BenchSpec(**snapshot["bench"]), tubes=0, dynamics=snapshot.get("dynamics", False), record=record)
         world.tubes = [Tube(**t) for t in snapshot["tubes"]]
         world.reader_value = snapshot["reader_value"]

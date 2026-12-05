@@ -5,55 +5,92 @@ something is unclear, tests its work in simulation, and writes a **skill**: a re
 the intent, a deterministic program, and checks. The skill runs with no model in the loop, survives a
 rearranged bench, and calls Claude only when something goes wrong that the program can't handle.
 
-The first task: an arm takes a sample tube from the input rack, seats it in a reader, presses start,
-and moves it to the keep or discard rack depending on the reading.
+The first task: a UR5e arm takes a sample tube from the input rack, seats it in a reader, presses
+start, and moves it to the keep or discard rack depending on the reading.
 
-- [docs/design.md](docs/design.md) is what gets built: the demo beats, screens, architecture, skill
-  format and build order.
+- [docs/design.md](docs/design.md) is the product design: the demo beats, screens, skill format.
 - [docs/research-and-requirements.md](docs/research-and-requirements.md) holds the survey, market
   and product requirements.
 
+## How it is built
+
+```
+Browser (Next.js)                 Backend (Python, FastAPI)                     Claude
+-----------------                 -------------------------                     ------
+Show, Claude works, Review  --->  /api/sessions     agent loop and its tools  --> authoring
+3D viewer: draws the poses  <---  /api/simulations  executor -> driver -> MuJoCo
+the simulator produced            /api/skills       skill versions             --> one recovery
+                                  SQLite or Postgres: benches, skills, runs,       choice at run time
+                                  recordings, teaching sessions
+```
+
+The simulator is [MuJoCo](https://mujoco.org) running on the backend, with the UR5e model from
+MuJoCo Menagerie. The browser simulates nothing: it receives the simulator's geometry once and
+body poses per frame, and draws them. Every run is saved with its starting state, seed, event log
+and recording, so it can be replayed, or run again from the same start.
+
+```
+backend/reenact/
+  sim/bench.py        bench layouts (plain data) and shuffle
+  sim/model.py        builds the MuJoCo model: arm, gripper, racks, reader, tubes
+  sim/world.py        MuJoCo data + the logical state of tubes and reader; snapshot and restore
+  sim/driver.py       the only code that moves the arm: inverse kinematics, limits, collisions
+  sim/learned.py      the learned-policy stand-in
+  runtime/skill.py    skill schema (program.json, checks.json, SKILL.md)
+  runtime/executor.py program interpreter: checks, retries, escalation
+  agent/              the authoring loop, its tools, keyframe sampling, the recovery call
+  service.py          skills, benches, runs: start, record, replay, re-run, stress test
+  db.py               storage
+  api.py              HTTP API
+  viewer.py           scene description for the browser; MuJoCo's own renderer for pictures
+app/, components/, lib/   the three screens, the 3D viewer, the API client
+skills/sort-samples/      the hand-written reference skill
+```
+
 ## Run it
+
+Backend (Python 3.11+, [uv](https://docs.astral.sh/uv/)):
+
+```bash
+cd backend
+./scripts/fetch_models.sh          # the UR5e model, about 30 MB, once
+uv sync
+export ANTHROPIC_API_KEY=...       # or run `ant auth login`; needed only for teaching
+uv run uvicorn reenact.api:app --reload --port 8000
+uv run pytest                      # 23 tests
+```
+
+Frontend (Node 22):
 
 ```bash
 npm install
-cp .env.example .env.local   # add ANTHROPIC_API_KEY (or run `ant auth login`)
-npm run dev                  # http://localhost:3000
-npm test                     # the executor, driver and skill rules
+npm run dev                        # http://localhost:3000, proxies /api to the backend
 ```
 
-Without credentials everything except teaching works: on the first screen choose
-**Open the hand-written skill** to go straight to review, then run it, shuffle the bench, and open
-the stress test.
+Without credentials everything except teaching works: open the `sort-samples` skill from the first
+screen, run it, shuffle the bench, replay saved runs, and open the stress test.
 
-## How it is laid out
-
-```
-app/{page,working,review}      the three screens: Show, Claude works, Review
-app/api/{agent,recover}        the only two calls to Claude
-agent/                         tool definitions, the browser-driven loop, keyframe sampling
-runtime/skill.ts               skill schema, store, export
-runtime/executor.ts            program interpreter: checks, retries, escalation
-sim/scene.ts                   the bench, objects, shuffle
-sim/driver.ts                  the only code that moves the arm; publishes limits and enforces them
-sim/learned.ts                 the learned-policy stand-in
-skills/sort-samples/           the hand-written reference skill
-components/                    the component kit and the 3D bench view
-```
+To run the backend in a container: `docker build -f backend/Dockerfile -t reenact-backend .`
 
 ## Rules the code enforces
 
-- Only the driver moves the arm, and it rejects anything outside its published limits.
-- The executor never calls Claude except through `/api/recover`, and only after a step's retries
-  are spent.
+- Only the driver moves the arm. It rejects targets outside its published workspace, speeds over
+  its limit, poses the arm cannot reach, and moves that would collide with the bench.
+- The executor never calls Claude except through the recover callback, and only after a step's
+  retries are spent.
 - A recovery is a choice from a fixed list. Claude cannot emit motion at run time.
-- An unapproved skill only runs as a verification run. Editing a skill clears its approval.
+- An unapproved skill only runs as a verification run. Editing a skill creates a new, unapproved
+  version.
 
-Each of these has a test in `tests/executor.test.ts`.
+Each of these has a test in `backend/tests/`.
 
-## What is simulated
+## What the simulation does and does not model
 
-- Grasping is faked by attaching the tube to the gripper. There is no physics engine.
+- The arm is real: UR5e kinematics, joint limits, position servos with gravity compensation, and
+  rigid-body dynamics (runs you watch use dynamics; the stress test and Claude's test runs use a
+  faster kinematic mode). Collisions between the arm and the bench are detected.
+- Grasping is an attachment, not friction, and the tubes are placed by the task logic. They are
+  not yet free bodies with contact physics.
 - Object positions come from the simulator, not from a camera.
 - The learned step is a scripted stand-in with noise you control. Its success rates show the
   mechanism and are not evidence about real action models.
@@ -62,12 +99,8 @@ Each of these has a test in `tests/executor.test.ts`.
 
 ## Not built yet
 
-This is the scaffold. Still to do, in the order of the design doc:
-
-- The arm itself: a UR5 model and inverse kinematics. Today a floating gripper moves along the
-  driver's path.
-- Bundled demo videos and recorded agent runs to replay when a live call fails.
-- The agent loop has not been run against the live API yet. It builds and fails cleanly without
-  credentials; its tools are exercised only through the screens.
-- Video in step with the simulation, composing skills, pass and fail colours, the evaluation over
-  ten videos.
+- The agent loop has not been run against the live Claude API. It is tested up to the API call,
+  and fails cleanly without credentials.
+- Contact physics for the tubes and a friction grasp.
+- Deployment, bundled demo videos, recorded agent runs, exporting a run as a video file,
+  composing skills, the evaluation over ten videos.

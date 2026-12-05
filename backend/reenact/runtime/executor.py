@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import random
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 from ..sim.bench import RACK_IDS
 from ..sim.driver import Driver, DriverError
@@ -327,8 +327,10 @@ def validate_program(program: Program) -> list[str]:
 
 
 def score_sort(world: World, threshold: float = 0.5) -> dict:
-    """How many tubes ended in the rack their reading calls for (keep at the threshold or higher)."""
+    """Where the tubes ended up: in the rack their reading calls for (keep at the threshold or
+    higher), safely back in the input rack, or misplaced (the wrong rack, or left in the reader)."""
     correct = sum(
         1 for t in world.tubes if t.at == "rack" and t.rack == ("keep_rack" if t.value >= threshold else "discard_rack")
     )
-    return {"correct": correct, "total": len(world.tubes)}
+    returned = len(world.tubes_in("input_rack"))
+    return {"correct": correct, "returned": returned, "misplaced": len(world.tubes) - correct - returned, "total": len(world.tubes)}
