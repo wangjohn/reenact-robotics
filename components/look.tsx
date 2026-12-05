@@ -78,10 +78,12 @@ const FLOOR = -0.75; // the table top is at height 0
 const PHOTO_HEIGHT = 1.5; // how high above the floor the room photo was taken
 
 /** The photographed room around the table. Its floor is projected flat, so the table stands on it. */
-function Room() {
+function Room({ traced }: { traced: boolean }) {
   const photo = useTexture("/look/room_4k.jpg", (texture) => void (texture.colorSpace = THREE.SRGBColorSpace));
   const room = useMemo(() => {
-    const mesh = new GroundedSkybox(photo, PHOTO_HEIGHT, 30);
+    // The room glows with its own photo. When path traced, that glow is also what lights the scene.
+    const glow = new THREE.MeshStandardMaterial({ color: 0, roughness: 1, emissive: 0xffffff, emissiveMap: photo });
+    const mesh = new THREE.Mesh(new GroundedSkybox(photo, PHOTO_HEIGHT, 30).geometry, glow);
     mesh.position.y = FLOOR + PHOTO_HEIGHT;
     mesh.rotation.y = ROOM_TURN;
     return mesh;
@@ -89,22 +91,24 @@ function Room() {
   return (
     <>
       <primitive object={room} />
-      {/* The photo's floor cannot receive shadows, so an invisible floor catches them. */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR + 0.001, 0]} receiveShadow>
-        <planeGeometry args={[8, 8]} />
-        <shadowMaterial transparent opacity={0.45} />
-      </mesh>
+      {/* The photo's floor cannot receive drawn shadows, so an invisible floor catches them. */}
+      {!traced && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR + 0.001, 0]} receiveShadow>
+          <planeGeometry args={[8, 8]} />
+          <shadowMaterial transparent opacity={0.45} />
+        </mesh>
+      )}
     </>
   );
 }
 
 /** A photographed room to stand in and be lit by, plus one window-like light that casts the shadows. */
-export function Lighting() {
+export function Lighting({ traced = false }: { traced?: boolean }) {
   return (
     <>
       <Safe fallback={<><ambientLight intensity={1.5} /><color attach="background" args={["#F4F6F3"]} /></>}>
         <Environment files="/look/room_1k.hdr" environmentIntensity={0.9} environmentRotation={[0, ROOM_TURN, 0]} />
-        <Room />
+        <Room traced={traced} />
       </Safe>
       <directionalLight position={[-1.6, 2.4, -0.6]} intensity={3.5} color="#fff3e2" castShadow
         shadow-mapSize={[2048, 2048]} shadow-bias={-0.0002} shadow-normalBias={0.01} shadow-radius={6}>

@@ -2,10 +2,14 @@
 
 import { OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Clapperboard } from "lucide-react";
+import { lazy, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import { api, type SceneDescription, type SceneGeom } from "@/lib/api";
 import { Box, Lens, Lighting, Surface } from "./look";
+import { Button } from "./ui";
+
+const Cinematic = lazy(() => import("./Cinematic")); // the path tracer is loaded only when asked for
 
 type Loaded = { scene: SceneDescription; geometries: THREE.BufferGeometry[] };
 
@@ -102,6 +106,7 @@ function Bodies({ loaded, poses }: { loaded: Loaded; poses: RefObject<Float32Arr
 export default function BenchScene({ poses, interactive = true }: { poses: RefObject<Float32Array | null>; interactive?: boolean }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cinematic, setCinematic] = useState(false);
   useEffect(() => {
     loadScene().then(setLoaded, (e: Error) => setError(e.message));
   }, []);
@@ -110,6 +115,7 @@ export default function BenchScene({ poses, interactive = true }: { poses: RefOb
   if (!loaded) return <div className="grid h-full place-items-center text-sm text-muted">Loading the bench…</div>;
 
   return (
+<<<<<<< HEAD
     <Canvas camera={{ position: [0.75, 0.8, -1.55], fov: 38 }} dpr={[1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
       <Lighting />
       {/* The simulator is z-up; three.js is y-up. */}
@@ -119,5 +125,23 @@ export default function BenchScene({ poses, interactive = true }: { poses: RefOb
       <Lens focus={TARGET} />
       {interactive && <OrbitControls makeDefault target={TARGET} maxPolarAngle={Math.PI / 2.05} minDistance={0.5} maxDistance={2.5} />}
     </Canvas>
+=======
+    <div className="relative h-full">
+      <Canvas camera={{ position: [0.75, 0.8, -1.55], fov: 38 }} dpr={[1, 2]} shadows>
+        <Lighting traced={cinematic} />
+        {/* The simulator is z-up; three.js is y-up. */}
+        <group rotation={[-Math.PI / 2, 0, 0]}>
+          <Bodies loaded={loaded} poses={poses} />
+        </group>
+        {cinematic ? <Cinematic poses={poses} /> : <Lens focus={TARGET} />}
+        {interactive && <OrbitControls makeDefault target={TARGET} maxPolarAngle={Math.PI / 2.05} minDistance={0.5} maxDistance={2.5} />}
+      </Canvas>
+      {interactive && (
+        <Button className="absolute top-20 left-4 h-9 shadow-float" aria-pressed={cinematic} onClick={() => setCinematic(!cinematic)}>
+          <Clapperboard size={16} /> {cinematic ? "Back to live view" : "Cinematic"}
+        </Button>
+      )}
+    </div>
+>>>>>>> origin/claude/realistic-room-clutter
   );
 }
