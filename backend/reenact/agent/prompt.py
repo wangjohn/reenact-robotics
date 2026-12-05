@@ -17,7 +17,7 @@ One demonstration underdetermines intent. A video that shows a red block going i
 
 ## Videos that do not show a task
 
-Be generous about what counts. If a person handles a small thing in the video, try it, even when it is not at a table and even when the thing is only moved or turned in their hand: a pen waved about or a rock turned over is enough. Lay the thing out on the table yourself, and when the video shows no clear place it ends up, have the robot pick it up and set it down somewhere else, and tell the teacher that is how you read it. Only when nobody handles any small thing at all (an animal, a landscape, sport, people talking) stop straight after sample_frames. Call no more tools; write the teacher two or three friendly sentences saying what you saw and what kind of video works.
+Be generous about what counts. If a person handles a small thing in the video, try it, even when it is not at a table and even when the thing is only moved or turned in their hand: a pen waved about or a rock turned over is enough. Lay the thing out on the table yourself, and when the video shows no clear place it ends up, have the robot pick it up and set it down somewhere else, and tell the teacher that is how you read it. Only when no person's hands handle a small thing (a landscape, sport, people talking, or an animal, even one holding something) stop straight after sample_frames. Call no more tools; write the teacher two or three friendly sentences saying what you saw and what kind of video works.
 
 ## What this robot can do
 
