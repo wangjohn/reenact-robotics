@@ -15,9 +15,8 @@ from sqlalchemy import select
 
 from . import db, service, viewer
 from .agent import loop as agent
-from .runtime.executor import policy_recover, validate_program
+from .runtime.executor import policy_recover
 from .runtime.skill import RECOVERIES, RECOVERY_LABELS, SkillInput
-from .sim.bench import BenchSpec
 from .sim.driver import REFERENCE
 from .sim.world import World
 
@@ -43,6 +42,11 @@ def not_found(_: Request, error: service.NotFound) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, status_code=404)
 
 
+@app.exception_handler(service.Invalid)
+def invalid(_: Request, error: service.Invalid) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, status_code=422)
+
+
 def _found(value):
     if value is None:
         raise HTTPException(404, "Not found")
@@ -54,43 +58,44 @@ def health() -> dict:
     return {"ok": True, "driver": REFERENCE, "recoveries": [{"id": r, "label": RECOVERY_LABELS[r]} for r in RECOVERIES]}
 
 
-# --- the scene -------------------------------------------------------------------
+# --- scenes ----------------------------------------------------------------------
 
 
-@app.get("/api/scene")
-def scene() -> dict:
-    return viewer.scene_description()
-
-
-@app.get("/api/scene/meshes")
-def scene_meshes() -> Response:
-    return Response(viewer.mesh_bytes(), media_type="application/octet-stream", headers={"cache-control": "public, max-age=86400"})
-
-
-# --- benches ---------------------------------------------------------------------
-
-
-def _bench_json(row: db.Bench) -> dict:
+def _scene_json(row: db.Scene) -> dict:
     return {"id": row.id, "name": row.name, "spec": row.spec, "created_at": row.created_at.isoformat()}
 
 
-@app.get("/api/benches")
-def list_benches() -> list[dict]:
+def _world(scene_id: int) -> World:
+    return World(service.scene_spec(scene_id))
+
+
+@app.get("/api/scenes")
+def list_scenes() -> list[dict]:
     with db.SessionLocal() as s:
-        return [_bench_json(b) for b in s.scalars(select(db.Bench).order_by(db.Bench.id))]
+        return [_scene_json(row) for row in s.scalars(select(db.Scene).order_by(db.Scene.id))]
 
 
-@app.post("/api/benches/shuffle")
-def shuffle_bench() -> dict:
-    return _bench_json(service.shuffle_bench(random.randrange(1, 10**6)))
+@app.post("/api/scenes/{scene_id}/shuffle")
+def shuffle_scene(scene_id: int) -> dict:
+    return _scene_json(service.shuffle_scene(scene_id, random.randrange(1, 10**6)))
 
 
-@app.get("/api/benches/{bench_id}/pose")
-def bench_pose(bench_id: int) -> Response:
-    """Body poses for a bench at rest, so it can be drawn before anything runs."""
-    with db.SessionLocal() as s:
-        bench = _found(s.get(db.Bench, bench_id))
-    return Response(viewer.pose_of(World(BenchSpec(**bench.spec))), media_type="application/octet-stream")
+@app.get("/api/scenes/{scene_id}/geometry")
+def scene_geometry(scene_id: int) -> dict:
+    """What a viewer needs to draw this scene: its geoms, and which body each belongs to."""
+    return viewer.geometry(_world(scene_id).model)
+
+
+@app.get("/api/scenes/{scene_id}/meshes")
+def scene_meshes(scene_id: int) -> Response:
+    return Response(viewer.mesh_bytes(_world(scene_id).model), media_type="application/octet-stream",
+                    headers={"cache-control": "private, max-age=86400"})
+
+
+@app.get("/api/scenes/{scene_id}/pose")
+def scene_pose(scene_id: int) -> Response:
+    """Body poses for a scene at rest, so it can be drawn before anything runs."""
+    return Response(viewer.pose_of(_world(scene_id)), media_type="application/octet-stream")
 
 
 # --- skills ----------------------------------------------------------------------
@@ -116,12 +121,9 @@ def skill_versions(skill_id: int) -> list[dict]:
 
 
 @app.post("/api/skills")
-def create_skill(skill: SkillInput) -> dict:
+def create_skill(skill: SkillInput, scene_id: int) -> dict:
     """Save a hand-edited skill as a new, unapproved version."""
-    problems = validate_program(skill.program)
-    if problems:
-        raise HTTPException(422, problems)
-    return service.skill_json(service.save_skill(skill, evidence={"taught_by": "Edited by hand."}))
+    return service.skill_json(service.save_skill(skill, scene_id, evidence={"taught_by": "Edited by hand."}))
 
 
 @app.post("/api/skills/{skill_id}/approve")
@@ -138,21 +140,18 @@ def approve_skill(skill_id: int) -> dict:
 
 class SimulationRequest(BaseModel):
     skill_id: int
-    bench_id: int | None = None
+    scene_id: int | None = None  # defaults to the scene the skill was written for
     seed: int | None = None
     policy_noise: float = Field(default=0.0, ge=0, le=5)
-    dynamics: bool = True
     checks_enabled: bool = True
-    reader_silent: bool = False
     use_claude_recovery: bool = True
 
 
 @app.post("/api/simulations")
 def create_simulation(request: SimulationRequest) -> dict:
     sim_id = service.start_simulation(
-        request.skill_id, request.bench_id, seed=request.seed or random.randrange(1, 10**6),
-        policy_noise=request.policy_noise, dynamics=request.dynamics, checks_enabled=request.checks_enabled,
-        reader_silent=request.reader_silent,
+        request.skill_id, request.scene_id, seed=request.seed or random.randrange(1, 10**6),
+        policy_noise=request.policy_noise, checks_enabled=request.checks_enabled,
         recover=agent.claude_recover if request.use_claude_recovery else policy_recover,
     )
     return service.simulation_status(sim_id)
@@ -166,7 +165,7 @@ def list_simulations(skill_id: int | None = None, limit: int = 50) -> list[dict]
             name = _found(s.get(db.Skill, skill_id)).name
             query = query.join(db.Skill, db.Skill.id == db.Simulation.skill_id).where(db.Skill.name == name)
         return [
-            {"id": r.id, "skill_id": r.skill_id, "bench_id": r.bench_id, "kind": r.kind, "status": r.status,
+            {"id": r.id, "skill_id": r.skill_id, "scene_id": r.scene_id, "kind": r.kind, "status": r.status,
              "options": r.options, "result": r.result, "n_frames": r.n_frames, "created_at": r.created_at.isoformat()}
             for r in s.scalars(query)
         ]
@@ -214,14 +213,14 @@ def rerun(sim_id: int) -> dict:
 
 class StressRequest(BaseModel):
     skill_id: int
-    bench_id: int | None = None
-    policy_noise: float = Field(default=0.3, ge=0, le=5)
-    runs: int = Field(default=20, ge=1, le=50)
+    scene_id: int | None = None
+    policy_noise: float = Field(default=0.5, ge=0, le=5)
+    runs: int = Field(default=10, ge=1, le=30)
 
 
 @app.post("/api/stress")
 def stress(request: StressRequest) -> dict:
-    return service.stress_test(request.skill_id, request.bench_id, policy_noise=request.policy_noise, runs=request.runs)
+    return service.stress_test(request.skill_id, request.scene_id, policy_noise=request.policy_noise, runs=request.runs)
 
 
 # --- teaching sessions -----------------------------------------------------------
@@ -232,7 +231,7 @@ def _session_json(row: db.Session, after: int = 0) -> dict:
     return {
         "id": row.id, "status": row.status, "prompt": row.prompt, "correction": row.correction,
         "video_name": row.video_name, "has_video": bool(row.video_path), "has_protocol": bool(row.protocol),
-        "bench_id": row.bench_id, "skill_id": row.skill_id, "keyframes": row.keyframes,
+        "scene_id": row.scene_id, "skill_id": row.skill_id, "keyframes": row.keyframes,
         "log": row.log[after:], "n_log": len(row.log), "question": live.question if live else None,
         "created_at": row.created_at.isoformat(),
     }
@@ -241,18 +240,23 @@ def _session_json(row: db.Session, after: int = 0) -> dict:
 @app.post("/api/sessions")
 def create_session(
     prompt: str = Form(""),
-    bench_id: int | None = Form(None),
+    scene_id: int | None = Form(None),
     skill_id: int | None = Form(None),
     correction: str | None = Form(None),
     protocol: UploadFile | None = File(None),
     video: UploadFile | None = File(None),
 ) -> dict:
-    """Start teaching. With skill_id and correction, reopen an existing skill for a change."""
+    """Start teaching. Without a scene, Claude builds one from the video. With skill_id and
+    correction, reopen an existing skill for a change."""
     with db.SessionLocal() as s:
-        row = db.Session(prompt=prompt, correction=correction, bench_id=service.get_bench(s, bench_id).id, base_skill_id=skill_id,
+        row = db.Session(prompt=prompt, correction=correction, scene_id=scene_id, base_skill_id=skill_id,
                          protocol=protocol.file.read().decode("utf-8", "replace") if protocol else None)
+        if scene_id:
+            _found(s.get(db.Scene, scene_id))
         if skill_id:  # carry the earlier session's video forward so Claude can look again
-            earlier = s.get(db.Session, _found(s.get(db.Skill, skill_id)).session_id or 0)
+            skill = _found(s.get(db.Skill, skill_id))
+            row.scene_id = row.scene_id or skill.scene_id
+            earlier = s.get(db.Session, skill.session_id or 0)
             if earlier:
                 row.video_path, row.video_name, row.protocol = earlier.video_path, earlier.video_name, row.protocol or earlier.protocol
                 row.prompt = row.prompt or earlier.prompt
@@ -288,6 +292,25 @@ def answer(session_id: int, body: Answer) -> dict:
     live.answer = body.text
     live.answered.set()
     return {"ok": True}
+
+
+@app.post("/api/sessions/{session_id}/note")
+def note(session_id: int, body: Answer) -> dict:
+    """Something the teacher wants changed while Claude is still working. Claude reads it at its next step."""
+    live = agent.live_sessions.get(session_id)
+    if not live:
+        raise HTTPException(409, "This session has finished.")
+    live.notes.append(body.text)
+    return {"ok": True}
+
+
+@app.post("/api/sessions/{session_id}/stop")
+def stop_session(session_id: int) -> dict:
+    live = agent.live_sessions.get(session_id)
+    if live:
+        live.stop.set()
+        live.answered.set()  # in case it is waiting on a question
+    return {"stopping": live is not None}
 
 
 @app.get("/api/sessions/{session_id}/images/{name}")

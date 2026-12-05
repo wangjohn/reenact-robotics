@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "op": "pick",
+      "object": "pen"
+    },
+    {
+      "op": "place",
+      "on": "tray",
+      "yaw": 0,
+      "retries": 1
+    }
+  ]
+}

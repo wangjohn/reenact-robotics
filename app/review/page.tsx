@@ -35,17 +35,15 @@ function Review() {
   const params = useSearchParams();
   const skillId = Number(params.get("skill")) || null;
   const skill = useLoad(() => (skillId ? api.skill(skillId) : Promise.reject(new Error("No skill chosen."))), [skillId]);
-  const benches = useLoad(api.benches, []);
-  const [benchId, setBenchId] = useState<number | null>(Number(params.get("bench")) || null);
+  const [sceneId, setSceneId] = useState<number | null>(Number(params.get("scene")) || null);
   const [simId, setSimId] = useState<number | null>(null);
   const [panel, setPanel] = useState<Panel | null>("Skill");
-  const [noise, setNoise] = useState(0.3);
-  const [readerSilent, setReaderSilent] = useState(false);
+  const [noise, setNoise] = useState(0.5);
   const [correction, setCorrection] = useState("");
   const { busy, error, act } = useAction();
 
-  const bench = benchId ?? benches.data?.[0]?.id ?? null;
-  const player = useSimulationPlayer(simId, bench);
+  const scene = sceneId ?? skill.data?.scene_id ?? null; // the scene the skill was written for, until shuffled
+  const player = useSimulationPlayer(simId, scene);
   const runs = useLoad(() => (skillId ? api.simulations(skillId) : Promise.resolve([])), [skillId, player.playing]);
 
   // When a run ends, its record is on the skill's evidence and run list.
@@ -66,13 +64,12 @@ function Review() {
   }
   const s = skill.data;
 
-  const run = () => act(async () => setSimId((await api.startSimulation({ skill_id: s.id, bench_id: bench ?? undefined, policy_noise: noise, reader_silent: readerSilent })).id));
+  const run = () => act(async () => setSimId((await api.startSimulation({ skill_id: s.id, scene_id: scene ?? undefined, policy_noise: noise })).id));
   const shuffle = () =>
     act(async () => {
-      const next = await api.shuffleBench();
+      const next = await api.shuffleScene(scene ?? s.scene_id);
       setSimId(null);
-      setBenchId(next.id);
-      benches.reload();
+      setSceneId(next.id);
     });
   const approve = () => act(async () => skill.set(await api.approve(s.id)));
   const requestChange = () =>
@@ -80,7 +77,7 @@ function Review() {
       const form = new FormData();
       form.set("skill_id", String(s.id));
       form.set("correction", correction);
-      if (bench) form.set("bench_id", String(bench));
+      if (scene) form.set("scene_id", String(scene));
       router.push(`/working?session=${(await api.createSession(form)).id}`);
     });
 
@@ -90,7 +87,7 @@ function Review() {
   return (
     <main className="relative flex h-dvh flex-col overflow-hidden">
       <div className="absolute inset-0">
-        <BenchView poses={player.poses} />
+        {(player.simulation?.scene_id ?? scene) && <BenchView sceneId={(player.simulation?.scene_id ?? scene)!} poses={player.poses} />}
       </div>
 
       <header className="pointer-events-none relative flex items-start justify-between gap-4 p-4">
@@ -144,7 +141,7 @@ function Review() {
             </button>
           </div>
           <div className="flex-1 overflow-y-auto p-4">
-            {panel === "Skill" && <SkillPanel skill={s} runningPath={runningPath} />}
+            {panel === "Skill" && <SkillPanel skill={s} runningPath={runningPath} lastGoals={running ? undefined : player.simulation?.result?.goals} />}
             {panel === "Evidence" && <EvidencePanel skill={s} />}
             {panel === "Log" && <LogPanel events={player.events} />}
             {panel === "Runs" && (
@@ -156,16 +153,16 @@ function Review() {
               />
             )}
             {panel === "Stress test" && (
-              <StressPanel skill={s} benchId={bench} noise={noise} setNoise={setNoise} readerSilent={readerSilent} setReaderSilent={setReaderSilent} />
+              <StressPanel skill={s} sceneId={scene} noise={noise} setNoise={setNoise} />
             )}
           </div>
         </Card>
       )}
 
       <footer className="relative mt-auto p-4">
-        <Card className="flex flex-wrap items-center gap-2 p-2 shadow-float">
+        <Card className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 p-2 shadow-float">
           <form
-            className="flex min-w-64 flex-1 gap-2"
+            className="flex min-w-56 flex-1 gap-2 border-line sm:border-r sm:pr-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (correction.trim()) void requestChange();
@@ -184,7 +181,7 @@ function Review() {
             </Button>
           )}
           <Button disabled={running || busy} onClick={() => void shuffle()}>
-            Shuffle bench
+            Shuffle scene
           </Button>
           <Button variant="primary" disabled={s.approved || running || busy} onClick={() => void approve()}>
             {s.approved ? "Approved" : "Approve"}

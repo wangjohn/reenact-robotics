@@ -1,6 +1,0 @@
-[
-  { "name": "tube_seated", "description": "The reader's sample-present sensor is on." },
-  { "name": "gripper_holding", "description": "The gripper is holding a tube." },
-  { "name": "rack_slot_free", "description": "The target rack has a free slot." },
-  { "name": "reading_available", "description": "The reader has a value to report." }
-]

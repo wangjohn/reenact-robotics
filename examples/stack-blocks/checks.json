@@ -1,0 +1,18 @@
+[
+  {
+    "object": "block_a",
+    "on": "mat"
+  },
+  {
+    "object": "block_b",
+    "on": "block_a"
+  },
+  {
+    "object": "block_c",
+    "on": "block_b"
+  },
+  {
+    "object": "block_d",
+    "on": "block_c"
+  }
+]

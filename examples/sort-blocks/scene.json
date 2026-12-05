@@ -1,0 +1,118 @@
+{
+  "things": [
+    {
+      "name": "block_1",
+      "size": [
+        0.03,
+        0.03,
+        0.03
+      ],
+      "pos": [
+        -0.15,
+        0.33
+      ],
+      "colour": "red",
+      "group": "blocks"
+    },
+    {
+      "name": "block_2",
+      "size": [
+        0.03,
+        0.03,
+        0.03
+      ],
+      "pos": [
+        -0.04999999999999999,
+        0.33
+      ],
+      "colour": "blue",
+      "group": "blocks"
+    },
+    {
+      "name": "block_3",
+      "size": [
+        0.03,
+        0.03,
+        0.03
+      ],
+      "pos": [
+        0.05000000000000002,
+        0.33
+      ],
+      "colour": "red",
+      "group": "blocks"
+    },
+    {
+      "name": "block_4",
+      "size": [
+        0.03,
+        0.03,
+        0.03
+      ],
+      "pos": [
+        -0.15,
+        0.43000000000000005
+      ],
+      "colour": "yellow",
+      "group": "blocks"
+    },
+    {
+      "name": "block_5",
+      "size": [
+        0.03,
+        0.03,
+        0.03
+      ],
+      "pos": [
+        -0.04999999999999999,
+        0.43000000000000005
+      ],
+      "colour": "blue",
+      "group": "blocks"
+    },
+    {
+      "name": "block_6",
+      "size": [
+        0.03,
+        0.03,
+        0.03
+      ],
+      "pos": [
+        0.05000000000000002,
+        0.43000000000000005
+      ],
+      "colour": "red",
+      "group": "blocks"
+    },
+    {
+      "name": "red_bin",
+      "shape": "bin",
+      "size": [
+        0.13,
+        0.13,
+        0.05
+      ],
+      "pos": [
+        -0.3,
+        0.58
+      ],
+      "colour": "red",
+      "fixed": true
+    },
+    {
+      "name": "blue_bin",
+      "shape": "bin",
+      "size": [
+        0.13,
+        0.13,
+        0.05
+      ],
+      "pos": [
+        0.3,
+        0.58
+      ],
+      "colour": "blue",
+      "fixed": true
+    }
+  ]
+}

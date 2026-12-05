@@ -1,59 +1,50 @@
-"""Skills, benches and simulation runs: the operations the API and the agent share."""
+"""Scenes, skills and simulation runs: the operations the API and the agent share."""
 
 from __future__ import annotations
 
+import multiprocessing
 import threading
 import zlib
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
 from sqlalchemy import func, select, update
 
 from . import db
-from .runtime.executor import Recover, RunResult, policy_recover, run_skill, score_sort
-from .runtime.reference import reference_skill
+from .runtime.executor import Recover, RunResult, policy_recover, run_skill, validate_skill
+from .runtime.reference import EXAMPLES, example
 from .runtime.skill import SkillInput, export_files
-from .sim.bench import BenchSpec
+from .sim.scene import SceneSpec
 from .sim.world import World
 
 
 class NotFound(Exception):
-    """A skill, bench or run that does not exist. The API turns this into a 404."""
+    """A skill, scene or run that does not exist. The API turns this into a 404."""
 
 
-def get_bench(s, bench_id: int | None) -> db.Bench:
-    """The bench with this id, or the first bench when no id is given."""
-    bench = s.get(db.Bench, bench_id) if bench_id else s.scalar(select(db.Bench).order_by(db.Bench.id))
-    if bench is None:
-        raise NotFound("No such bench")
-    return bench
+class Invalid(Exception):
+    """A request that cannot work, such as a skill that names things its scene does not have. A 422."""
 
 
-def get_skill(s, skill_id: int) -> db.Skill:
-    skill = s.get(db.Skill, skill_id)
-    if skill is None:
-        raise NotFound("No such skill")
-    return skill
-
-
-def get_simulation(s, sim_id: int) -> db.Simulation:
-    row = s.get(db.Simulation, sim_id)
+def _get(s, table, row_id: int, what: str):
+    row = s.get(table, row_id) if row_id else None
     if row is None:
-        raise NotFound("No such simulation")
+        raise NotFound(f"No such {what}")
     return row
 
 
-# --- benches -------------------------------------------------------------------
+# --- scenes --------------------------------------------------------------------
 
 
 def ensure_defaults() -> None:
-    """A fresh database gets the default bench and the hand-written reference skill."""
+    """A fresh database gets the example scenes, each with its hand-written skill."""
     with db.SessionLocal() as s:
-        if s.scalar(select(func.count(db.Bench.id))) == 0:
-            s.add(db.Bench(name="Sample bench", spec=BenchSpec.default().model_dump()))
-            s.commit()
-        if s.scalar(select(func.count(db.Skill.id))) == 0:
-            save_skill(reference_skill(), evidence={"taught_by": "Written by hand."})
+        if s.scalar(select(func.count(db.Scene.id))) == 0:
+            for name in EXAMPLES:
+                skill, scene = example(name)
+                row = save_scene(scene, name.replace("-", " ").capitalize())
+                save_skill(skill, row.id, evidence={"taught_by": "Written by hand."})
         # Runs and teaching sessions live in threads, so none survive a restart. Close the ones left open.
         s.execute(update(db.Simulation).where(db.Simulation.status == "running")
                   .values(status="failed", result={"status": "failed", "reason": "The server restarted during this run."}))
@@ -61,31 +52,40 @@ def ensure_defaults() -> None:
         s.commit()
 
 
-def shuffle_bench(seed: int) -> db.Bench:
+def save_scene(scene: SceneSpec, name: str) -> db.Scene:
     with db.SessionLocal() as s:
-        bench = db.Bench(name=f"Shuffled bench {seed}", spec=BenchSpec.shuffled(seed).model_dump())
-        s.add(bench)
+        row = db.Scene(name=name, spec=scene.model_dump())
+        s.add(row)
         s.commit()
-        return bench
+        return row
+
+
+def scene_spec(scene_id: int) -> SceneSpec:
+    with db.SessionLocal() as s:
+        return SceneSpec(**_get(s, db.Scene, scene_id, "scene").spec)
+
+
+def shuffle_scene(scene_id: int, seed: int) -> db.Scene:
+    """The same things in new places, saved as a new scene."""
+    with db.SessionLocal() as s:
+        name = _get(s, db.Scene, scene_id, "scene").name.split(" (shuffled")[0]
+    return save_scene(scene_spec(scene_id).shuffled(seed), f"{name} (shuffled {seed})")
 
 
 # --- skills --------------------------------------------------------------------
 
 
-def save_skill(skill: SkillInput, *, evidence: dict | None = None, session_id: int | None = None) -> db.Skill:
+def save_skill(skill: SkillInput, scene_id: int, *, evidence: dict | None = None, session_id: int | None = None) -> db.Skill:
     """Save a new version. A new version is never approved: editing clears approval."""
+    problems = validate_skill(skill, scene_spec(scene_id))
+    if problems:
+        raise Invalid("\n".join(f"- {p}" for p in problems))
     with db.SessionLocal() as s:
         latest = s.scalar(select(func.max(db.Skill.version)).where(db.Skill.name == skill.name)) or 0
         row = db.Skill(
-            name=skill.name,
-            version=latest + 1,
-            description=skill.description,
-            intent=skill.intent,
-            program=skill.program.to_json(),
-            checks=[c.model_dump() for c in skill.checks],
-            evidence=evidence or {},
-            approved=False,
-            session_id=session_id,
+            name=skill.name, version=latest + 1, description=skill.description, intent=skill.intent,
+            program=skill.program.to_json(), goals=[g.model_dump(exclude_none=True) for g in skill.goals],
+            scene_id=scene_id, evidence=evidence or {}, approved=False, session_id=session_id,
         )
         s.add(row)
         s.commit()
@@ -94,14 +94,14 @@ def save_skill(skill: SkillInput, *, evidence: dict | None = None, session_id: i
 
 def skill_input(row: db.Skill) -> SkillInput:
     return SkillInput.model_validate(
-        {"name": row.name, "description": row.description, "intent": row.intent, "program": row.program, "checks": row.checks}
+        {"name": row.name, "description": row.description, "intent": row.intent, "program": row.program, "goals": row.goals}
     )
 
 
 def skill_json(row: db.Skill) -> dict:
     return {
         "id": row.id, "name": row.name, "version": row.version, "description": row.description,
-        "intent": row.intent, "program": row.program, "checks": row.checks, "evidence": row.evidence,
+        "intent": row.intent, "program": row.program, "goals": row.goals, "scene_id": row.scene_id, "evidence": row.evidence,
         "approved": row.approved, "session_id": row.session_id, "created_at": row.created_at.isoformat(),
         "files": export_files(skill_input(row), row.evidence),
     }
@@ -112,7 +112,7 @@ def latest_skills() -> list[db.Skill]:
         newest = select(db.Skill.name, func.max(db.Skill.version).label("v")).group_by(db.Skill.name).subquery()
         return list(
             s.scalars(
-                select(db.Skill).join(newest, (db.Skill.name == newest.c.name) & (db.Skill.version == newest.c.v)).order_by(db.Skill.name)
+                select(db.Skill).join(newest, (db.Skill.name == newest.c.name) & (db.Skill.version == newest.c.v)).order_by(db.Skill.id)
             )
         )
 
@@ -134,55 +134,51 @@ live_runs: dict[int, LiveRun] = {}
 
 def start_simulation(
     skill_id: int,
-    bench_id: int | None,
+    scene_id: int | None = None,
     *,
     kind: str = "run",
     seed: int = 1,
     policy_noise: float = 0.0,
-    dynamics: bool = True,
     checks_enabled: bool = True,
-    reader_silent: bool = False,
-    tubes: int = 6,
     initial_state: dict | None = None,
     recover: Recover = policy_recover,
     wait: bool = False,
 ) -> int:
-    """Start a run in a background thread and return its id. With wait=True, return when it ends."""
+    """Start a run in a background thread and return its id. With wait=True, return when it ends.
+    Runs on the given scene, or on the scene the skill was written for."""
     with db.SessionLocal() as s:
-        skill_row = get_skill(s, skill_id)
-        if initial_state is not None:
-            world = World.restore(initial_state, record=True)
-        else:
-            bench = get_bench(s, bench_id)
-            world = World(BenchSpec(**bench.spec), tubes=tubes, seed=seed, dynamics=dynamics, record=True)
-            world.faults.reader_silent = reader_silent
-            bench_id = bench.id
-        options = {"seed": seed, "policy_noise": policy_noise, "dynamics": world.dynamics, "checks_enabled": checks_enabled}
-        row = db.Simulation(skill_id=skill_id, bench_id=bench_id, kind=kind, initial_state=world.snapshot(),
-                            options=options, n_bodies=world.model.nbody)
+        skill_row = _get(s, db.Skill, skill_id, "skill")
+        skill, approved = skill_input(skill_row), skill_row.approved
+        scene_id = scene_id or skill_row.scene_id
+        scene = SceneSpec(**_get(s, db.Scene, scene_id, "scene").spec)
+    problems = validate_skill(skill, scene)
+    if problems:
+        raise Invalid("This skill does not fit this scene:\n" + "\n".join(f"- {p}" for p in problems))
+    world = World.restore(initial_state, record=True) if initial_state else World(scene, record=True)
+    with db.SessionLocal() as s:
+        row = db.Simulation(skill_id=skill_id, scene_id=scene_id, kind=kind, initial_state=world.snapshot(), n_bodies=world.model.nbody,
+                            options={"seed": seed, "policy_noise": policy_noise, "checks_enabled": checks_enabled})
         s.add(row)
         s.commit()
-        sim_id, skill, approved = row.id, skill_input(skill_row), skill_row.approved
+        sim_id = row.id
 
     live = LiveRun(world=world)
     live_runs[sim_id] = live
     world.record()
 
     def work() -> None:
-        result, status = None, "failed"
         try:
             result = run_skill(skill, world, approved=approved, verification=not approved or kind == "verification",
                                policy_noise=policy_noise, seed=seed, recover=recover, checks_enabled=checks_enabled,
                                on_event=live.events.append, should_stop=live.stop.is_set)
-            status = result.status
         except Exception as error:  # noqa: BLE001 - a bug in the run should be recorded, not lost in a thread
             result = RunResult(status="failed", reason=f"{type(error).__name__}: {error}")
             live.events.append({"type": "stopped", "reason": result.reason, "frame": len(world.recording.frames)})
         finally:
             with db.SessionLocal() as s:
                 row = s.get(db.Simulation, sim_id)
-                row.status = status
-                row.result = {**result.to_dict(), "score": score_sort(world)}
+                row.status = result.status
+                row.result = result.to_dict()
                 row.events = list(live.events)
                 row.final_state = world.snapshot()
                 row.n_frames = len(world.recording.frames)
@@ -200,12 +196,12 @@ def start_simulation(
 def simulation_status(sim_id: int, after_event: int = 0) -> dict:
     live = live_runs.get(sim_id)
     with db.SessionLocal() as s:
-        row = get_simulation(s, sim_id)
+        row = _get(s, db.Simulation, sim_id, "simulation")
         events = live.events if live else row.events
         return {
-            "id": row.id, "skill_id": row.skill_id, "bench_id": row.bench_id, "kind": row.kind,
+            "id": row.id, "skill_id": row.skill_id, "scene_id": row.scene_id, "kind": row.kind,
             "status": "running" if live else row.status, "options": row.options, "result": None if live else row.result,
-            "bench": row.initial_state["bench"], "fps": row.fps, "n_bodies": row.n_bodies,
+            "fps": row.fps, "n_bodies": row.n_bodies,
             "n_frames": len(live.world.recording.frames) if live else row.n_frames,
             "events": events[after_event:], "n_events": len(events), "created_at": row.created_at.isoformat(),
         }
@@ -218,34 +214,43 @@ def simulation_frames(sim_id: int, start: int = 0) -> tuple[bytes, int]:
         frames = live.world.recording.frames[start:]
         return (np.stack(frames).astype(np.float32).tobytes() if frames else b""), len(frames)
     with db.SessionLocal() as s:
-        row = get_simulation(s, sim_id)
+        row = _get(s, db.Simulation, sim_id, "simulation")
         if row.frames is None:
             return b"", 0
         data = np.frombuffer(zlib.decompress(row.frames), np.float32).reshape(-1, row.n_bodies, 7)[start:]
         return data.tobytes(), len(data)
 
 
-def rerun_simulation(sim_id: int, **overrides) -> int:
-    """Run again from a saved run's starting state, with the same options unless overridden."""
+def rerun_simulation(sim_id: int) -> int:
+    """Run again from a saved run's starting state, with the same seed and options."""
     with db.SessionLocal() as s:
-        row = get_simulation(s, sim_id)
-        options = {**row.options, **overrides}
-        return start_simulation(row.skill_id, row.bench_id, kind=row.kind, seed=options["seed"],
-                                policy_noise=options["policy_noise"], checks_enabled=options["checks_enabled"],
-                                initial_state={**row.initial_state, "dynamics": options["dynamics"]})
+        row = _get(s, db.Simulation, sim_id, "simulation")
+        return start_simulation(row.skill_id, row.scene_id, kind=row.kind, initial_state=row.initial_state, **row.options)
 
 
-def stress_test(skill_id: int, bench_id: int | None, *, policy_noise: float, runs: int = 20) -> dict:
-    """Run the skill many times with and without checks. Fast kinematic runs; not recorded."""
+def _stress_run(job: tuple[str, str, float, int, bool]) -> tuple[bool, dict]:
+    skill, scene, noise, seed, checks = job
+    world = World(SceneSpec.model_validate_json(scene))
+    result = run_skill(SkillInput.model_validate_json(skill), world, verification=True, policy_noise=noise, seed=seed, checks_enabled=checks)
+    return checks, result.to_dict()["score"]
+
+
+def stress_test(skill_id: int, scene_id: int | None, *, policy_noise: float, runs: int = 10) -> dict:
+    """Run the skill many times with and without checks and count the goals met. Not recorded.
+    The runs are spread over worker processes, one per core."""
     with db.SessionLocal() as s:
-        skill = skill_input(get_skill(s, skill_id))
-        bench = BenchSpec(**get_bench(s, bench_id).spec)
-    blank = {"correct": 0, "returned": 0, "misplaced": 0, "total": 0}
-    totals = {"with_checks": dict(blank), "without_checks": dict(blank), "runs": runs, "policy_noise": policy_noise}
-    for seed in range(1, runs + 1):
-        for checks in (True, False):
-            world = World(bench, seed=seed)
-            run_skill(skill, world, verification=True, policy_noise=policy_noise, seed=seed, checks_enabled=checks)
-            for key, value in score_sort(world).items():
-                totals["with_checks" if checks else "without_checks"][key] += value
-    return totals
+        row = _get(s, db.Skill, skill_id, "skill")
+        skill, scene = skill_input(row), scene_spec(scene_id or row.scene_id)
+    problems = validate_skill(skill, scene)
+    if problems:
+        raise Invalid("This skill does not fit this scene:\n" + "\n".join(f"- {p}" for p in problems))
+    skill, scene = skill.model_dump_json(by_alias=True), scene.model_dump_json()
+    jobs = [(skill, scene, policy_noise, seed, checks) for seed in range(1, runs + 1) for checks in (True, False)]
+    totals = {key: {"met": 0, "total": 0, "perfect_runs": 0} for key in ("with_checks", "without_checks")}
+    with ProcessPoolExecutor(mp_context=multiprocessing.get_context("spawn")) as pool:
+        for checks, score in pool.map(_stress_run, jobs):
+            bucket = totals["with_checks" if checks else "without_checks"]
+            bucket["met"] += score["met"]
+            bucket["total"] += score["total"]
+            bucket["perfect_runs"] += score["met"] == score["total"]
+    return {**totals, "runs": runs, "policy_noise": policy_noise}

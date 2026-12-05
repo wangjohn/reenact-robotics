@@ -5,19 +5,21 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { Clapperboard } from "lucide-react";
 import { lazy, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
-import { api, type SceneDescription, type SceneGeom } from "@/lib/api";
+import { api, type SceneGeom, type SceneGeometry } from "@/lib/api";
 import { Box, Lens, Lighting, Surface } from "./look";
 import { Button } from "./ui";
 
 const Cinematic = lazy(() => import("./Cinematic")); // the path tracer is loaded only when asked for
 
-type Loaded = { scene: SceneDescription; geometries: THREE.BufferGeometry[] };
+type Loaded = { scene: SceneGeometry; geometries: THREE.BufferGeometry[] };
 
-let cache: Promise<Loaded> | null = null;
+const cache = new Map<number, Promise<Loaded>>();
 
-/** The scene description and meshes come from the backend's MuJoCo model, once per tab. */
-function loadScene(): Promise<Loaded> {
-  cache ??= Promise.all([api.scene(), api.meshes()]).then(([scene, buffer]) => {
+/** A scene's geometry and meshes come from the backend's MuJoCo model, once per scene. */
+function loadScene(id: number): Promise<Loaded> {
+  const cached = cache.get(id);
+  if (cached) return cached;
+  const loading = Promise.all([api.geometry(id), api.meshes(id)]).then(([scene, buffer]) => {
     const verts = new Float32Array(buffer, 0, scene.n_verts * 3);
     const faces = new Uint32Array(buffer, scene.n_verts * 12, scene.n_faces * 3);
     const geometries = scene.meshes.map((mesh) => {
@@ -29,8 +31,9 @@ function loadScene(): Promise<Loaded> {
     });
     return { scene, geometries };
   });
-  cache.catch(() => (cache = null));
-  return cache;
+  cache.set(id, loading);
+  loading.catch(() => cache.delete(id));
+  return loading;
 }
 
 // MuJoCo quaternions are (w, x, y, z); three.js wants (x, y, z, w).
@@ -103,16 +106,22 @@ function Bodies({ loaded, poses }: { loaded: Loaded; poses: RefObject<Float32Arr
 }
 
 /** The 3D view. It draws whatever poses the backend's simulator produced; it simulates nothing. */
-export default function BenchScene({ poses, interactive = true }: { poses: RefObject<Float32Array | null>; interactive?: boolean }) {
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+export default function BenchScene({ sceneId, poses, interactive = true }: { sceneId: number; poses: RefObject<Float32Array | null>; interactive?: boolean }) {
+  const [state, setState] = useState<{ id: number; loaded: Loaded } | null>(null);
+  const loaded = state?.id === sceneId ? state.loaded : null; // never draw one scene with another's poses
   const [error, setError] = useState<string | null>(null);
   const [cinematic, setCinematic] = useState(false);
   useEffect(() => {
-    loadScene().then(setLoaded, (e: Error) => setError(e.message));
-  }, []);
+    let cancelled = false;
+    loadScene(sceneId).then(
+      (l) => !cancelled && setState({ id: sceneId, loaded: l }),
+      (e: Error) => !cancelled && setError(e.message),
+    );
+    return () => void (cancelled = true);
+  }, [sceneId]);
 
   if (error) return <div className="grid h-full place-items-center p-6 text-center text-sm text-fail">{error}</div>;
-  if (!loaded) return <div className="grid h-full place-items-center text-sm text-muted">Loading the bench…</div>;
+  if (!loaded) return <div className="grid h-full place-items-center text-sm text-muted">Loading the scene…</div>;
 
   return (
     <div className="relative h-full">

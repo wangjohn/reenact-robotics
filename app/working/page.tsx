@@ -6,7 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { AgentLog } from "@/components/AgentLog";
 import { BenchView } from "@/components/BenchView";
 import { QuestionCard } from "@/components/QuestionCard";
-import { Button, Card, Logo } from "@/components/ui";
+import { Button, Card, inputClass, Logo } from "@/components/ui";
 import { api, type LogEntry, type TeachingSession } from "@/lib/api";
 import { useSimulationPlayer } from "@/lib/player";
 
@@ -26,7 +26,9 @@ function Working() {
   const [entries, setEntries] = useState<LogEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
-  const { poses } = useSimulationPlayer(null, session?.bench_id ?? null);
+  const [note, setNote] = useState("");
+  const sceneId = session?.scene_id ?? null;
+  const { poses } = useSimulationPlayer(null, sceneId);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -66,7 +68,7 @@ function Working() {
           </Link>
         </div>
         <h1 className="text-xl font-semibold">
-          {!sessionId ? "Nothing in progress" : status === "ready" ? "Ready for you to review" : status === "error" ? "Something went wrong" : "Claude is working"}
+          {!sessionId ? "Nothing in progress" : status === "ready" ? "Ready for you to review" : status === "stopped" ? "Stopped" : status === "error" ? "Something went wrong" : "Claude is working"}
         </h1>
         {!sessionId && (
           <p className="text-sm text-muted">
@@ -74,12 +76,38 @@ function Working() {
           </p>
         )}
         {error && <p className="rounded-control bg-fail-soft px-3 py-2 text-sm text-fail">{error}</p>}
+        {sessionId && (
+          <Card className="overflow-hidden" data-testid="scene-card">
+            <p className="border-b border-line px-4 py-2.5 text-xs font-medium text-muted">
+              The scene Claude is working in{sceneId ? "" : " (it appears here as soon as Claude builds it)"}
+            </p>
+            <div className="h-72">{sceneId ? <BenchView sceneId={sceneId} poses={poses} /> : <div className="grid h-full place-items-center text-sm text-muted">No scene yet</div>}</div>
+            {status === "working" && (
+              <form
+                className="flex gap-2 border-t border-line p-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!note.trim()) return;
+                  void api.note(sessionId, note).then(() => setNote(""), (err: Error) => setError(err.message));
+                }}
+              >
+                <input className={`${inputClass} h-10`} placeholder="Something off? Tell Claude, e.g. the cup is further left" value={note} onChange={(e) => setNote(e.target.value)} />
+                <Button type="submit" className="h-10" disabled={!note.trim()}>
+                  Send
+                </Button>
+                <Button type="button" className="h-10" onClick={() => void api.stopSession(sessionId)}>
+                  Stop
+                </Button>
+              </form>
+            )}
+          </Card>
+        )}
         {sessionId && <AgentLog sessionId={sessionId} entries={entries} />}
         {sessionId && session?.question && (
           <QuestionCard {...session.question} onAnswer={(text) => void api.answer(sessionId, text).catch((e: Error) => setError(e.message))} />
         )}
         {status === "ready" && session?.skill_id && (
-          <Button variant="primary" className="self-start" onClick={() => router.push(`/review?skill=${session.skill_id}&bench=${session.bench_id}`)}>
+          <Button variant="primary" className="self-start" onClick={() => router.push(`/review?skill=${session.skill_id}`)}>
             Review the skill
           </Button>
         )}
@@ -87,12 +115,6 @@ function Working() {
       </section>
 
       <aside className="flex flex-col gap-4">
-        <Card className="overflow-hidden">
-          <p className="border-b border-line px-4 py-2.5 text-xs font-medium text-muted">Bench</p>
-          <div className="h-56">
-            <BenchView poses={poses} interactive={false} />
-          </div>
-        </Card>
         <Card>
           <p className="border-b border-line px-4 py-2.5 text-xs font-medium text-muted">Keyframes Claude used</p>
           {!session?.keyframes.length ? (

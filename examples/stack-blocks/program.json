@@ -1,0 +1,52 @@
+{
+  "steps": [
+    {
+      "op": "pick",
+      "object": "block_a"
+    },
+    {
+      "op": "place",
+      "on": "mat",
+      "yaw": 0,
+      "learned": true,
+      "retries": 2,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "block_b"
+    },
+    {
+      "op": "place",
+      "on": "block_a",
+      "yaw": 0,
+      "learned": true,
+      "retries": 2,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "block_c"
+    },
+    {
+      "op": "place",
+      "on": "block_b",
+      "yaw": 0,
+      "learned": true,
+      "retries": 2,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "block_d"
+    },
+    {
+      "op": "place",
+      "on": "block_c",
+      "yaw": 0,
+      "learned": true,
+      "retries": 2,
+      "on_fail": "stop"
+    }
+  ]
+}

@@ -6,19 +6,20 @@ covers that. `research-and-requirements.md` holds the survey, market and product
 
 ## 1. What it is
 
-A web app where you teach a simulated robot a task by showing it a video. Claude watches the video,
-asks when something is unclear, tests its work in simulation, and writes a skill: a readable folder
+A web app where you teach a simulated robot arm a tabletop task by showing it a video. Claude watches
+the video, builds a simulated scene to match, asks when something is unclear, tests its work in simulation, and writes a skill: a readable folder
 holding the intent, a deterministic program, and checks. The skill runs with no model in the loop,
 survives a rearranged bench, and calls Claude only when something goes wrong that the program can't
 handle.
 
-**The first task.** The arm takes a sample tube from the input rack, seats it in a reader, presses
-start, and moves it to the "keep" or "discard" rack depending on the reading.
+**The first tasks.** Put a pen in a tray, sort blocks by colour, pack a kit, stack blocks, build a
+Jenga tower. One arm, a tabletop, rigid things. (The first version was a single lab task: sorting
+sample tubes by a reader's value. The demo beats below still use it as their example.)
 
 **Principles**
 
-- Objects are named by role (`reader.slot`, `keep_rack.free_slot`), never by coordinates, so a skill
-  survives a shuffled bench.
+- Things are named by role (`tray`, `kit_tray.spot_2`), never by table coordinates, so a skill
+  survives a shuffled scene.
 - The program is code. Claude is called at run time only after a step's retries are spent, and it can
   only choose from a fixed list of approved recoveries.
 - Only the driver moves the arm, and it enforces the limits.
@@ -118,14 +119,16 @@ capability prediction.
 
 ## 6. Open questions
 
-- How general should the input be? Today the bench and task are fixed to one lab setup.
-- Who builds the simulated scene for a new video?
-- When is a real action model needed, and when is the stand-in enough?
+- Decided 2026-12-05: Claude builds the scene from the video and goes straight on; the scene is the
+  first thing the teacher sees, and they can correct it or stop while Claude works.
+- Decided 2026-12-05: no real action model for now; the stand-in stays.
+- How well does Claude estimate a scene from a phone video? Untested.
+- Playing Jenga (pulling blocks out) needs pushing and a friction grasp.
 
 ## 7. Known limits to state plainly
 
 - Object positions come from the simulator, not from a camera.
-- Grasping is an attachment, not contact physics.
+- Grasping is an attachment from straight above, not friction. Things themselves are real physics bodies.
 - The learned step is a scripted stand-in.
 - The driver is shaped like a Model Hardware Standard driver and does not use the standard.
 - Claude receives sampled frames, not video.

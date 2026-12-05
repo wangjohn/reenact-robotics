@@ -11,10 +11,10 @@ import anthropic
 from pydantic import BaseModel, ValidationError
 
 from .. import db, service
-from ..runtime.executor import RecoverRequest, policy_recover, validate_program
+from ..runtime.executor import RecoverRequest, policy_recover
 from ..runtime.skill import RECOVERIES, RECOVERY_LABELS, Recovery, SkillInput, skill_markdown
-from ..sim.bench import BenchSpec
 from ..sim.driver import REFERENCE
+from ..sim.scene import SceneSpec
 from ..sim.world import World
 from ..viewer import CAMERAS, render
 from . import frames
@@ -26,7 +26,8 @@ TOOL_LABELS = {
     "sample_frames": "Picking keyframes from the video",
     "look_at_frame": "Looking closely at a frame",
     "read_document": "Reading the protocol",
-    "list_bench": "Looking at the bench",
+    "build_scene": "Building the scene",
+    "look_at_scene": "Looking at the scene",
     "ask_teacher": "Asking you a question",
     "write_skill": "Writing the skill",
     "run_simulation": "Running it in simulation",
@@ -50,6 +51,10 @@ class ToolError(Exception):
     pass
 
 
+class Stopped(Exception):
+    """The teacher pressed Stop."""
+
+
 @dataclass
 class LiveSession:
     """The parts of a teaching session that only exist while it runs."""
@@ -57,6 +62,8 @@ class LiveSession:
     question: dict | None = None
     answer: str | None = None
     answered: threading.Event = field(default_factory=threading.Event)
+    notes: list[str] = field(default_factory=list)  # corrections the teacher sent while Claude works
+    stop: threading.Event = field(default_factory=threading.Event)
     last_world: World | None = None
 
 
@@ -71,10 +78,10 @@ class AgentSession:
             row = s.get(db.Session, session_id)
             self.prompt, self.correction = row.prompt, row.correction
             self.video, self.video_name, self.protocol = row.video_path, row.video_name, row.protocol
-            self.bench_id, self.skill_id = row.bench_id, row.base_skill_id
-            self.bench = BenchSpec(**s.get(db.Bench, row.bench_id).spec)
+            self.scene_id, self.skill_id = row.scene_id, row.base_skill_id
         self.dir = db.DATA_DIR / "sessions" / str(session_id)
         self.dir.mkdir(parents=True, exist_ok=True)
+        self.skill_scene: int | None = None  # the scene the current skill was saved for
         self.keyframes: list[float] = []
         self.images = 0
 
@@ -107,6 +114,11 @@ class AgentSession:
         image.convert("RGB").save(self.dir / name, "JPEG", quality=82)
         return name
 
+    def scene(self) -> SceneSpec:
+        if not self.scene_id:
+            raise ToolError("There is no scene yet. Call build_scene first.")
+        return service.scene_spec(self.scene_id)
+
     @staticmethod
     def views(world: World) -> list:
         """Pictures of the world from each camera. Empty when the server has no OpenGL."""
@@ -118,7 +130,7 @@ class AgentSession:
         """Returns (content for Claude, a short summary for the log, an image name for the log)."""
         if name == "sample_frames":
             if not self.video:
-                raise ToolError("No video was provided. Work from the teacher's prompt and the bench.")
+                raise ToolError("No video was provided. Work from the teacher's prompt and the scene.")
             picked = frames.sample_keyframes(self.video, int(args.get("max_frames") or 10))
             names = [self.save_image(image) for _, image in picked]
             self.keyframes = [round(t, 2) for t, _ in picked]
@@ -134,34 +146,49 @@ class AgentSession:
             if not self.protocol:
                 raise ToolError("No written protocol was uploaded.")
             return [_text(self.protocol)], f"{len(self.protocol)} characters", None
-        if name == "list_bench":
-            return [_text({"bench": World(self.bench).describe(), "driver": REFERENCE})], "4 objects, driver limits", None
+        if name == "build_scene":
+            try:
+                scene = SceneSpec.model_validate({"things": args.get("things")})
+                world = World(scene)
+            except (ValidationError, ValueError) as error:
+                raise ToolError(f"The scene is not valid:\n{error}") from error
+            self.scene_id = service.save_scene(scene, str(args.get("name") or "Scene from video")).id
+            self._update(scene_id=self.scene_id)
+            views = self.views(world)
+            again = " The skill was written for the old scene: call write_skill again." if self.skill_id else ""
+            return [_text(f"Built.{again} The scene from the front and from above:"), *map(_image, views)], f"{len(scene.things)} things", self.save_image(views[0]) if views else None
+        if name == "look_at_scene":
+            world = World(self.scene())
+            return [_text({"things": world.describe(), "driver": REFERENCE}), *map(_image, self.views(world))], f"{len(world.scene.things)} things", None
         if name == "ask_teacher":
             question = {"question": str(args["question"]), "suggestions": [str(a) for a in args.get("suggested_answers", [])]}
             self.live.answered.clear()
             self.live.question = question
             self.live.answered.wait()
             self.live.question = None
+            if self.live.stop.is_set():
+                raise Stopped
             self.log("question", question["question"], detail=self.live.answer)
             return [_text(f"The teacher answered: {self.live.answer}")], self.live.answer or "", None
         if name == "write_skill":
             try:
                 skill = SkillInput.model_validate(args)
+                evidence = {"video": self.video_name, "prompt": self.prompt, "keyframes": self.keyframes, "session_id": self.id}
+                row = service.save_skill(skill, self.scene_id if self.scene() else 0, evidence=evidence, session_id=self.id)
             except ValidationError as error:
                 problems = "\n".join(f"- {'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors())
                 raise ToolError(f"The skill is not valid:\n{problems}") from error
-            problems = validate_program(skill.program)
-            if problems:
-                raise ToolError("The program has problems:\n" + "\n".join(f"- {p}" for p in problems))
-            evidence = {"video": self.video_name, "prompt": self.prompt, "keyframes": self.keyframes, "session_id": self.id}
-            row = service.save_skill(skill, evidence=evidence, session_id=self.id)
-            self.skill_id = row.id
+            except service.Invalid as error:
+                raise ToolError(f"The skill does not fit the scene:\n{error}") from error
+            self.skill_id, self.skill_scene = row.id, self.scene_id
             self._update(skill_id=row.id)
             return [_text(f"Saved {row.name}, version {row.version}.")], f"{row.name} v{row.version}", None
         if name == "run_simulation":
             if not self.skill_id:
                 raise ToolError("There is no skill yet. Call write_skill first.")
-            sim_id = service.start_simulation(self.skill_id, self.bench_id, kind="verification", seed=7, dynamics=False, wait=True)
+            if self.skill_scene != self.scene_id:
+                raise ToolError("The skill has not been saved for the current scene. Call write_skill first.")
+            sim_id = service.start_simulation(self.skill_id, self.scene_id, kind="verification", seed=7, wait=True)
             status = service.simulation_status(sim_id)
             with db.SessionLocal() as s:
                 final = s.get(db.Simulation, sim_id).final_state
@@ -169,9 +196,9 @@ class AgentSession:
             events = [json.dumps({k: v for k, v in e.items() if k not in ("frame", "t")}) for e in status["events"] if e["type"] != "step_start"]
             result = status["result"]
             views = self.views(self.live.last_world)
-            content = [_text({k: result[k] for k in ("status", "reason", "placed", "skipped")}), _text("Event log:\n" + "\n".join(events)),
-                       *[_image(v) for v in views]]
-            summary = f"{result['status']}: {len(result['placed'])} placed, {len(result['skipped'])} skipped (run {sim_id})"
+            content = [_text({k: result[k] for k in ("status", "reason", "goals", "skipped")}), _text("Event log:\n" + "\n".join(events)),
+                       *map(_image, views)]
+            summary = f"{result['status']}: {result['score']['met']} of {result['score']['total']} goals met (run {sim_id})"
             return content, summary, self.save_image(views[0]) if views else None
         if name == "compare_with_video":
             if self.live.last_world is None:
@@ -179,7 +206,7 @@ class AgentSession:
             if not self.video:
                 raise ToolError("No video was provided, so there is no end state to compare with.")
             _, last = frames.frame_at(self.video, float("inf"))
-            content = [_text("The simulated bench after the run, from the front and from above:"),
+            content = [_text("The simulated table after the run, from the front and from above:"),
                        *[_image(v) for v in self.views(self.live.last_world)]]
             content += [_text("Last frame of the video:"), _image(last)]
             return content, "simulation beside the video's last frame", self.save_image(last)
@@ -189,6 +216,7 @@ class AgentSession:
 
     def kickoff(self) -> str:
         parts = [
+            "The teacher chose an existing scene. Call look_at_scene to see it." if self.scene_id else "There is no scene yet. Build one from the video.",
             f"The teacher gave a video: {self.video_name}." if self.video else "The teacher gave no video.",
             "They also uploaded a written protocol." if self.protocol else "",
             f"What they asked for:\n{self.prompt}" if self.prompt else "",
@@ -199,6 +227,7 @@ class AgentSession:
                 parts += [
                     f"A skill already exists. Its SKILL.md:\n{skill_markdown(skill.name, skill.description, skill.intent)}",
                     f"Its program.json:\n{json.dumps(skill.program, indent=2)}",
+                    f"Its goals:\n{json.dumps(skill.goals, indent=2)}",
                     f"The teacher reviewed it and wants this changed:\n{self.correction}",
                 ]
         return "\n\n".join(p for p in parts if p)
@@ -206,6 +235,9 @@ class AgentSession:
     def run(self) -> None:
         try:
             self._loop()
+        except Stopped:
+            self.log("done", "Stopped")
+            self._update(status="stopped")
         except anthropic.AuthenticationError:
             self._fail("The server has no valid Anthropic credentials.")
         except anthropic.RateLimitError:
@@ -230,6 +262,8 @@ class AgentSession:
         api = client()
         messages: list[dict] = [{"role": "user", "content": self.kickoff()}]
         for _ in range(MAX_TURNS):
+            if self.live.stop.is_set():
+                raise Stopped
             response = api.beta.messages.create(
                 model=MODEL,
                 max_tokens=16000,
@@ -257,12 +291,20 @@ class AgentSession:
                 raise RuntimeError("Claude's reply was cut off. Try again.")
 
             calls = [b for b in response.content if b.type == "tool_use"]
+            notes, self.live.notes = self.live.notes, []  # a swap, so a note sent right now is not lost
+            for text in notes:
+                self.log("note", f"You: {text}")
+            if not calls and notes:  # Claude was finishing, but the teacher has more to say
+                messages.append({"role": "user", "content": [_text(f"Note from the teacher: {text}") for text in notes]})
+                continue
             if not calls:
                 self._finish(last_note)
                 self._save_transcript(messages)
                 return
             results = []
             for call in calls:
+                if self.live.stop.is_set():
+                    raise Stopped
                 entry = self.log("tool", TOOL_LABELS.get(call.name, call.name), detail=call.name, status="running")
                 try:
                     content, summary, image = self.run_tool(call.name, dict(call.input))
@@ -271,6 +313,7 @@ class AgentSession:
                 except ToolError as error:
                     self.update_log(entry, status="failed", detail=str(error))
                     results.append({"type": "tool_result", "tool_use_id": call.id, "content": [_text(str(error))], "is_error": True})
+            results += [_text(f"Note from the teacher: {text}") for text in notes]
             messages.append({"role": "user", "content": results})
             self._save_transcript(messages)
         raise RuntimeError(f"Stopped after {MAX_TURNS} turns without finishing.")
