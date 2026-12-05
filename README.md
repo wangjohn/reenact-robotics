@@ -13,23 +13,16 @@ colour, pack an eight-part kit, stack four blocks, and build a Jenga tower.
 
 ## Run it
 
-Backend (Python 3.11+, [uv](https://docs.astral.sh/uv/)):
+You need [uv](https://docs.astral.sh/uv/) and Node 22. Then, from the repository root:
 
 ```bash
-cd backend
-./scripts/fetch_models.sh          # the UR5e model, about 30 MB, once
-uv sync
-export ANTHROPIC_API_KEY=...       # or `ant auth login`; only teaching needs it
-uv run uvicorn reenact.api:app --reload --port 8000
+make dev                           # http://localhost:3000
 ```
 
-Frontend (Node 22):
+It installs the Python and Node packages, fetches the UR5e arm model (about 30 MB, once), and
+starts the backend (port 8000) and the frontend together. Ctrl-C stops both.
 
-```bash
-npm install
-npm run dev                        # http://localhost:3000, proxies /api to the backend
-```
-
+Teaching needs `ANTHROPIC_API_KEY` in your shell (`REENACT_ROBOTICS_CLAUDE_API_KEY` also works).
 Without an API key, everything except teaching works. Open any of the five skills, run it, shuffle
 the scene, replay saved runs, or run the stress test.
 
