@@ -10,6 +10,7 @@ from functools import lru_cache
 
 import jwt
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -27,15 +28,14 @@ def _signing_keys(url: str) -> jwt.PyJWKClient:
     return jwt.PyJWKClient(url)  # fetches the sign-in service's public keys and keeps them
 
 
-def require_member(request: Request) -> None:
-    """Only a signed-in member of an organization may start work or see a teaching session.
+def require_member(request: Request) -> str | None:
+    """Everything belongs to an organization, so every call needs a signed-in member of one. Returns its id.
 
-    Reading scenes, skills and recorded runs stays public. The Next.js app adds the token (see proxy.ts).
-    AUTH_JWKS_URL says where the sign-in service's public keys are. AUTH_DISABLED=1 turns the check off,
-    for tests and for running the backend alone on your own machine.
+    The Next.js app adds the token (see proxy.ts). AUTH_JWKS_URL says where the sign-in service's public keys
+    are. AUTH_DISABLED=1 turns the check off, for tests and for running the backend alone on your own machine.
     """
-    if os.environ.get("AUTH_DISABLED") == "1" or (request.method == "GET" and not request.url.path.startswith("/api/sessions")):
-        return
+    if os.environ.get("AUTH_DISABLED") == "1" or request.url.path == "/api/health":
+        return None
     url = os.environ.get("AUTH_JWKS_URL", "http://127.0.0.1:3000/api/auth/jwks")
     token = request.headers.get("authorization", "").removeprefix("Bearer ")
     try:
@@ -45,16 +45,26 @@ def require_member(request: Request) -> None:
         raise HTTPException(401, "Sign in to do this.") from error
     if not claims.get("org"):
         raise HTTPException(403, "Choose an organization first.")
-    request.state.user, request.state.org = claims["sub"], claims["org"]
+    return claims["org"]
+
+
+async def as_organization(request: Request) -> None:
+    """Check the caller, then make their organization the one this request reads and writes.
+
+    This part is async so the setting reaches the route: a value set inside a worker thread would be lost.
+    """
+    db.current_org.set(await run_in_threadpool(require_member, request))
+    if request.url.path != "/api/health":
+        await run_in_threadpool(service.ensure_examples)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    service.ensure_defaults()
+    service.close_open_runs()
     yield
 
 
-app = FastAPI(title="Reenact", lifespan=lifespan, dependencies=[Depends(require_member)])
+app = FastAPI(title="Reenact", lifespan=lifespan, dependencies=[Depends(as_organization)])
 
 
 @app.exception_handler(service.NotFound)
@@ -86,7 +96,7 @@ def _world(scene_id: int) -> World:
 @app.get("/api/scenes")
 def list_scenes() -> list[dict]:
     with db.SessionLocal() as s:
-        return [_scene_json(row) for row in s.scalars(select(db.Scene).order_by(db.Scene.id))]
+        return [_scene_json(row) for row in s.scalars(select(db.Scene).where(db.Scene.org == db.current_org.get()).order_by(db.Scene.id))]
 
 
 @app.post("/api/scenes/{scene_id}/shuffle")
@@ -160,7 +170,7 @@ def create_simulation(request: SimulationRequest) -> dict:
 @app.get("/api/simulations")
 def list_simulations(skill_id: int | None = None, limit: int = 50) -> list[dict]:
     with db.SessionLocal() as s:
-        query = select(db.Simulation).order_by(db.Simulation.id.desc()).limit(limit)
+        query = select(db.Simulation).where(db.Simulation.org == db.current_org.get()).order_by(db.Simulation.id.desc()).limit(limit)
         if skill_id is not None:
             name = service.get(s, db.Skill, skill_id, "skill").name
             query = query.join(db.Skill, db.Skill.id == db.Simulation.skill_id).where(db.Skill.name == name)
@@ -184,6 +194,7 @@ def get_frames(sim_id: int, start: int = 0) -> Response:
 
 @app.post("/api/simulations/{sim_id}/stop")
 def stop_simulation(sim_id: int) -> dict:
+    service.simulation_status(sim_id)  # not found unless it is this organization's run
     live = service.live_runs.get(sim_id)
     if live:
         live.stop.set()
@@ -222,15 +233,10 @@ def _session_json(row: db.Session, after: int = 0) -> dict:
     }
 
 
-def _org(request: Request) -> str | None:
-    return getattr(request.state, "org", None)  # None only when AUTH_DISABLED=1
-
-
-def own_session(session_id: int, request: Request) -> None:
-    """A teaching session belongs to the organization that started it. To anyone else it does not exist."""
+def own_session(session_id: int) -> None:
+    """Not found unless the session is this organization's. For the routes that do not read it themselves."""
     with db.SessionLocal() as s:
-        if service.get(s, db.Session, session_id, "session").org != _org(request):
-            raise service.NotFound("No such session")
+        service.get(s, db.Session, session_id, "session")
 
 
 mine = [Depends(own_session)]
@@ -238,7 +244,6 @@ mine = [Depends(own_session)]
 
 @app.post("/api/sessions")
 def create_session(
-    request: Request,
     prompt: str = Form(""),
     scene_id: int | None = Form(None),
     skill_id: int | None = Form(None),
@@ -249,7 +254,7 @@ def create_session(
     """Start teaching. Without a scene, Claude builds one from the video. With skill_id and
     correction, reopen an existing skill for a change."""
     with db.SessionLocal() as s:
-        row = db.Session(org=_org(request), prompt=prompt, correction=correction, scene_id=scene_id, base_skill_id=skill_id,
+        row = db.Session(prompt=prompt, correction=correction, scene_id=scene_id, base_skill_id=skill_id,
                          protocol=protocol.file.read().decode("utf-8", "replace") if protocol else None)
         if scene_id:
             service.get(s, db.Scene, scene_id, "scene")
@@ -257,7 +262,7 @@ def create_session(
             skill = service.get(s, db.Skill, skill_id, "skill")
             row.scene_id = row.scene_id or skill.scene_id
             earlier = s.get(db.Session, skill.session_id or 0)
-            if earlier and earlier.org == row.org:
+            if earlier and earlier.org == db.current_org.get():
                 row.video_path, row.video_name, row.protocol = earlier.video_path, earlier.video_name, row.protocol or earlier.protocol
                 row.prompt = row.prompt or earlier.prompt
         s.add(row)

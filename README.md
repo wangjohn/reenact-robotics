@@ -51,14 +51,15 @@ nothing else is needed: accounts go in a SQLite file, GitHub and Google buttons 
 their credentials are set, and emails (confirm, invite, reset) are printed to the `npm run dev` log.
 For a deployment set `AUTH_DATABASE_URL` to Postgres and `RESEND_API_KEY` to send real email.
 
-The Python backend checks accounts by default. `AUTH_JWKS_URL` says where it fetches the sign-in
-keys (default `http://127.0.0.1:3000/api/auth/jwks`); `AUTH_DISABLED=1` turns the check off for
-using the backend alone on your own machine. Reading scenes, skills and recorded runs stays public; starting anything, and every
-teaching-session route, needs a signed-in member of an organization. `proxy.ts` turns the sign-in
-cookie into a 15-minute signed token on each backend call, and the backend verifies it against the
-public keys at `/api/auth/jwks`. A teaching session, with its video, is visible only to the
-organization that started it. Skills and runs are not yet separated by organization, and there are
-no spend limits yet.
+Nothing is public except signing in. `proxy.ts` sends a signed-out visitor to `/sign-in`, and turns
+the sign-in cookie into a 15-minute signed token on each backend call. The Python backend verifies
+that token against the public keys at `/api/auth/jwks` on every route except `/api/health`.
+`AUTH_JWKS_URL` says where it fetches the keys (default `http://127.0.0.1:3000/api/auth/jwks`);
+`AUTH_DISABLED=1` turns the check off for using the backend alone on your own machine.
+
+Every scene, skill, run and teaching session belongs to the organization that made it, and another
+organization gets "not found" for it (`db.current_org`, checked in `service.get`). Each organization
+gets its own copy of the five examples on its first visit. There are no spend limits yet.
 
 ## Check it
 

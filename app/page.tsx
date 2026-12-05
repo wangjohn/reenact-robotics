@@ -1,13 +1,11 @@
 "use client";
 
 import { FileText, Film, Upload } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
 import { Button, Card, inputClass, Logo, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
-import { authClient } from "@/lib/auth-client";
 import { useLoad } from "@/lib/hooks";
 
 /** Ready-made scenes, for trying it without a video. Each fills in the scene and a prompt. */
@@ -26,7 +24,6 @@ export default function ShowPage() {
   const [protocol, setProtocol] = useState<File | null>(null);
   const [prompt, setPrompt] = useState("");
   const [sceneId, setSceneId] = useState<number | null>(null);
-  const signedIn = !!authClient.useSession().data;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const skills = useLoad(api.skills, []);
@@ -113,15 +110,7 @@ export default function ShowPage() {
         </label>
 
         <div className="flex items-center gap-3">
-          {!signedIn && (
-            <p className="text-sm text-muted">
-              <Link href="/sign-in" className="font-medium text-primary hover:underline">
-                Sign in
-              </Link>{" "}
-              to teach.
-            </p>
-          )}
-          <Button variant="primary" className="ml-auto" disabled={busy || !signedIn || (!prompt.trim() && !video)} onClick={() => void teach()}>
+          <Button variant="primary" className="ml-auto" disabled={busy || (!prompt.trim() && !video)} onClick={() => void teach()}>
             {busy ? "Starting…" : "Teach"}
           </Button>
         </div>
