@@ -1,133 +1,144 @@
 import pytest
 from pydantic import ValidationError
 
-from reenact.runtime.executor import NotApproved, evaluate, run_skill, score_sort, validate_program
-from reenact.runtime.reference import reference_skill
+from reenact.runtime.executor import NotApproved, evaluate, run_skill, validate_skill
+from reenact.runtime.reference import EXAMPLES, example
 from reenact.runtime.skill import Program, export_files
-from reenact.sim.bench import BenchSpec
 from reenact.sim.driver import Driver, DriverError
+from reenact.sim.scene import SceneSpec, Thing
 from reenact.sim.world import World
 
-SKILL = reference_skill()
+STACK, STACK_SCENE = example("stack-blocks")
+SORT, SORT_SCENE = example("sort-blocks")
 
 
-def run(world, **kwargs):
-    return run_skill(SKILL, world, approved=True, **kwargs)
+def score(result):
+    return result.to_dict()["score"]
 
 
-def test_reference_skill_is_valid():
-    assert validate_program(SKILL.program) == []
-    assert list(export_files(SKILL, {})) == [
-        "sort-samples/SKILL.md", "sort-samples/program.json", "sort-samples/checks.json", "sort-samples/evidence/evidence.json",
+@pytest.mark.parametrize("name", EXAMPLES)
+def test_every_example_meets_its_goals_and_survives_a_shuffle(name):
+    skill, scene = example(name)
+    assert validate_skill(skill, scene) == []
+    for layout in (scene, scene.shuffled(11)):
+        result = run_skill(skill, World(layout), verification=True)
+        assert result.status == "completed"
+        assert score(result)["met"] == score(result)["total"] == len(skill.goals)
+
+
+def test_a_skill_exports_as_a_folder():
+    assert list(export_files(STACK, {})) == [
+        "stack-blocks/SKILL.md", "stack-blocks/program.json", "stack-blocks/checks.json", "stack-blocks/evidence/evidence.json",
     ]
 
 
-@pytest.mark.parametrize("dynamics", [False, True])
-def test_sorts_every_tube_by_its_reading(dynamics):
-    world = World(seed=3, dynamics=dynamics)
-    result = run(world)
-    assert result.status == "completed"
-    assert len(result.placed) == 6
-    assert score_sort(world)["correct"] == 6
+def test_things_are_real_physics_bodies():
+    world = World(STACK_SCENE)
+    driver = Driver(world)
+    driver.pick("block_a")
+    driver.move_to([0.0, 0.45, 0.3])
+    world.let_go()  # dropped from 30 cm, it falls to the table
+    driver.wait(1.0)
+    assert world.position("block_a")[2] == pytest.approx(0.02, abs=0.003)
 
 
-def test_still_works_after_the_bench_is_shuffled():
-    for seed in range(11, 19):
-        world = World(BenchSpec.shuffled(seed), seed=seed)
-        assert run(world).status == "completed"
-        assert score_sort(world)["correct"] == 6
+def test_a_branch_sorts_by_what_the_thing_is():
+    world = World(SORT_SCENE)
+    run_skill(SORT, world, verification=True)
+    assert world.is_on("block_1", "red_bin") and world.is_on("block_4", "blue_bin")  # red, and yellow
+    assert not world.is_on("block_4", "red_bin")
 
 
-def test_catches_a_tilted_tube_and_retries():
-    world = World(seed=5)
-    result = run(world, policy_noise=0.6, seed=2)
+def test_checks_catch_a_bad_placement_and_retry():
+    result = run_skill(STACK, World(STACK_SCENE), verification=True, policy_noise=1.0, seed=1)
     assert any(e["type"] == "step_failed" for e in result.events)
-    assert score_sort(world)["misplaced"] == 0  # sorted correctly or safely back in the input rack
+
+
+def test_checks_beat_a_bare_policy_when_noise_is_high():
+    met = {True: 0, False: 0}
+    for seed in range(1, 7):
+        for checks in (True, False):
+            met[checks] += score(run_skill(STACK, World(STACK_SCENE), verification=True, policy_noise=1.0, seed=seed, checks_enabled=checks))["met"]
+    assert met[True] > met[False]
 
 
 def test_recover_is_called_only_after_retries_and_is_obeyed():
-    world = World(tubes=2, seed=5)
     calls = []
 
     def recover(request):
         calls.append(request)
         return {"recovery": "stop", "reason": "Call a person."}
 
-    result = run(world, policy_noise=5, recover=recover)
+    skill = STACK.model_copy(deep=True)
+    for step in skill.program.steps:
+        step.on_fail = "escalate"
+    result = run_skill(skill, World(STACK_SCENE), verification=True, policy_noise=5, recover=recover)
     assert result.status == "stopped"
-    assert len(calls) == 1 and calls[0].step["op"] == "learned_skill"
+    assert len(calls) == 1 and calls[0].step["op"] == "place"
     types = [(e["type"], e.get("attempt")) for e in result.events]
     assert types.index(("escalate", None)) > types.index(("step_failed", 3))
 
 
 def test_a_recovery_off_the_list_is_ignored():
-    world = World(tubes=1, seed=5)
-    result = run(world, policy_noise=5, recover=lambda r: {"recovery": "throw_the_tube", "reason": "?"})
+    skill = STACK.model_copy(deep=True)
+    for step in skill.program.steps:
+        step.on_fail = "escalate"
+    result = run_skill(skill, World(STACK_SCENE), verification=True, policy_noise=5, recover=lambda r: {"recovery": "throw_it", "reason": "?"})
     assert result.status == "stopped"
-
-
-def test_stops_when_the_reader_gives_no_reading():
-    world = World(tubes=2, seed=5)
-    world.faults.reader_silent = True
-    result = run(world)
-    assert result.status == "stopped" and "no reading" in result.reason
-
-
-def test_checks_beat_a_bare_policy_when_noise_is_high():
-    with_checks = without = 0
-    for seed in range(1, 9):
-        a = World(seed=seed)
-        run(a, policy_noise=0.6, seed=seed)
-        with_checks += score_sort(a)["misplaced"]
-        b = World(seed=seed)
-        run(b, policy_noise=0.6, seed=seed, checks_enabled=False)
-        without += score_sort(b)["misplaced"]
-    assert with_checks == 0 < without
 
 
 def test_an_unapproved_skill_only_runs_as_verification():
     with pytest.raises(NotApproved):
-        run_skill(SKILL, World())
-    assert run_skill(SKILL, World(), verification=True).status == "completed"
+        run_skill(STACK, World(STACK_SCENE))
+    assert run_skill(STACK, World(STACK_SCENE), approved=True).status == "completed"
 
 
 def test_driver_rejects_motion_outside_its_limits():
-    driver = Driver(World())
+    world = World(SORT_SCENE)
+    driver = Driver(world)
     with pytest.raises(DriverError, match="outside the workspace"):
         driver.move_to([2, 0.4, 0.2])
     with pytest.raises(DriverError, match="exceeds the limit"):
         driver.move_to([0, 0.4, 0.2], speed=5)
     with pytest.raises(DriverError, match="collide"):
-        driver.move_to([*World().bench.racks["input_rack"], 0.03])
+        driver.move_to([*world.point("red_bin", (0.035, 0)), 0.02])  # a finger comes down on the bin's wall
+    with pytest.raises(DriverError, match="fixed"):
+        driver.pick("red_bin")
 
 
-def test_programs_with_unknown_steps_or_fields_are_rejected():
+def test_programs_and_scenes_with_unknown_fields_are_rejected():
     with pytest.raises(ValidationError):
         Program.model_validate({"steps": [{"op": "wave"}]})
     with pytest.raises(ValidationError):
-        Program.model_validate({"steps": [{"op": "move_to", "target": "home", "xyz": [0, 0, 0]}]})
-    assert len(validate_program(Program.model_validate({"steps": [{"op": "branch", "if": "reading >= 0.5", "then": []}]}))) == 1
+        Program.model_validate({"steps": [{"op": "place", "on": "mat", "xyz": [0, 0, 0]}]})
+    with pytest.raises(ValidationError):
+        SceneSpec(things=[Thing(name="a", size=(0.03, 0.03, 0.03), pos=(0, 0.4)), Thing(name="a", size=(0.03, 0.03, 0.03), pos=(0.1, 0.4))])
+    wrong = STACK.model_copy(update={"program": Program.model_validate({"steps": [{"op": "pick", "object": "ghost"}, {"op": "place", "on": "mat.nowhere"}]})})
+    assert len(validate_skill(wrong, STACK_SCENE)) == 2
 
 
 def test_conditions_are_simple_comparisons_only():
-    assert evaluate("reading >= 0.5", {"reading": 0.5})
+    assert evaluate("item.colour == red", SORT_SCENE, "block_1")
+    assert evaluate("block_4.width >= 0.02", SORT_SCENE, None)
     with pytest.raises(ValueError):
-        evaluate("__import__('os').system('true')", {})
+        evaluate("__import__('os').system('true')", SORT_SCENE, None)
 
 
 def test_a_world_can_be_saved_and_restored_mid_task():
-    world = World(seed=9, record=True)
+    world = World(STACK_SCENE)
     driver = Driver(world)
-    driver.pick(world.tubes[0])
+    driver.pick("block_a")
+    driver.move_to([0.0, 0.45, 0.2])
     again = World.restore(world.snapshot())
-    assert again.held_tube().id == "tube-1"
-    assert again.tcp == pytest.approx(world.tcp, abs=1e-6)
-    result = run_skill(SKILL, World.restore(World(seed=9).snapshot()), approved=True)
-    assert result.status == "completed"
+    assert again.held == "block_a"
+    assert again.position("block_a") == pytest.approx(world.position("block_a"), abs=1e-4)
+    Driver(again).wait(0.5)
+    assert again.position("block_a")[2] > 0.15  # still held, not dropped
 
 
 def test_a_run_is_reproducible_from_its_seed():
-    a, b = World(seed=4), World(seed=4)
-    ra, rb = run(a, policy_noise=0.5, seed=7), run(b, policy_noise=0.5, seed=7)
+    a, b = World(STACK_SCENE), World(STACK_SCENE)
+    ra = run_skill(STACK, a, verification=True, policy_noise=0.8, seed=7)
+    rb = run_skill(STACK, b, verification=True, policy_noise=0.8, seed=7)
     assert [e["type"] for e in ra.events] == [e["type"] for e in rb.events]
     assert a.snapshot() == b.snapshot()

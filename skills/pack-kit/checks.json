@@ -1,0 +1,34 @@
+[
+  {
+    "object": "bolt",
+    "on": "kit_tray.spot_1"
+  },
+  {
+    "object": "battery",
+    "on": "kit_tray.spot_2"
+  },
+  {
+    "object": "fuse",
+    "on": "kit_tray.spot_3"
+  },
+  {
+    "object": "chip",
+    "on": "kit_tray.spot_4"
+  },
+  {
+    "object": "spacer",
+    "on": "kit_tray.spot_5"
+  },
+  {
+    "object": "clip",
+    "on": "kit_tray.spot_6"
+  },
+  {
+    "object": "sensor",
+    "on": "kit_tray.spot_7"
+  },
+  {
+    "object": "cap",
+    "on": "kit_tray.spot_8"
+  }
+]

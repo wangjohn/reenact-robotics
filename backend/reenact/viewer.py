@@ -6,13 +6,11 @@ A recording is body poses per frame, so the browser only has to move bodies.
 from __future__ import annotations
 
 import threading
-from functools import lru_cache
 
 import mujoco
 import numpy as np
 from PIL import Image
 
-from .sim.model import build_model
 from .sim.world import World
 
 _TYPES = {
@@ -24,9 +22,9 @@ _TYPES = {
 }
 
 
-@lru_cache(maxsize=1)
-def scene_description() -> dict:
-    m = build_model()
+def geometry(model: mujoco.MjModel) -> dict:
+    """Every visible geom of a model and the body it is attached to."""
+    m = model
     geoms = []
     for g in range(m.ngeom):
         kind = _TYPES.get(int(m.geom_type[g]))
@@ -47,11 +45,9 @@ def scene_description() -> dict:
             "n_verts": int(m.nmeshvert), "n_faces": int(m.nmeshface)}
 
 
-@lru_cache(maxsize=1)
-def mesh_bytes() -> bytes:
+def mesh_bytes(model: mujoco.MjModel) -> bytes:
     """All mesh vertices (float32 xyz) followed by all faces (uint32 triples, indexed per mesh)."""
-    m = build_model()
-    return m.mesh_vert.astype(np.float32).tobytes() + m.mesh_face.astype(np.uint32).tobytes()
+    return model.mesh_vert.astype(np.float32).tobytes() + model.mesh_face.astype(np.uint32).tobytes()
 
 
 def pose_of(world: World) -> bytes:
@@ -64,7 +60,7 @@ _render_lock = threading.Lock()
 CAMERAS = {
     # lookat, distance, azimuth, elevation
     "front": ([0.0, 0.4, 0.12], 1.5, -90.0, -28.0),
-    "top": ([0.0, 0.45, 0.0], 1.25, 90.0, -89.0),
+    "top": ([0.0, 0.47, 0.0], 1.3, 90.0, -89.0),
 }
 
 

@@ -9,11 +9,17 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from ..sim.bench import RACK_IDS
+import numpy as np
+
 from ..sim.driver import Driver, DriverError
-from ..sim.learned import seat_tube
+from ..sim.scene import SceneSpec
 from ..sim.world import World
 from .skill import RECOVERIES, Branch, Program, SkillInput
+
+# The learned-policy stand-in. No neural network runs: a step marked "learned" is the normal
+# placement with this much random error (at noise = 1) added to where it lets go. Its success
+# rates show the mechanism (checks and retries around an unreliable step), nothing about real models.
+LEARNED_SIGMA_M = 0.006
 
 
 class StepFailure(Exception):
@@ -48,8 +54,8 @@ Recover = Callable[[RecoverRequest], dict]
 def policy_recover(request: RecoverRequest) -> dict:
     """A fixed recovery policy with no model: used for headless runs and tests, and
     as the fallback when Claude cannot be reached."""
-    if request.step["op"] == "learned_skill":
-        return {"recovery": "return_and_skip", "reason": "The tube would not seat. Returned it and moved on.", "source": "policy"}
+    if request.item:
+        return {"recovery": "return_and_skip", "reason": "It would not go where it should. Put it back and moved on.", "source": "policy"}
     return {"recovery": "stop", "reason": "This failure needs a person.", "source": "policy"}
 
 
@@ -57,12 +63,14 @@ def policy_recover(request: RecoverRequest) -> dict:
 class RunResult:
     status: str = "completed"
     reason: str | None = None
-    placed: list[dict] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
+    goals: list[dict] = field(default_factory=list)
     events: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
-        return {"status": self.status, "reason": self.reason, "placed": self.placed, "skipped": self.skipped}
+        met = sum(g["met"] for g in self.goals)
+        return {"status": self.status, "reason": self.reason, "skipped": self.skipped, "goals": self.goals,
+                "score": {"met": met, "total": len(self.goals)}}
 
 
 def run_skill(
@@ -92,245 +100,196 @@ class _Run:
         self.rng = random.Random(seed)
         self.recover, self.checks, self.on_event, self.should_stop = recover, checks, on_event, should_stop
         self.result = RunResult()
-        self.item = None
-        self.origin = None
+        self.item: str | None = None  # the thing the loop is on
+        self.carrying: str | None = None  # the thing last picked
+        self.picked_from = np.zeros(2)
 
     def emit(self, type_: str, **data) -> None:
-        event = {"type": type_, "t": round(self.world.data.time, 3), "frame": self._frame(), **data}
+        frame = len(self.world.recording.frames) if self.world.recording else 0
+        event = {"type": type_, "t": round(self.world.data.time, 3), "frame": frame, **data}
         self.result.events.append(event)
         if self.on_event:
             self.on_event(event)
 
-    def _frame(self) -> int:
-        return len(self.world.recording.frames) if self.world.recording else 0
-
     def execute(self) -> RunResult:
         program = self.skill.program
         try:
-            rack = parse_for_each(program)
-            if rack is None:
-                self.run_steps(program.steps, {}, "steps")
-            else:
-                items = self.world.tubes_in(rack)
-                for index, tube in enumerate(items):
-                    self.item, self.origin = tube, rack
-                    self.emit("item_start", item=tube.id, index=index, total=len(items))
-                    try:
-                        variables: dict[str, float] = {}
-                        self.run_steps(program.steps, variables, "steps")
-                        placed_in = tube.rack if tube.at == "rack" else None
-                        if placed_in:
-                            self.result.placed.append({"tube": tube.id, "rack": placed_in, "reading": variables.get("reading")})
-                        self.emit("item_done", item=tube.id, placed_in=placed_in, reading=variables.get("reading"))
-                    except _SkipItem as skip:
-                        self.result.skipped.append(tube.id)
-                        self.emit("item_skipped", item=tube.id, reason=str(skip))
+            items = [t.name for t in self.world.scene.group(parse_for_each(program))] if program.for_each else [None]
+            for index, item in enumerate(items):
+                self.item = item
+                if item:
+                    self.emit("item_start", item=item, index=index, total=len(items))
+                try:
+                    self.run_steps(program.steps, "steps")
+                    if item:
+                        self.emit("item_done", item=item)
+                except _SkipItem as skip:
+                    self.result.skipped.append(item)
+                    self.emit("item_skipped", item=item, reason=str(skip))
             self.driver.home()
+            self.driver.wait(0.5)
             self.emit("completed")
         except _Stop as stop:
             self.result.status, self.result.reason = "stopped", str(stop)
             self.emit("stopped", reason=str(stop))
+        self.result.goals = check_goals(self.skill, self.world)
         return self.result
 
-    def run_steps(self, steps, variables, path: str) -> None:
+    def run_steps(self, steps, path: str) -> None:
         for i, step in enumerate(steps):
             if self.should_stop():
                 raise _Stop("Stopped by the user.")
             here = f"{path}.{i}"
             if isinstance(step, Branch):
-                taken = evaluate(step.if_, variables)
+                taken = evaluate(step.if_, self.world.scene, self.item)
                 self.emit("step_ok", path=here, op="branch", detail=f"{step.if_} is {str(taken).lower()}")
-                self.run_steps(step.then if taken else (step.else_ or []), variables, f"{here}.{'then' if taken else 'else'}")
+                self.run_steps(step.then if taken else (step.else_ or []), f"{here}.{'then' if taken else 'else'}")
             else:
-                self.run_step(step, variables, here)
+                self.run_step(step, here)
 
-    def run_step(self, step, variables, path: str) -> None:
+    def run_step(self, step, path: str) -> None:
         attempts = 1 + ((step.retries or 0) if self.checks else 0)
         reason = ""
         for attempt in range(1, attempts + 1):
             self.emit("step_start", path=path, op=step.op, attempt=attempt, attempts=attempts)
             try:
-                if attempt > 1 and step.op == "learned_skill":
-                    self.regrasp()
-                detail = self.attempt(step, variables)
-                self.emit("step_ok", path=path, op=step.op, detail=detail)
+                self.emit("step_ok", path=path, op=step.op, detail=self.attempt(step, again=attempt > 1))
                 return
-            except (StepFailure, DriverError) as error:
-                reason = str(error)
+            except (StepFailure, DriverError, KeyError) as error:
+                reason = str(error).strip('"')
                 self.emit("step_failed", path=path, op=step.op, attempt=attempt, reason=reason)
         if self.checks:  # a bare policy carries on regardless
-            self.escalate(step, variables, path, reason)
+            self.escalate(step, path, reason)
 
-    def attempt(self, step, variables) -> str | None:
-        """One try at a step. Raises StepFailure or DriverError when it does not succeed."""
+    def attempt(self, step, again: bool = False) -> str | None:
+        """One try at a step. Raises when it does not succeed."""
         w, d = self.world, self.driver
         if step.op == "pick":
-            tube = self.item or w.tube_in_reader()
-            if tube is None:
-                raise StepFailure("There is no tube to pick")
-            d.pick(tube)
-            self.require("gripper_holding")
-        elif step.op == "move_to":
-            d.travel_to(d.named_point(step.target))
-        elif step.op == "press":
-            d.press(step.target)
-        elif step.op == "read":
-            if step.from_ != "reader.value":
-                raise StepFailure(f'Cannot read from "{step.from_}"')
-            value = d.read_sensor("reader.value")
-            if value is None:
-                if not self.checks:
-                    variables[step.into] = 0.0
-                    return "no reading; carried on"
-                raise StepFailure("The reader gave no reading")
-            variables[step.into] = value
-            return f"{step.into} = {value}"
-        elif step.op == "place":
-            rack = parse_free_slot(step.target)
-            if self.checks and w.free_slot(rack) is None:
-                raise StepFailure(f"{rack} is full")
-            return f"{rack} slot {d.place_in_rack(rack) + 1}"
-        elif step.op == "learned_skill":
-            if step.target != "reader.slot":
-                raise StepFailure(f'No learned skill for target "{step.target}"')
-            outcome = seat_tube(w, d, noise=self.noise, timeout_s=step.timeout_s, rng=self.rng)
-            if self.checks:
-                self.require(step.success, f'Learned skill ended "{outcome}"')
-            return outcome
-        return None
+            name = self.item if step.object == "item" else step.object
+            if name is None:
+                raise StepFailure('"item" only means something inside a for_each')
+            self.picked_from = w.position(name)[:2]
+            d.pick(name)
+            self.carrying = name
+            return name
 
-    def check(self, name: str) -> bool:
-        d = self.driver
-        if name == "tube_seated":
-            return d.read_sensor("reader.sample_present") is True
-        if name == "gripper_holding":
-            return d.read_sensor("gripper.holding") is True
-        if name == "reading_available":
-            return d.read_sensor("reader.value") is not None
-        return any(r != self.origin and self.world.free_slot(r) is not None for r in RACK_IDS)
+        name = self.carrying
+        if again and name and w.held != name:  # the last try left it somewhere; fetch it
+            d.pick(name)
+        target = w.thing(step.on.partition(".")[0])
+        aim = w.point(step.on, step.offset or (0.0, 0.0))
+        sigma = self.noise * LEARNED_SIGMA_M if step.learned else 0.0
+        let_go_at = aim + np.array([self.rng.gauss(0, sigma), self.rng.gauss(0, sigma)])
+        into = target.shape in ("bin", "cup")
+        d.place(let_go_at, step.yaw, drop_from=w.position(target.name)[2] + w.half_height(target.name) if into else None)
+        if self.checks and name and not w.is_on(name, step.on, step.offset or (0.0, 0.0)):
+            raise StepFailure(f"{name} did not end up on {step.on}")
+        return f"{name} on {step.on}"
 
-    def require(self, name: str, context: str = "") -> None:
-        if not self.check(name):
-            raise StepFailure(f'Check "{name}" failed' + (f". {context}" if context else ""))
-
-    def regrasp(self) -> None:
-        """Take the tube back out of the reader (if it is there) and hold it above the slot."""
-        stuck = self.world.tube_in_reader()
-        if stuck:
-            self.driver.pick(stuck)
-        self.driver.travel_to(self.driver.named_point("reader.above_slot"))
-
-    def escalate(self, step, variables, path, reason) -> None:
+    def escalate(self, step, path, reason) -> None:
         if step.on_fail == "stop":
             raise _Stop(reason)
         self.emit("escalate", path=path, op=step.op, reason=reason)
-        tube = self.world.tube_in_reader()
         decision = self.recover(
             RecoverRequest(
                 skill=self.skill,
                 step=step.model_dump(by_alias=True, exclude_none=True),
                 reason=reason,
-                item=self.item.id if self.item else None,
+                item=self.item,
                 allowed=RECOVERIES,
-                state={
-                    "holding": self.driver.read_sensor("gripper.holding"),
-                    "tube_in_reader": tube.state if tube else None,
-                    "reading": self.world.reader_value,
-                },
+                state={"holding": self.world.held, "things": self.world.describe()},
             )
         )
         # Whatever comes back, only a recovery from the fixed list is ever carried out.
         recovery = decision.get("recovery") if decision.get("recovery") in RECOVERIES else "stop"
         self.emit("recovery", recovery=recovery, reason=decision.get("reason", ""), source=decision.get("source", "claude"))
-        if recovery == "stop":
-            raise _Stop(reason)
-        if recovery == "return_and_skip":
-            stuck = self.world.tube_in_reader()
-            if stuck:
-                self.driver.pick(stuck)
-            if self.world.held_tube() and self.origin:
-                self.driver.place_in_rack(self.origin)
-            raise _SkipItem(decision.get("reason") or reason)
-        # One more try. If it fails again the run stops; it does not loop.
         try:
-            if recovery == "regrasp_and_retry" or step.op == "learned_skill":
-                self.regrasp()
-            self.emit("step_ok", path=path, op=step.op, detail=self.attempt(step, variables))
-        except (StepFailure, DriverError) as error:
+            if recovery == "return_and_skip" and self.carrying:
+                if self.world.held != self.carrying:
+                    self.driver.pick(self.carrying)
+                self.driver.place(self.picked_from)
+                if self.item:
+                    raise _SkipItem(decision.get("reason") or reason)
+            elif recovery == "retry":  # one more try; if it fails again the run stops, it does not loop
+                self.emit("step_ok", path=path, op=step.op, detail=self.attempt(step, again=True))
+                return
+        except (StepFailure, DriverError, KeyError) as error:
             raise _Stop(f'{error} (after recovery "{recovery}")') from error
+        raise _Stop(reason)
 
 
 # --- small parsers: no eval, no free-form code ---------------------------------
 
 
-def parse_for_each(program: Program) -> str | None:
-    if not program.for_each:
-        return None
-    match = re.fullmatch(r"\s*tube\s+in\s+(\w+)\s*", program.for_each)
-    if not match or match.group(1) not in RACK_IDS:
-        raise ValueError(f'Unsupported for_each "{program.for_each}"')
-    return match.group(1)
-
-
-def parse_free_slot(target: str) -> str:
-    match = re.fullmatch(r"(\w+)\.free_slot", target)
-    if not match or match.group(1) not in RACK_IDS:
-        raise StepFailure(f'Cannot place at "{target}"')
+def parse_for_each(program: Program) -> str:
+    match = re.fullmatch(r"\s*item\s+in\s+(\w+)\s*", program.for_each or "")
+    if not match:
+        raise ValueError(f'Unsupported for_each "{program.for_each}". Use "item in <group>".')
     return match.group(1)
 
 
 _OPS = {">=": lambda a, b: a >= b, "<=": lambda a, b: a <= b, ">": lambda a, b: a > b,
         "<": lambda a, b: a < b, "==": lambda a, b: a == b, "!=": lambda a, b: a != b}
+_PROPERTIES = {"colour": lambda t: t.colour, "shape": lambda t: t.shape, "name": lambda t: t.name,
+               "width": lambda t: min(t.size[:2]), "length": lambda t: max(t.size[:2]), "height": lambda t: t.size[2]}
 
 
-def evaluate(condition: str, variables: dict[str, float]) -> bool:
-    """Evaluates conditions of the form `<variable> <op> <number>`, e.g. "reading >= 0.5"."""
-    match = re.fullmatch(r"\s*(\w+)\s*(>=|<=|>|<|==|!=)\s*(-?\d+(?:\.\d+)?)\s*", condition)
-    if not match:
-        raise ValueError(f'Unsupported condition "{condition}"')
-    name, op, number = match.groups()
-    if name not in variables:
-        raise ValueError(f'Condition uses "{name}" before it is read')
-    return _OPS[op](variables[name], float(number))
+def evaluate(condition: str, scene: SceneSpec, item: str | None) -> bool:
+    """Evaluates `<thing>.<property> <op> <value>`, e.g. "item.colour == red" or "item.length >= 0.1"."""
+    match = re.fullmatch(r"\s*(\w+)\.(\w+)\s*(>=|<=|>|<|==|!=)\s*(-?[\w.]+)\s*", condition)
+    if not match or match.group(2) not in _PROPERTIES:
+        raise ValueError(f'Unsupported condition "{condition}". Properties: {", ".join(_PROPERTIES)}.')
+    name, prop, op, literal = match.groups()
+    thing = scene.thing(item if name == "item" else name)
+    if thing is None:
+        raise ValueError(f'Condition "{condition}" names a thing that is not in the scene')
+    value = _PROPERTIES[prop](thing)
+    return _OPS[op](value, float(literal) if isinstance(value, float) else literal)
 
 
-def validate_program(program: Program) -> list[str]:
-    """Static problems with a program, found without running it."""
+def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
+    """Problems with a skill on a scene, found without running it."""
     problems: list[str] = []
-    try:
-        parse_for_each(program)
-    except ValueError as error:
-        problems.append(str(error))
-    known: set[str] = set()
+    item = None
+    if skill.program.for_each:
+        try:
+            group = scene.group(parse_for_each(skill.program))
+            item = group[0].name if group else None
+            if not group:
+                problems.append(f'for_each: no thing in the scene has group "{parse_for_each(skill.program)}"')
+        except ValueError as error:
+            problems.append(str(error))
+
+    def place_ok(ref: str) -> bool:
+        name, _, spot = ref.partition(".")
+        thing = scene.thing(name)
+        return thing is not None and (not spot or spot in thing.spots)
 
     def walk(steps) -> None:
         for s in steps:
-            if s.op == "read":
-                known.add(s.into)
+            if s.op == "pick":
+                if s.object == "item" and not skill.program.for_each:
+                    problems.append('pick "item" needs a for_each')
+                elif s.object != "item" and (scene.thing(s.object) is None or scene.thing(s.object).fixed):
+                    problems.append(f'pick: "{s.object}" is not a movable thing in the scene')
+            elif s.op == "place" and not place_ok(s.on):
+                problems.append(f'place: "{s.on}" is not a thing or spot in the scene')
             elif s.op == "branch":
-                name = (re.match(r"\s*(\w+)", s.if_) or [None, ""])[1]
                 try:
-                    evaluate(s.if_, {name: 0.0})
-                except ValueError as error:
+                    evaluate(s.if_, scene, item)
+                except (ValueError, TypeError) as error:
                     problems.append(str(error))
-                if name and name not in known:
-                    problems.append(f'Branch uses "{name}" before a read step sets it')
                 walk(s.then)
                 walk(s.else_ or [])
-            elif s.op == "place" and not re.fullmatch(r"(input_rack|keep_rack|discard_rack)\.free_slot", s.target):
-                problems.append(f'Cannot place at "{s.target}"')
-            elif s.op in ("move_to", "press") and not re.fullmatch(r"reader\.(slot|above_slot|start_button)|home", s.target):
-                problems.append(f'Unknown target "{s.target}"')
 
-    walk(program.steps)
+    walk(skill.program.steps)
+    for g in skill.goals:
+        if scene.thing(g.object) is None or not place_ok(g.on):
+            problems.append(f'goal: "{g.object}" on "{g.on}" names something that is not in the scene')
     return problems
 
 
-def score_sort(world: World, threshold: float = 0.5) -> dict:
-    """Where the tubes ended up: in the rack their reading calls for (keep at the threshold or
-    higher), safely back in the input rack, or misplaced (the wrong rack, or left in the reader)."""
-    correct = sum(
-        1 for t in world.tubes if t.at == "rack" and t.rack == ("keep_rack" if t.value >= threshold else "discard_rack")
-    )
-    returned = len(world.tubes_in("input_rack"))
-    return {"correct": correct, "returned": returned, "misplaced": len(world.tubes) - correct - returned, "total": len(world.tubes)}
+def check_goals(skill: SkillInput, world: World) -> list[dict]:
+    """Which of the skill's goals hold in the world as it is now."""
+    known = [g for g in skill.goals if world.scene.thing(g.object) and world.scene.thing(g.on.partition(".")[0])]
+    return [{**g.model_dump(exclude_none=True), "met": world.is_on(g.object, g.on, g.offset or (0.0, 0.0))} for g in known]

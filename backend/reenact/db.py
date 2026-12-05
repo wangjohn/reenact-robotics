@@ -1,6 +1,6 @@
 """Storage. SQLite by default; set DATABASE_URL for Postgres.
 
-Benches, skill versions, simulation runs (with their recordings) and teaching
+Scenes, skill versions, simulation runs (with their recordings) and teaching
 sessions are all saved, so a run can be replayed or re-run later.
 """
 
@@ -35,8 +35,10 @@ class Base(DeclarativeBase):
     pass
 
 
-class Bench(Base):
-    __tablename__ = "benches"
+class Scene(Base):
+    """The things on a table. A shuffled scene is a new row."""
+
+    __tablename__ = "scenes"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
     spec: Mapped[dict] = mapped_column(JSON)
@@ -53,7 +55,8 @@ class Skill(Base):
     description: Mapped[str] = mapped_column(Text)
     intent: Mapped[str] = mapped_column(Text)
     program: Mapped[dict] = mapped_column(JSON)
-    checks: Mapped[list] = mapped_column(JSON)
+    goals: Mapped[list] = mapped_column(JSON)
+    scene_id: Mapped[int | None] = mapped_column(ForeignKey("scenes.id"), nullable=True)  # the scene it was written for
     evidence: Mapped[dict] = mapped_column(JSON, default=dict)
     approved: Mapped[bool] = mapped_column(Boolean, default=False)
     session_id: Mapped[int | None] = mapped_column(ForeignKey("sessions.id"), nullable=True)
@@ -61,15 +64,15 @@ class Skill(Base):
 
 
 class Simulation(Base):
-    """One run of a skill on a bench: its inputs, event log, result and recording."""
+    """One run of a skill on a scene: its inputs, event log, result and recording."""
 
     __tablename__ = "simulations"
     id: Mapped[int] = mapped_column(primary_key=True)
     skill_id: Mapped[int] = mapped_column(ForeignKey("skills.id"), index=True)
-    bench_id: Mapped[int | None] = mapped_column(ForeignKey("benches.id"), nullable=True)
+    scene_id: Mapped[int] = mapped_column(ForeignKey("scenes.id"))
     kind: Mapped[str] = mapped_column(String(20), default="run")  # run | verification
     initial_state: Mapped[dict] = mapped_column(JSON)  # World.snapshot() before the run
-    options: Mapped[dict] = mapped_column(JSON)  # seed, policy_noise, dynamics, checks_enabled
+    options: Mapped[dict] = mapped_column(JSON)  # seed, policy_noise, checks_enabled
     status: Mapped[str] = mapped_column(String(20), default="running")
     result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     events: Mapped[list] = mapped_column(JSON, default=list)
@@ -91,7 +94,7 @@ class Session(Base):
     video_path: Mapped[str | None] = mapped_column(Text, nullable=True)
     video_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     protocol: Mapped[str | None] = mapped_column(Text, nullable=True)
-    bench_id: Mapped[int] = mapped_column(ForeignKey("benches.id"))
+    scene_id: Mapped[int | None] = mapped_column(ForeignKey("scenes.id"), nullable=True)  # given, or built by Claude
     base_skill_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     skill_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="working")  # working | ready | error

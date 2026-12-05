@@ -1,0 +1,27 @@
+{
+  "for_each": "item in blocks",
+  "steps": [
+    {
+      "op": "pick",
+      "object": "item"
+    },
+    {
+      "op": "branch",
+      "if": "item.colour == red",
+      "then": [
+        {
+          "op": "place",
+          "on": "red_bin",
+          "retries": 1
+        }
+      ],
+      "else": [
+        {
+          "op": "place",
+          "on": "blue_bin",
+          "retries": 1
+        }
+      ]
+    }
+  ]
+}

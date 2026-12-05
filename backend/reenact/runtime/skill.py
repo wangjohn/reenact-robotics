@@ -1,5 +1,5 @@
 """The skill: a readable folder holding the intent (SKILL.md), a deterministic
-program (program.json), named checks (checks.json) and evidence."""
+program (program.json), the goals that say when it worked (checks.json) and evidence."""
 
 from __future__ import annotations
 
@@ -9,17 +9,13 @@ from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Recovery = Literal["retry", "regrasp_and_retry", "return_and_skip", "stop"]
+Recovery = Literal["retry", "return_and_skip", "stop"]
 RECOVERIES: tuple[str, ...] = get_args(Recovery)
 RECOVERY_LABELS = {
-    "retry": "Retry the step",
-    "regrasp_and_retry": "Re-grasp and retry",
-    "return_and_skip": "Return the tube and skip it",
+    "retry": "Pick it up again and retry",
+    "return_and_skip": "Put it back where it was and skip it",
     "stop": "Stop and call a person",
 }
-
-CheckName = Literal["tube_seated", "gripper_holding", "rack_slot_free", "reading_available"]
-CHECK_NAMES: tuple[str, ...] = get_args(CheckName)
 
 
 class _Step(BaseModel):
@@ -30,71 +26,48 @@ class _Step(BaseModel):
 
 class Pick(_Step):
     op: Literal["pick"]
-    object: Literal["tube"]
-
-
-class MoveTo(_Step):
-    op: Literal["move_to"]
-    target: str
-
-
-class Press(_Step):
-    op: Literal["press"]
-    target: str
-
-
-class Read(_Step):
-    op: Literal["read"]
-    from_: str = Field(alias="from")
-    into: str
+    object: str  # a thing's name, or "item" inside a for_each
 
 
 class Place(_Step):
+    """Set down what is held. `on` names a thing or one of its spots ("tray.spot_2")."""
+
     op: Literal["place"]
-    target: str
-
-
-class LearnedSkill(_Step):
-    op: Literal["learned_skill"]
-    instruction: str
-    target: str
-    timeout_s: float = Field(gt=0, le=60)
-    success: CheckName
+    on: str
+    offset: tuple[float, float] | None = None  # metres, in the target's own frame
+    yaw: float | None = None  # degrees; turn the thing to face this way before setting it down
+    learned: bool | None = None  # done by a learned policy: less exact, so it needs a check and retries
 
 
 class Branch(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
     op: Literal["branch"]
-    if_: str = Field(alias="if")
+    if_: str = Field(alias="if")  # for example "item.colour == red"
     then: list[Step]
     else_: list[Step] | None = Field(default=None, alias="else")
 
 
-Step = Annotated[Pick | MoveTo | Press | Read | Place | LearnedSkill | Branch, Field(discriminator="op")]
+Step = Annotated[Pick | Place | Branch, Field(discriminator="op")]
 Branch.model_rebuild()
 
 
 class Program(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    for_each: str | None = None  # for example "tube in input_rack"; omit to run the steps once
+    for_each: str | None = None  # "item in <group>"; omit to run the steps once
     steps: list[Step] = Field(min_length=1)
 
     def to_json(self) -> dict:
         return self.model_dump(by_alias=True, exclude_none=True)
 
 
-class CheckDef(BaseModel):
+class Goal(BaseModel):
+    """One thing that must be true when the task is done: a thing rests on or in a place.
+    Written the same way as a place step."""
+
     model_config = ConfigDict(extra="forbid")
-    name: CheckName
-    description: str
-
-
-DEFAULT_CHECKS = [
-    CheckDef(name="tube_seated", description="The reader's sample-present sensor is on."),
-    CheckDef(name="gripper_holding", description="The gripper is holding a tube."),
-    CheckDef(name="rack_slot_free", description="The target rack has a free slot."),
-    CheckDef(name="reading_available", description="The reader has a value to report."),
-]
+    object: str
+    on: str
+    offset: tuple[float, float] | None = None
 
 
 class SkillInput(BaseModel):
@@ -105,7 +78,7 @@ class SkillInput(BaseModel):
     description: str = Field(min_length=1)
     intent: str = Field(min_length=1)  # the body of SKILL.md, below the front matter
     program: Program
-    checks: list[CheckDef] = DEFAULT_CHECKS
+    goals: list[Goal] = Field(min_length=1)
 
 
 def skill_markdown(name: str, description: str, intent: str) -> str:
@@ -117,14 +90,14 @@ def export_files(skill: SkillInput, evidence: dict | None = None) -> dict[str, s
     files = {
         f"{skill.name}/SKILL.md": skill_markdown(skill.name, skill.description, skill.intent),
         f"{skill.name}/program.json": json.dumps(skill.program.to_json(), indent=2) + "\n",
-        f"{skill.name}/checks.json": json.dumps([c.model_dump() for c in skill.checks], indent=2) + "\n",
+        f"{skill.name}/checks.json": json.dumps([g.model_dump() for g in skill.goals], indent=2) + "\n",
     }
     if evidence is not None:
         files[f"{skill.name}/evidence/evidence.json"] = json.dumps(evidence, indent=2) + "\n"
     return files
 
 
-def import_files(skill_md: str, program: dict, checks: list | None = None) -> SkillInput:
+def import_files(skill_md: str, program: dict, goals: list) -> SkillInput:
     match = re.match(r"^---\n(.*?)\n---\n(.*)$", skill_md, re.DOTALL)
     if not match:
         raise ValueError("SKILL.md has no front matter")
@@ -133,7 +106,5 @@ def import_files(skill_md: str, program: dict, checks: list | None = None) -> Sk
         found = re.search(rf"^{key}:\s*(.+)$", match.group(1), re.MULTILINE)
         return found.group(1).strip() if found else ""
 
-    data = {"name": front("name"), "description": front("description"), "intent": match.group(2).strip(), "program": program}
-    if checks is not None:
-        data["checks"] = checks
-    return SkillInput.model_validate(data)
+    return SkillInput.model_validate({"name": front("name"), "description": front("description"),
+                                      "intent": match.group(2).strip(), "program": program, "goals": goals})

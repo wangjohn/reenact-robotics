@@ -1,0 +1,92 @@
+{
+  "steps": [
+    {
+      "op": "pick",
+      "object": "bolt"
+    },
+    {
+      "op": "place",
+      "on": "kit_tray.spot_1",
+      "yaw": 0,
+      "retries": 1,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "battery"
+    },
+    {
+      "op": "place",
+      "on": "kit_tray.spot_2",
+      "yaw": 0,
+      "retries": 1,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "fuse"
+    },
+    {
+      "op": "place",
+      "on": "kit_tray.spot_3",
+      "yaw": 0,
+      "retries": 1,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "chip"
+    },
+    {
+      "op": "place",
+      "on": "kit_tray.spot_4",
+      "yaw": 0,
+      "retries": 1,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "spacer"
+    },
+    {
+      "op": "place",
+      "on": "kit_tray.spot_5",
+      "yaw": 0,
+      "retries": 1,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "clip"
+    },
+    {
+      "op": "place",
+      "on": "kit_tray.spot_6",
+      "yaw": 0,
+      "retries": 1,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "sensor"
+    },
+    {
+      "op": "place",
+      "on": "kit_tray.spot_7",
+      "yaw": 0,
+      "retries": 1,
+      "on_fail": "stop"
+    },
+    {
+      "op": "pick",
+      "object": "cap"
+    },
+    {
+      "op": "place",
+      "on": "kit_tray.spot_8",
+      "yaw": 0,
+      "retries": 1,
+      "on_fail": "stop"
+    }
+  ]
+}
