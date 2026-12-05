@@ -1,17 +1,28 @@
-# Robot apprentice prototype: design
+# Reenact: early vision (rough draft)
 
-Written 2026-12-04. Companion to `research-and-requirements.md`, which holds the survey, market and
-product requirements. This file is what gets built.
+Written 2026-12-04, cut down 2026-12-05. This is an early sketch of the product, not a spec. The
+backend is still changing, so this file says nothing about how the code is laid out; the README
+covers that. `research-and-requirements.md` holds the survey, market and product requirements.
 
 ## 1. What it is
 
-A web app where you teach a simulated lab robot a task by showing it a video. Claude watches the
-video, asks when something is unclear, tests its work in simulation, and writes a skill: a readable folder holding the intent, a deterministic
-program, and checks. The skill runs with no model in the loop, survives a rearranged bench, and calls
-Claude only when something goes wrong that the program can't handle.
+A web app where you teach a simulated robot a task by showing it a video. Claude watches the video,
+asks when something is unclear, tests its work in simulation, and writes a skill: a readable folder
+holding the intent, a deterministic program, and checks. The skill runs with no model in the loop,
+survives a rearranged bench, and calls Claude only when something goes wrong that the program can't
+handle.
 
-**The task.** The arm takes a sample tube from the input rack, seats it in a reader, presses start, and
-moves it to the "keep" or "discard" rack depending on the reading.
+**The first task.** The arm takes a sample tube from the input rack, seats it in a reader, presses
+start, and moves it to the "keep" or "discard" rack depending on the reading.
+
+**Principles**
+
+- Objects are named by role (`reader.slot`, `keep_rack.free_slot`), never by coordinates, so a skill
+  survives a shuffled bench.
+- The program is code. Claude is called at run time only after a step's retries are spent, and it can
+  only choose from a fixed list of approved recoveries.
+- Only the driver moves the arm, and it enforces the limits.
+- A skill is for verification runs only until a person approves it. Editing it clears the approval.
 
 ## 2. The demo, beat by beat
 
@@ -83,204 +94,38 @@ John chose these in order; each later choice refines the earlier one.
   Open point: green is the brand colour, so pass and fail states need their own treatment (not plain
   green for success).
 
-- **Build on shadcn/ui primitives, restyled.** Tailwind, Lucide icons, Motion for transitions,
-  react-three-fiber with drei for the scene (replaces the earlier plain three.js choice). Versions and
-  Vercel's AI Elements were recalled from memory and not checked.
-- **Next step:** build the component kit (buttons, inputs, tabs, step rows, tags, code block, question
-  card, tool-call line, status pill, drawers, tokens) in this style before the screens.
-
 Canvas with every option tried: https://claude.ai/artifact/PXb49aUogBPYzL2cVbSfZb (private to John). The
 chosen frame is "G2 colour 3: green, tangerine, blue". None of the canvas frames were checked by rendering.
 
-## 4. Architecture
+## 4. The learned-skill stand-in
 
-> **Superseded 2026-12-04 (John):** the simulator, executor, skill store and agent loop moved to a
-> Python backend running MuJoCo, and every run is saved and replayable. The browser is a viewer.
-> The rules below still hold. See the README for the current layout; the diagram and sections 7
-> and 8 describe the earlier browser-side design.
+Some steps (seating a tube) are the kind a learned action model would do. The prototype uses a
+scripted controller with the same interface and noise you control. No neural network runs. The
+screen labels it "simulated learned policy (stand-in for an action model such as π0)". Its success
+rates show the mechanism and are not evidence about real action models.
 
-```
-Browser                                              Vercel routes            Claude
--------                                              -------------            ------
-Agent loop   -- transcript + tool results ----------> /api/agent  -----------> next tool calls
-  |-- tools run in the browser: frames, bench, ask the teacher, write skill, run simulation, compare
-Skill store  (localStorage; export as a folder)
-Executor     -- runs program.json step by step
-  |-- classical primitives: move_to, pick, place, press   (inverse kinematics, joint interpolation)
-  |-- learned primitive:    learned_skill                 (scripted noisy controller, stand-in)
-  |-- checks:               sensor checks in code
-  |-- on exhausted retries -- state + image + SKILL.md --> /api/recover ------> one approved recovery
-Driver layer -- the only code that touches the arm; publishes reference.json (capabilities, limits)
-Scene        -- three.js; ground-truth object poses
-```
+## 5. Claude's role
 
-**Rules the code enforces**
+**Authoring is an agent loop.** Claude gets tools (sample frames from the video, look at one frame,
+read an uploaded document, list the bench, ask the teacher, write the skill, run a simulation,
+compare the result with the video) and decides the order. Screen 2 shows each call as it happens.
 
-- Only the driver layer moves the arm, and it rejects anything outside the limits in `reference.json`
-  (workspace box, maximum speed).
-- The executor never calls Claude except through `/api/recover`, and only after the step's retries are
-  spent.
-- A recovery is a choice from a fixed list. Claude cannot emit new motion at run time.
-- A skill cannot run until Approve is pressed. Editing a skill clears the approval.
+**At run time** Claude is called only to pick an approved recovery.
 
-## 5. The skill folder
+**Evaluation (planned).** Record about ten videos of tasks from 3 to 12 steps, run the loop on each,
+and report how often the program is right by number of steps. This is first-hand evidence for the
+capability prediction.
 
-```
-sort-samples/
-  SKILL.md         intent: goal, preconditions, clarifications, recovery policy
-  program.json     deterministic steps
-  checks.json      named success conditions
-  evidence/        keyframes, verification verdict, run history
-```
+## 6. Open questions
 
-**`SKILL.md` (example)**
+- How general should the input be? Today the bench and task are fixed to one lab setup.
+- Who builds the simulated scene for a new video?
+- When is a real action model needed, and when is the stand-in enough?
 
-```markdown
----
-name: sort-samples
-description: Read each sample tube and sort it into keep or discard.
----
-## Goal
-For each tube in the input rack: seat it in the reader, press start, and move it to the keep rack
-if the reading is 0.5 or higher, otherwise to the discard rack.
+## 7. Known limits to state plainly
 
-## Taught by
-One video (42 s) showing a single tube going to the keep rack.
-
-## Clarifications
-- Q: What decides which rack, and what happens otherwise?
-  A: Keep if the reading is at least 0.5. Otherwise use the discard rack on the right.
-
-## Preconditions
-Input rack has at least one tube. Reader is empty. Target racks have a free slot.
-
-## If something goes wrong
-- Tube not seated after two tries: put it back in the input rack and skip it.
-- Reader gives no reading: stop and call a person.
-- A target rack is full: stop and call a person.
-```
-
-**`program.json` (shape)**
-
-```json
-{
-  "for_each": "tube in input_rack",
-  "steps": [
-    { "op": "pick", "object": "tube" },
-    { "op": "move_to", "target": "reader.above_slot" },
-    { "op": "learned_skill", "instruction": "seat the tube in the reader",
-      "target": "reader.slot", "timeout_s": 10, "success": "tube_seated",
-      "retries": 2, "on_fail": "escalate" },
-    { "op": "press", "target": "reader.start_button" },
-    { "op": "read", "from": "reader.value", "into": "reading" },
-    { "op": "pick", "object": "tube" },
-    { "op": "branch", "if": "reading >= 0.5",
-      "then": [ { "op": "place", "target": "keep_rack.free_slot" } ],
-      "else": [ { "op": "place", "target": "discard_rack.free_slot" } ] }
-  ]
-}
-```
-
-Objects are named by role (`reader.slot`, `keep_rack.free_slot`), never by coordinates. Roles are bound to
-positions when a run starts, which is why the skill survives a shuffled bench.
-
-**Step types:** `pick`, `place`, `move_to`, `press`, `read`, `learned_skill`, `branch`, `for_each`.
-
-**Checks:** `tube_seated` (reader's sample-present sensor), `gripper_holding`, `rack_slot_free`,
-`reading_available`. All are code. The one perceptual check is the verify pass in beat 3.
-
-**Approved recoveries:** retry the step, re-grasp and retry, return the tube and skip it, stop and call a
-person.
-
-## 6. The learned-skill stand-in
-
-A scripted controller with the interface a real action model would have. No neural network runs.
-
-- Each tick it reads the slot's true position from the scene, adds random error scaled by the policy-noise
-  slider, moves the gripper 30% of the way sideways, and descends once the error looks small.
-- At the rim, the true offset is compared with a 2 mm clearance: seated, tilted on the rim, or timed out.
-- A tilted tube is a real scene state, so the sensor check fails and the retry has something to re-grasp.
-- The screen labels it "simulated learned policy (stand-in for an action model such as π0)".
-
-## 7. Calls to Claude
-
-**Authoring is an agent loop** (decided 2026-12-04), not fixed calls. Claude gets tools and decides the
-order; screen 2 shows each call as it happens.
-
-| Tool | What it does | Runs where |
-|---|---|---|
-| `sample_frames` | Returns labelled keyframes from the video | Browser |
-| `look_at_frame` | Returns one frame at a given time, full size | Browser |
-| `read_document` | Returns the text of an uploaded protocol | Server |
-| `list_bench` | Returns objects, roles and the driver's capabilities and limits | Browser |
-| `ask_teacher` | Pauses the loop and shows a question; returns the answer | Browser |
-| `write_skill` | Saves or patches `SKILL.md`, the program and checks | Browser |
-| `run_simulation` | Runs the skill headless; returns the event log and a final render | Browser |
-| `compare_with_video` | Returns the final render beside the video's last frame | Browser |
-
-The simulator lives in the browser, so the loop is driven from the client: each turn posts the transcript
-to `/api/agent`, which calls Claude and returns the next tool calls. A correction from screen 3 starts the
-same loop with the current skill and the user's instruction (this replaces `/api/edit`).
-
-**Run time is unchanged:** `/api/recover` is the only call, made after a step's retries are spent, and it
-returns one approved recovery and a reason.
-
-Model: `claude-opus-5-5`. Each bundled example has a recorded run that can be replayed if a live call
-fails, labelled as a recording when shown.
-
-**Evaluation (new).** Record about ten videos of tasks from 3 to 12 steps, run the loop on each, and report
-how often the program is right by number of steps. This is first-hand evidence for the capability
-prediction.
-
-## 8. Stack and layout
-
-Next.js on Vercel; plain three.js with `urdf-loader`; a UR5 model; box gripper; hand-written damped
-least-squares inverse kinematics; `@anthropic-ai/sdk`. Passcode gate and a spend-capped key.
-
-```
-app/{page,working,review}    the three screens
-app/api/{agent,recover}/route.ts
-components/{Intake,AgentLog,QuestionCard,BenchView,Drawer}.tsx
-agent/{tools,loop}.ts        tool definitions and the client-driven loop
-sim/scene.ts                 bench, objects, shuffle
-sim/ik.ts                    inverse kinematics
-sim/driver.ts                reference.json, limit enforcement, primitives
-sim/learned.ts               stand-in policy
-runtime/executor.ts          program interpreter, checks, retries, escalation
-runtime/skill.ts             schema, store, export
-public/demos/                bundled videos and cached results
-```
-
-## 9. Build order
-
-The budget is about 1.5 weeks, not six hours (recruiter's guidance, 2026-12-04). Order of work; day
-estimates are guesses.
-
-| Days | Work | Done when |
-|---|---|---|
-| 1–2 | Scaffold, deploy, arm and bench, inverse kinematics, driver, classical primitives | Arm sorts one tube from a hand-written program on a public link |
-| 3 | Executor: branch, loop, checks, retries; shuffle; learned stand-in and tilted state | Same program works after shuffle; a tilt is caught and retried |
-| 4–5 | Agent loop, tools, screen 2, the question card | A video produces a skill that runs |
-| 6 | Screen 3: status line, synced video, drawers, correction loop, approval gate, recover route | All seven beats work |
-| 7 | Record videos, run the evaluation, record replays | Results table exists |
-| 8–9 | Polish the scene and motion, README, passcode, test as a stranger; write the two documents | Submission ready |
-
-**Cut in this order:** compose (beat 7), fault buttons, synced video, Run 20 statistics.
-
-**Never cut:** teach with a question, the readable skill, shuffle and re-run, one caught-and-retried
-failure.
-
-## 10. What John has to do himself
-
-- Record two or three phone videos with props: marker pens as tubes, a mug as the reader, two trays. One
-  for sorting, one for restocking.
-- Create the repo and the Vercel project, and a spend-capped API key.
-
-## 11. What the README must say
-
-- Grasping is faked by attaching the tube to the gripper. There is no physics engine.
 - Object positions come from the simulator, not from a camera.
-- The learned step is a scripted stand-in with noise you control. Its success rates show the mechanism and
-  are not evidence about real action models.
+- Grasping is an attachment, not contact physics.
+- The learned step is a scripted stand-in.
 - The driver is shaped like a Model Hardware Standard driver and does not use the standard.
 - Claude receives sampled frames, not video.

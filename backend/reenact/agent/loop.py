@@ -16,7 +16,7 @@ from ..runtime.skill import RECOVERIES, RECOVERY_LABELS, Recovery, SkillInput, s
 from ..sim.bench import BenchSpec
 from ..sim.driver import REFERENCE
 from ..sim.world import World
-from ..viewer import render, render_top_down
+from ..viewer import CAMERAS, render
 from . import frames
 from .prompt import AGENT_SYSTEM, MODEL, RECOVER_SYSTEM, TOOLS
 
@@ -107,6 +107,11 @@ class AgentSession:
         image.convert("RGB").save(self.dir / name, "JPEG", quality=82)
         return name
 
+    @staticmethod
+    def views(world: World) -> list:
+        """Pictures of the world from each camera. Empty when the server has no OpenGL."""
+        return [image for image in (render(world, camera) for camera in CAMERAS) if image is not None]
+
     # --- tools -------------------------------------------------------------------
 
     def run_tool(self, name: str, args: dict) -> tuple[list[dict], str, str | None]:
@@ -161,27 +166,21 @@ class AgentSession:
             with db.SessionLocal() as s:
                 final = s.get(db.Simulation, sim_id).final_state
             self.live.last_world = World.restore(final)
-            image = render_top_down(self.live.last_world)
             events = [json.dumps({k: v for k, v in e.items() if k not in ("frame", "t")}) for e in status["events"] if e["type"] != "step_start"]
             result = status["result"]
+            views = self.views(self.live.last_world)
             content = [_text({k: result[k] for k in ("status", "reason", "placed", "skipped")}), _text("Event log:\n" + "\n".join(events)),
-                       _text("Top-down diagram of the bench after the run:"), _image(image)]
-            rendered = render(self.live.last_world)
-            if rendered is not None:
-                content += [_text("The simulator's own view after the run:"), _image(rendered)]
-                image = rendered
+                       *[_image(v) for v in views]]
             summary = f"{result['status']}: {len(result['placed'])} placed, {len(result['skipped'])} skipped (run {sim_id})"
-            return content, summary, self.save_image(image)
+            return content, summary, self.save_image(views[0]) if views else None
         if name == "compare_with_video":
             if self.live.last_world is None:
                 raise ToolError("Run the simulation first.")
             if not self.video:
                 raise ToolError("No video was provided, so there is no end state to compare with.")
             _, last = frames.frame_at(self.video, float("inf"))
-            content = [_text("Simulated bench after the run (top-down diagram):"), _image(render_top_down(self.live.last_world))]
-            rendered = render(self.live.last_world)
-            if rendered is not None:
-                content += [_text("The simulator's own view:"), _image(rendered)]
+            content = [_text("The simulated bench after the run, from the front and from above:"),
+                       *[_image(v) for v in self.views(self.live.last_world)]]
             content += [_text("Last frame of the video:"), _image(last)]
             return content, "simulation beside the video's last frame", self.save_image(last)
         raise ToolError(f'Unknown tool "{name}"')

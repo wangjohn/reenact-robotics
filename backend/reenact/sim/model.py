@@ -17,7 +17,6 @@ from .bench import RACK_IDS, RACK_SIZE, READER_SIZE, SLOTS
 MODELS_DIR = Path(os.environ.get("REENACT_MODELS_DIR", Path(__file__).resolve().parents[2] / "models"))
 UR5E = MODELS_DIR / "universal_robots_ur5e" / "ur5e.xml"
 
-MAX_TUBES = SLOTS
 TUBE_RADIUS = 0.008
 TUBE_LENGTH = 0.1
 TCP_OFFSET = 0.14  # flange to the point between the fingertips
@@ -57,7 +56,7 @@ def build_model() -> mujoco.MjModel:
     reader.add_geom(name="reader_button", type=cylinder, size=[0.012, 0.004], pos=[0.055, -0.035, h + 0.004],
                     rgba=[0.9, 0.9, 0.9, 1], contype=0, conaffinity=0)
 
-    for i in range(MAX_TUBES):
+    for i in range(SLOTS):
         tube = world.add_body(name=f"tube-{i + 1}", mocap=True)
         tube.add_geom(name=f"tube-{i + 1}", type=cylinder, size=[TUBE_RADIUS, TUBE_LENGTH / 2],
                       rgba=[0.07, 0.07, 0.075, 1], contype=0, conaffinity=0)

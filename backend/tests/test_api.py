@@ -92,3 +92,22 @@ def test_passcode_is_enforced_when_set(client, monkeypatch):
     monkeypatch.setenv("APP_PASSCODE", "open-sesame")
     assert client.get("/api/skills").status_code == 401
     assert client.get("/api/skills", headers={"x-passcode": "open-sesame"}).status_code == 200
+
+
+def test_missing_things_are_404_not_crashes(client):
+    assert client.post("/api/stress", json={"skill_id": 9999}).status_code == 404
+    assert client.post("/api/simulations", json={"skill_id": 9999}).status_code == 404
+    assert client.post("/api/simulations", json={"skill_id": 1, "bench_id": 9999}).status_code == 404
+    assert client.get("/api/simulations/9999/frames").status_code == 404
+
+
+def test_runs_left_open_by_a_restart_are_closed(client):
+    from reenact import db, service
+
+    with db.SessionLocal() as s:
+        row = db.Simulation(skill_id=1, initial_state={"bench": {}}, options={})
+        s.add(row)
+        s.commit()
+        sim_id = row.id
+    service.ensure_defaults()
+    assert client.get(f"/api/simulations/{sim_id}").json()["status"] == "failed"

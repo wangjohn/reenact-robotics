@@ -7,7 +7,7 @@ import zlib
 from dataclasses import dataclass, field
 
 import numpy as np
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from . import db
 from .runtime.executor import Recover, RunResult, policy_recover, run_skill, score_sort
@@ -15,6 +15,33 @@ from .runtime.reference import reference_skill
 from .runtime.skill import SkillInput, export_files
 from .sim.bench import BenchSpec
 from .sim.world import World
+
+
+class NotFound(Exception):
+    """A skill, bench or run that does not exist. The API turns this into a 404."""
+
+
+def get_bench(s, bench_id: int | None) -> db.Bench:
+    """The bench with this id, or the first bench when no id is given."""
+    bench = s.get(db.Bench, bench_id) if bench_id else s.scalar(select(db.Bench).order_by(db.Bench.id))
+    if bench is None:
+        raise NotFound("No such bench")
+    return bench
+
+
+def get_skill(s, skill_id: int) -> db.Skill:
+    skill = s.get(db.Skill, skill_id)
+    if skill is None:
+        raise NotFound("No such skill")
+    return skill
+
+
+def get_simulation(s, sim_id: int) -> db.Simulation:
+    row = s.get(db.Simulation, sim_id)
+    if row is None:
+        raise NotFound("No such simulation")
+    return row
+
 
 # --- benches -------------------------------------------------------------------
 
@@ -27,6 +54,11 @@ def ensure_defaults() -> None:
             s.commit()
         if s.scalar(select(func.count(db.Skill.id))) == 0:
             save_skill(reference_skill(), evidence={"taught_by": "Written by hand."})
+        # Runs and teaching sessions live in threads, so none survive a restart. Close the ones left open.
+        s.execute(update(db.Simulation).where(db.Simulation.status == "running")
+                  .values(status="failed", result={"status": "failed", "reason": "The server restarted during this run."}))
+        s.execute(update(db.Session).where(db.Session.status == "working").values(status="error"))
+        s.commit()
 
 
 def shuffle_bench(seed: int) -> db.Bench:
@@ -117,13 +149,11 @@ def start_simulation(
 ) -> int:
     """Start a run in a background thread and return its id. With wait=True, return when it ends."""
     with db.SessionLocal() as s:
-        skill_row = s.get(db.Skill, skill_id)
-        if skill_row is None:
-            raise LookupError("No such skill")
+        skill_row = get_skill(s, skill_id)
         if initial_state is not None:
             world = World.restore(initial_state, record=True)
         else:
-            bench = s.get(db.Bench, bench_id) if bench_id else s.scalar(select(db.Bench).order_by(db.Bench.id))
+            bench = get_bench(s, bench_id)
             world = World(BenchSpec(**bench.spec), tubes=tubes, seed=seed, dynamics=dynamics, record=True)
             world.faults.reader_silent = reader_silent
             bench_id = bench.id
@@ -170,9 +200,7 @@ def start_simulation(
 def simulation_status(sim_id: int, after_event: int = 0) -> dict:
     live = live_runs.get(sim_id)
     with db.SessionLocal() as s:
-        row = s.get(db.Simulation, sim_id)
-        if row is None:
-            raise LookupError("No such simulation")
+        row = get_simulation(s, sim_id)
         events = live.events if live else row.events
         return {
             "id": row.id, "skill_id": row.skill_id, "bench_id": row.bench_id, "kind": row.kind,
@@ -190,9 +218,9 @@ def simulation_frames(sim_id: int, start: int = 0) -> tuple[bytes, int]:
         frames = live.world.recording.frames[start:]
         return (np.stack(frames).astype(np.float32).tobytes() if frames else b""), len(frames)
     with db.SessionLocal() as s:
-        row = s.get(db.Simulation, sim_id)
-        if row is None or row.frames is None:
-            raise LookupError("No such recording")
+        row = get_simulation(s, sim_id)
+        if row.frames is None:
+            return b"", 0
         data = np.frombuffer(zlib.decompress(row.frames), np.float32).reshape(-1, row.n_bodies, 7)[start:]
         return data.tobytes(), len(data)
 
@@ -200,9 +228,7 @@ def simulation_frames(sim_id: int, start: int = 0) -> tuple[bytes, int]:
 def rerun_simulation(sim_id: int, **overrides) -> int:
     """Run again from a saved run's starting state, with the same options unless overridden."""
     with db.SessionLocal() as s:
-        row = s.get(db.Simulation, sim_id)
-        if row is None:
-            raise LookupError("No such simulation")
+        row = get_simulation(s, sim_id)
         options = {**row.options, **overrides}
         return start_simulation(row.skill_id, row.bench_id, kind=row.kind, seed=options["seed"],
                                 policy_noise=options["policy_noise"], checks_enabled=options["checks_enabled"],
@@ -212,9 +238,8 @@ def rerun_simulation(sim_id: int, **overrides) -> int:
 def stress_test(skill_id: int, bench_id: int | None, *, policy_noise: float, runs: int = 20) -> dict:
     """Run the skill many times with and without checks. Fast kinematic runs; not recorded."""
     with db.SessionLocal() as s:
-        skill = skill_input(s.get(db.Skill, skill_id))
-        bench_row = s.get(db.Bench, bench_id) if bench_id else s.scalar(select(db.Bench).order_by(db.Bench.id))
-        bench = BenchSpec(**bench_row.spec)
+        skill = skill_input(get_skill(s, skill_id))
+        bench = BenchSpec(**get_bench(s, bench_id).spec)
     blank = {"correct": 0, "returned": 0, "misplaced": 0, "total": 0}
     totals = {"with_checks": dict(blank), "without_checks": dict(blank), "runs": runs, "policy_noise": policy_noise}
     for seed in range(1, runs + 1):

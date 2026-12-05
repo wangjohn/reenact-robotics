@@ -10,9 +10,8 @@ from functools import lru_cache
 
 import mujoco
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
-from .sim.bench import RACK_IDS, RACK_SIZE, READER_SIZE
 from .sim.model import build_model
 from .sim.world import World
 
@@ -86,28 +85,3 @@ def render(world: World, camera: str = "front", width: int = 960, height: int = 
         finally:
             renderer.close()
 
-
-def render_top_down(world: World) -> Image.Image:
-    """A top-down picture of the bench, for Claude to compare with the video's last frame."""
-    width, height, scale = 720, 420, 760
-    image = Image.new("RGB", (width, height), "#F4F6F3")
-    draw = ImageDraw.Draw(image)
-
-    def px(x: float, y: float) -> tuple[float, float]:
-        return width / 2 + x * scale, height - 30 - (y - 0.22) * scale
-
-    colours = {"input_rack": "#52525B", "keep_rack": "#0E7C5A", "discard_rack": "#FF7A1A"}
-    for rack in RACK_IDS:
-        x, y = world.bench.racks[rack]
-        (x0, y0), (x1, y1) = px(x - RACK_SIZE[0] / 2, y + RACK_SIZE[1] / 2), px(x + RACK_SIZE[0] / 2, y - RACK_SIZE[1] / 2)
-        draw.rectangle([x0, y0, x1, y1], fill="white", outline=colours[rack], width=3)
-        draw.text((x0, y0 - 14), rack.replace("_", " "), fill="#111113")
-    x, y = world.bench.reader
-    (x0, y0), (x1, y1) = px(x - READER_SIZE[0] / 2, y + READER_SIZE[1] / 2), px(x + READER_SIZE[0] / 2, y - READER_SIZE[1] / 2)
-    draw.rectangle([x0, y0, x1, y1], fill="#2B6CB0")
-    draw.text((x0, y0 - 14), "reader", fill="#111113")
-    for tube in world.tubes:
-        cx, cy = px(*world.tube_position(tube)[:2])
-        tilted = tube.at == "reader" and tube.state == "tilted"
-        draw.ellipse([cx - 8, cy - 8, cx + 8, cy + 8], fill="#B91C1C" if tilted else "#111113")
-    return image

@@ -56,10 +56,6 @@ class Recording:
         stacked = np.stack(self.frames).astype(np.float32) if self.frames else np.zeros((0, 0, 7), np.float32)
         return zlib.compress(stacked.tobytes())
 
-    @staticmethod
-    def shape(n_frames: int, n_bodies: int) -> tuple[int, int, int]:
-        return (n_frames, n_bodies, 7)
-
 
 class World:
     def __init__(self, bench: BenchSpec | None = None, *, tubes: int = SLOTS, seed: int = 1, dynamics: bool = False,

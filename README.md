@@ -8,7 +8,7 @@ rearranged bench, and calls Claude only when something goes wrong that the progr
 The first task: a UR5e arm takes a sample tube from the input rack, seats it in a reader, presses
 start, and moves it to the keep or discard rack depending on the reading.
 
-- [docs/design.md](docs/design.md) is the product design: the demo beats, screens, skill format.
+- [docs/design.md](docs/design.md) is an early vision draft: what the product is, the demo beats and the screens.
 - [docs/research-and-requirements.md](docs/research-and-requirements.md) holds the survey, market
   and product requirements.
 

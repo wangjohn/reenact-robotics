@@ -5,12 +5,12 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
-RECOVERIES = ("retry", "regrasp_and_retry", "return_and_skip", "stop")
 Recovery = Literal["retry", "regrasp_and_retry", "return_and_skip", "stop"]
+RECOVERIES: tuple[str, ...] = get_args(Recovery)
 RECOVERY_LABELS = {
     "retry": "Retry the step",
     "regrasp_and_retry": "Re-grasp and retry",
@@ -19,7 +19,7 @@ RECOVERY_LABELS = {
 }
 
 CheckName = Literal["tube_seated", "gripper_holding", "rack_slot_free", "reading_available"]
-CHECK_NAMES = ("tube_seated", "gripper_holding", "rack_slot_free", "reading_available")
+CHECK_NAMES: tuple[str, ...] = get_args(CheckName)
 
 
 class _Step(BaseModel):

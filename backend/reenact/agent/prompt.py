@@ -83,7 +83,7 @@ TOOLS = [
     },
     {
         "name": "run_simulation",
-        "description": "Runs the saved skill in the simulator on the current bench. Returns the event log, where each tube ended up, and a top-down picture of the bench afterwards. The run is recorded so the teacher can replay it.",
+        "description": "Runs the saved skill in the simulator on the current bench. Returns the event log, where each tube ended up, and pictures of the bench afterwards from the front and from above. The run is recorded so the teacher can replay it.",
         "input_schema": _NO_INPUT,
     },
     {

@@ -8,8 +8,8 @@ import random
 import shutil
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Response, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -36,6 +36,11 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Reenact", lifespan=lifespan, dependencies=[Depends(require_passcode)])
+
+
+@app.exception_handler(service.NotFound)
+def not_found(_: Request, error: service.NotFound) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, status_code=404)
 
 
 def _found(value):
@@ -144,15 +149,12 @@ class SimulationRequest(BaseModel):
 
 @app.post("/api/simulations")
 def create_simulation(request: SimulationRequest) -> dict:
-    try:
-        sim_id = service.start_simulation(
-            request.skill_id, request.bench_id, seed=request.seed or random.randrange(1, 10**6),
-            policy_noise=request.policy_noise, dynamics=request.dynamics, checks_enabled=request.checks_enabled,
-            reader_silent=request.reader_silent,
-            recover=agent.claude_recover if request.use_claude_recovery else policy_recover,
-        )
-    except LookupError as error:
-        raise HTTPException(404, str(error)) from error
+    sim_id = service.start_simulation(
+        request.skill_id, request.bench_id, seed=request.seed or random.randrange(1, 10**6),
+        policy_noise=request.policy_noise, dynamics=request.dynamics, checks_enabled=request.checks_enabled,
+        reader_silent=request.reader_silent,
+        recover=agent.claude_recover if request.use_claude_recovery else policy_recover,
+    )
     return service.simulation_status(sim_id)
 
 
@@ -172,18 +174,12 @@ def list_simulations(skill_id: int | None = None, limit: int = 50) -> list[dict]
 
 @app.get("/api/simulations/{sim_id}")
 def get_simulation(sim_id: int, after_event: int = 0) -> dict:
-    try:
-        return service.simulation_status(sim_id, after_event)
-    except LookupError as error:
-        raise HTTPException(404, str(error)) from error
+    return service.simulation_status(sim_id, after_event)
 
 
 @app.get("/api/simulations/{sim_id}/frames")
 def get_frames(sim_id: int, start: int = 0) -> Response:
-    try:
-        data, count = service.simulation_frames(sim_id, start)
-    except LookupError as error:
-        raise HTTPException(404, str(error)) from error
+    data, count = service.simulation_frames(sim_id, start)
     return Response(data, media_type="application/octet-stream", headers={"x-frame-count": str(count)})
 
 
@@ -213,10 +209,7 @@ def stop_simulation(sim_id: int) -> dict:
 @app.post("/api/simulations/{sim_id}/rerun")
 def rerun(sim_id: int) -> dict:
     """Run again from the saved starting state with the same seed and options."""
-    try:
-        return service.simulation_status(service.rerun_simulation(sim_id))
-    except LookupError as error:
-        raise HTTPException(404, str(error)) from error
+    return service.simulation_status(service.rerun_simulation(sim_id))
 
 
 class StressRequest(BaseModel):
@@ -256,8 +249,7 @@ def create_session(
 ) -> dict:
     """Start teaching. With skill_id and correction, reopen an existing skill for a change."""
     with db.SessionLocal() as s:
-        bench = s.get(db.Bench, bench_id) if bench_id else s.scalar(select(db.Bench).order_by(db.Bench.id))
-        row = db.Session(prompt=prompt, correction=correction, bench_id=_found(bench).id, base_skill_id=skill_id,
+        row = db.Session(prompt=prompt, correction=correction, bench_id=service.get_bench(s, bench_id).id, base_skill_id=skill_id,
                          protocol=protocol.file.read().decode("utf-8", "replace") if protocol else None)
         if skill_id:  # carry the earlier session's video forward so Claude can look again
             earlier = s.get(db.Session, _found(s.get(db.Skill, skill_id)).session_id or 0)

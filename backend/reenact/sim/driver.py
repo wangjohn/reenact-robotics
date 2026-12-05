@@ -38,8 +38,6 @@ class DriverError(Exception):
 
 
 class Driver:
-    reference = REFERENCE
-
     def __init__(self, world: World):
         self.world = world
         self._ik_data = mujoco.MjData(world.model)
