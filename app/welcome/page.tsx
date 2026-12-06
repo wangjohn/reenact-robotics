@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { WelcomeScene } from "@/components/WelcomeScene";
 import { ButtonLink, Logo } from "@/components/ui";
@@ -19,7 +20,9 @@ export default function WelcomePage() {
       <div className="pointer-events-none relative flex h-full flex-col px-5 py-4 sm:px-12 sm:py-7 [&_a]:pointer-events-auto">
         <header className="flex items-center justify-between">
           <Logo />
-          <ButtonLink href="/sign-in">Sign in</ButtonLink>
+          <ButtonLink href="/sign-in" variant="primary" className="px-5">
+            Sign in <ArrowRight size={16} aria-hidden />
+          </ButtonLink>
         </header>
 
         <div className="flex animate-rise flex-col gap-4 sm:gap-5 portrait:mt-10 landscape:mt-auto">
