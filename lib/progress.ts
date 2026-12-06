@@ -12,7 +12,7 @@ const STAGES = [
 /** The stage each tool belongs to, and the words for it while it runs and once it is done. */
 const TOOLS: Record<string, { stage: number; now: string; done: string }> = {
   sample_frames: { stage: 0, now: "Picking frames from your video", done: "Picked frames" },
-  look_at_frame: { stage: 0, now: "Looking closely at a frame", done: "Looked closely at a frame" },
+  look_at_frame: { stage: 0, now: "Looking closely at the video", done: "Looked closely at the video" },
   read_document: { stage: 0, now: "Reading your protocol", done: "Read your protocol" },
   build_scene: { stage: 1, now: "Building the scene", done: "Built the scene" },
   look_at_scene: { stage: 1, now: "Looking at the scene", done: "Looked at the scene" },
@@ -34,6 +34,8 @@ export type Line = {
   run?: number;
   /** The video's frame and the simulation's picture, to show side by side. */
   compare?: Compare;
+  /** What Reenact saw of the video at this step: the overview of the whole video, or the moments it looked at closely. */
+  picture?: string;
 };
 
 export type StageView = {
@@ -103,6 +105,7 @@ export function progress(session: TeachingSession): Progress {
     }
     let line: Line = { id, mark: "ok", label: tool.done, detail: entry.detail };
     if (entry.tool === "sample_frames") line = { id, mark: "ok", label: `Picked ${entry.detail}` };
+    if ((entry.tool === "sample_frames" || entry.tool === "look_at_frame") && entry.image) line.picture = entry.image;
     if (entry.tool === "write_skill") {
       const [, name, version] = entry.detail?.match(/^(.*) v(\d+)$/) ?? [];
       line = { id, mark: "ok", label: writes[0] === entry ? "Wrote the skill" : "Changed the skill", detail: name ? `${title(name)}, version ${version}` : entry.detail };
