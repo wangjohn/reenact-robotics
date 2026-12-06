@@ -1,6 +1,6 @@
 "use client";
 
-import { House, LayoutGrid, PanelLeft } from "lucide-react";
+import { House, LayoutGrid, PanelLeft, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
@@ -9,6 +9,7 @@ import { Button, Logo } from "./ui";
 const PAGES = [
   { href: "/", label: "Home", icon: House },
   { href: "/skills", label: "Skills", icon: LayoutGrid },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 // Whether the sidebar is open is remembered in this browser. The root layout copies it onto <html>

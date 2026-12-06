@@ -1,6 +1,6 @@
 "use client";
 
-import { FileSearch, FlaskConical, History, ListChecks, ScrollText, X, type LucideIcon } from "lucide-react";
+import { Clapperboard, FileSearch, FlaskConical, History, ListChecks, Menu, ScrollText, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -37,7 +37,10 @@ function Review() {
   const skill = useLoad(() => (skillId ? api.skill(skillId) : Promise.reject(new Error("No skill chosen."))), [skillId]);
   const [sceneId, setSceneId] = useState<number | null>(Number(params.get("scene")) || null);
   const [simId, setSimId] = useState<number | null>(null);
-  const [panel, setPanel] = useState<Panel | null>("Skill");
+  // Open on a wide screen. On a phone the panel would cover the robot, so it starts closed.
+  const [panel, setPanel] = useState<Panel | null>(() => (typeof window !== "undefined" && window.matchMedia("(min-width: 640px)").matches ? "Skill" : null));
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [cinematic, setCinematic] = useState(false);
   const [noise, setNoise] = useState(0.5);
   const [correction, setCorrection] = useState("");
   const { busy, error, act } = useAction();
@@ -87,19 +90,19 @@ function Review() {
   return (
     <main className="relative flex h-dvh flex-col overflow-hidden">
       <div className="absolute inset-0">
-        {(player.simulation?.scene_id ?? scene) && <BenchView sceneId={(player.simulation?.scene_id ?? scene)!} poses={player.poses} />}
+        {(player.simulation?.scene_id ?? scene) && <BenchView sceneId={(player.simulation?.scene_id ?? scene)!} poses={player.poses} cinematic={cinematic} />}
       </div>
 
-      <header className="pointer-events-none relative flex p-4 pr-40">
-        <Card className="pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 shadow-float">
+      <header className="pointer-events-none relative flex p-4 pr-18 sm:pr-44">
+        <Card className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-2 shadow-float sm:gap-x-4 sm:px-4 sm:py-2.5">
           <Link href="/">
-            <Logo />
+            <Logo compact />
           </Link>
           <span className="text-sm font-medium">
-            {title(s.name)} <span className="font-normal text-muted">Version {s.version}</span>
+            {title(s.name)} <span className="font-normal text-muted max-sm:hidden">Version {s.version}</span>
           </span>
           <StatusPill tone={s.approved ? "approved" : "pending"}>{s.approved ? "Approved" : "Needs review"}</StatusPill>
-          <span className="border-l border-line pl-4 text-sm text-muted" data-testid="status-line">
+          <span className={`border-line text-sm text-muted sm:border-l sm:pl-4 ${simId === null ? "max-sm:hidden" : "max-sm:basis-full max-sm:px-1"}`} data-testid="status-line">
             {simId === null ? "Ready" : `Run ${simId} · ${statusLine(player.events)}`}
           </span>
         </Card>
@@ -113,25 +116,42 @@ function Review() {
         <video src={api.sessionVideo(s.session_id)} muted controls playsInline className="absolute bottom-24 left-4 w-56 rounded-card border border-line shadow-float" />
       )}
 
-      <nav className="absolute top-20 right-4 flex flex-col gap-2" aria-label="Panels">
+      <nav className="absolute top-4 right-4 flex flex-col items-end gap-2" aria-label="Panels">
+        {/* A phone shows one menu button. The panel buttons open from it. */}
+        <Button size="icon" aria-label="Menu" aria-expanded={menuOpen} className="shadow-float sm:hidden" onClick={() => setMenuOpen(!menuOpen)}>
+          {menuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+        </Button>
         {PANELS.map(({ name, icon: Icon }) => (
           <Button
             key={name}
-            title={name}
-            aria-label={name}
             aria-pressed={panel === name}
             variant={panel === name ? "primary" : "secondary"}
-            size="icon"
-            className="shadow-float"
-            onClick={() => setPanel(panel === name ? null : name)}
+            className={`w-36 justify-start shadow-float ${menuOpen ? "" : "max-sm:hidden"}`}
+            onClick={() => {
+              setPanel(panel === name ? null : name);
+              setMenuOpen(false);
+            }}
           >
             <Icon className="size-5" />
+            {name}
           </Button>
         ))}
+        <Button
+          aria-pressed={cinematic}
+          variant={cinematic ? "primary" : "secondary"}
+          className={`w-36 justify-start shadow-float sm:mt-2 ${menuOpen ? "" : "max-sm:hidden"}`}
+          onClick={() => {
+            setCinematic(!cinematic);
+            setMenuOpen(false);
+          }}
+        >
+          <Clapperboard className="size-5" />
+          Cinematic
+        </Button>
       </nav>
 
       {panel && (
-        <Card className="absolute top-20 right-20 bottom-24 flex w-[380px] max-w-[calc(100vw-7rem)] flex-col overflow-hidden shadow-float">
+        <Card className="absolute top-4 right-20 bottom-24 flex w-[380px] max-sm:inset-x-4 max-sm:top-26 max-sm:bottom-36 max-sm:w-auto max-sm:max-w-none sm:right-44 max-w-[calc(100vw-7rem)] flex-col overflow-hidden shadow-float">
           <CardHeader>
             <h2>{panel}</h2>
             <Button variant="ghost" size="icon" aria-label="Close" className="-mr-3" onClick={() => setPanel(null)}>
@@ -159,8 +179,20 @@ function Review() {
 
       <footer className="relative mt-auto p-4">
         <Card className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 p-2 shadow-float">
+          {running && simId !== null ? (
+            <Button className="max-sm:flex-1" onClick={() => void api.stop(simId)}>
+              Stop
+            </Button>
+          ) : (
+            <Button className="max-sm:flex-1" disabled={busy} onClick={() => void run()}>
+              {simId === null ? "Run" : "Run again"}
+            </Button>
+          )}
+          <Button className="max-sm:hidden" disabled={running || busy} onClick={() => void shuffle()}>
+            Shuffle scene
+          </Button>
           <form
-            className="flex min-w-56 flex-1 gap-2 border-line sm:border-r sm:pr-2"
+            className="flex min-w-56 flex-1 gap-2 border-line max-sm:order-first max-sm:basis-full sm:border-x sm:px-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (correction.trim()) void requestChange();
@@ -171,17 +203,7 @@ function Review() {
               Change
             </Button>
           </form>
-          {running && simId !== null ? (
-            <Button onClick={() => void api.stop(simId)}>Stop</Button>
-          ) : (
-            <Button disabled={busy} onClick={() => void run()}>
-              {simId === null ? "Run" : "Run again"}
-            </Button>
-          )}
-          <Button disabled={running || busy} onClick={() => void shuffle()}>
-            Shuffle scene
-          </Button>
-          <Button variant="primary" disabled={s.approved || running || busy} onClick={() => void approve()}>
+          <Button variant="primary" className="max-sm:flex-1" disabled={s.approved || running || busy} onClick={() => void approve()}>
             {s.approved ? "Approved" : "Approve"}
           </Button>
         </Card>

@@ -118,11 +118,14 @@ function Still({ poses, onStill }: { poses: RefObject<Float32Array | null>; onSt
 }
 
 /** The 3D view. It draws whatever poses the backend's simulator produced; it simulates nothing. */
-export default function BenchScene({ sceneId, poses, interactive = true, onStill }: { sceneId: number; poses: RefObject<Float32Array | null>; interactive?: boolean; onStill?: (url: string) => void }) {
+/** Pass `cinematic` to choose the view from outside. Without it, the scene shows its own Cinematic button. */
+export default function BenchScene(props: { sceneId: number; poses: RefObject<Float32Array | null>; interactive?: boolean; cinematic?: boolean; onStill?: (url: string) => void }) {
+  const { sceneId, poses, interactive = true, onStill } = props;
   const [state, setState] = useState<{ id: number; loaded: Loaded } | null>(null);
   const loaded = state?.id === sceneId ? state.loaded : null; // never draw one scene with another's poses
   const [error, setError] = useState<string | null>(null);
-  const [cinematic, setCinematic] = useState(false);
+  const [own, setCinematic] = useState(false);
+  const cinematic = props.cinematic ?? own;
   useEffect(() => {
     let cancelled = false;
     loadScene(sceneId).then(
@@ -147,7 +150,7 @@ export default function BenchScene({ sceneId, poses, interactive = true, onStill
         {onStill && <Still poses={poses} onStill={onStill} />}
         {interactive && <OrbitControls makeDefault target={TARGET} maxPolarAngle={Math.PI / 2.05} minDistance={0.5} maxDistance={2.5} />}
       </Canvas>
-      {interactive && (
+      {interactive && props.cinematic === undefined && (
         <Button size="sm" className="absolute top-5.5 right-4 shadow-float" aria-pressed={cinematic} onClick={() => setCinematic(!cinematic)}>
           <Clapperboard size={16} /> {cinematic ? "Back to live view" : "Cinematic"}
         </Button>

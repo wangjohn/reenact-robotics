@@ -28,9 +28,9 @@ class Invalid(Exception):
 
 
 def get(s, table, row_id: int, what: str):
-    """The row with this id, or NotFound."""
+    """This organization's row with this id, or NotFound."""
     row = s.get(table, row_id) if row_id else None
-    if row is None:
+    if row is None or row.org != db.current_org.get():  # another organization's row does not exist for this one
         raise NotFound(f"No such {what}")
     return row
 
@@ -38,15 +38,27 @@ def get(s, table, row_id: int, what: str):
 # --- scenes --------------------------------------------------------------------
 
 
-def ensure_defaults() -> None:
-    """A fresh database gets the example scenes, each with its hand-written skill."""
-    with db.SessionLocal() as s:
-        if s.scalar(select(func.count(db.Scene.id))) == 0:
+_seeded: set[str | None] = set()
+_seeding = threading.Lock()
+
+
+def ensure_examples() -> None:
+    """An organization's first visit gives it its own copy of the example scenes, each with its hand-written skill."""
+    org = db.current_org.get()
+    if org in _seeded:
+        return
+    with _seeding, db.SessionLocal() as s:
+        if s.scalar(select(func.count(db.Scene.id)).where(db.Scene.org == org)) == 0:
             for name in EXAMPLES:
                 skill, scene = example(name)
                 row = save_scene(scene, name.replace("-", " ").capitalize())
                 save_skill(skill, row.id, evidence={"taught_by": "Written by hand."})
-        # Runs and teaching sessions live in threads, so none survive a restart. Close the ones left open.
+        _seeded.add(org)
+
+
+def close_open_runs() -> None:
+    """Runs and teaching sessions live in threads, so none survive a restart. Close the ones left open."""
+    with db.SessionLocal() as s:
         s.execute(update(db.Simulation).where(db.Simulation.status == "running")
                   .values(status="failed", result={"status": "failed", "reason": "The server restarted during this run."}))
         s.execute(update(db.Session).where(db.Session.status == "working").values(status="error"))
@@ -82,7 +94,7 @@ def save_skill(skill: SkillInput, scene_id: int, *, evidence: dict | None = None
     if problems:
         raise Invalid("\n".join(f"- {p}" for p in problems))
     with db.SessionLocal() as s:
-        latest = s.scalar(select(func.max(db.Skill.version)).where(db.Skill.name == skill.name)) or 0
+        latest = s.scalar(select(func.max(db.Skill.version)).where(db.Skill.name == skill.name, db.Skill.org == db.current_org.get())) or 0
         row = db.Skill(
             name=skill.name, version=latest + 1, description=skill.description, intent=skill.intent,
             program=skill.program.to_json(), goals=[g.model_dump(exclude_none=True) for g in skill.goals],
@@ -110,10 +122,11 @@ def skill_json(row: db.Skill) -> dict:
 
 def latest_skills() -> list[db.Skill]:
     with db.SessionLocal() as s:
-        newest = select(db.Skill.name, func.max(db.Skill.version).label("v")).group_by(db.Skill.name).subquery()
+        mine = db.Skill.org == db.current_org.get()
+        newest = select(db.Skill.name, func.max(db.Skill.version).label("v")).where(mine).group_by(db.Skill.name).subquery()
         return list(
             s.scalars(
-                select(db.Skill).join(newest, (db.Skill.name == newest.c.name) & (db.Skill.version == newest.c.v)).order_by(db.Skill.id)
+                select(db.Skill).join(newest, (db.Skill.name == newest.c.name) & (db.Skill.version == newest.c.v)).where(mine).order_by(db.Skill.id)
             )
         )
 
@@ -210,16 +223,16 @@ def simulation_status(sim_id: int, after_event: int = 0) -> dict:
 
 def simulation_frames(sim_id: int, start: int = 0) -> tuple[bytes, int]:
     """Raw float32 body poses [frames, bodies, 7] from frame `start`, and how many frames that is."""
+    with db.SessionLocal() as s:
+        row = get(s, db.Simulation, sim_id, "simulation")
     live = live_runs.get(sim_id)
     if live:
         frames = live.world.recording.frames[start:]
         return (np.stack(frames).astype(np.float32).tobytes() if frames else b""), len(frames)
-    with db.SessionLocal() as s:
-        row = get(s, db.Simulation, sim_id, "simulation")
-        if row.frames is None:
-            return b"", 0
-        data = np.frombuffer(zlib.decompress(row.frames), np.float32).reshape(-1, row.n_bodies, 7)[start:]
-        return data.tobytes(), len(data)
+    if row.frames is None:
+        return b"", 0
+    data = np.frombuffer(zlib.decompress(row.frames), np.float32).reshape(-1, row.n_bodies, 7)[start:]
+    return data.tobytes(), len(data)
 
 
 def rerun_simulation(sim_id: int) -> int:

@@ -1,0 +1,141 @@
+/** Accounts and organizations (Better Auth). Server only: sign-in, sessions, organizations, invitations. */
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { betterAuth, getCurrentAdapter } from "better-auth";
+import { APIError } from "better-auth/api";
+import { nextCookies } from "better-auth/next-js";
+import { jwt, organization } from "better-auth/plugins";
+import { Pool } from "pg";
+
+const env = process.env;
+const baseURL = env.BETTER_AUTH_URL || "http://localhost:3000";
+
+/** Postgres when AUTH_DATABASE_URL is set; otherwise a SQLite file, which is enough for local work. */
+function database() {
+  if (env.AUTH_DATABASE_URL) return new Pool({ connectionString: env.AUTH_DATABASE_URL });
+  const folder = env.REENACT_DATA_DIR || join(process.cwd(), "backend", "data");
+  mkdirSync(folder, { recursive: true });
+  return new DatabaseSync(join(folder, "auth.db"));
+}
+
+/** Send through Resend when RESEND_API_KEY is set; otherwise print the email to the server log. */
+async function sendEmail(to: string, subject: string, text: string) {
+  if (!env.RESEND_API_KEY) {
+    console.log(`\n[email not sent: RESEND_API_KEY is not set]\nTo: ${to}\nSubject: ${subject}\n${text}\n`);
+    return;
+  }
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: env.EMAIL_FROM || "Reenact <onboarding@resend.dev>", to, subject, text }),
+  });
+  if (!response.ok) console.error(`Email to ${to} failed: ${response.status} ${await response.text()}`);
+}
+
+/** A sign-in provider is offered only when its credentials are set. */
+const provider = (id?: string, secret?: string) => (id && secret ? { clientId: id, clientSecret: secret } : undefined);
+const github = provider(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET);
+const google = provider(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
+
+/** SIGNUP_ALLOWED lists who may create an account without an invitation: addresses, @domains, or * for anyone. */
+function mayJoin(email: string): boolean {
+  const allowed = (env.SIGNUP_ALLOWED ?? "").toLowerCase().split(",").map((entry) => entry.trim());
+  return allowed.some((entry) => entry === "*" || entry === email || (entry.startsWith("@") && email.endsWith(entry)));
+}
+
+/** The organization a token may name: the session's active one, but only while the user still belongs to it. */
+async function memberOrganization(userId: string, organizationId?: string | null): Promise<string | null> {
+  if (!organizationId) return null;
+  const { adapter } = await auth.$context;
+  const member = await adapter.findOne({
+    model: "member",
+    where: [
+      { field: "userId", value: userId },
+      { field: "organizationId", value: organizationId },
+    ],
+  });
+  return member ? organizationId : null;
+}
+
+export const auth = betterAuth({
+  baseURL,
+  database: database(),
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+    sendResetPassword: ({ user, url }) => sendEmail(user.email, "Reset your Reenact password", `Reset your password:\n${url}`),
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    sendOnSignIn: true, // signing in before confirming sends a fresh link
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: ({ user, url }) => sendEmail(user.email, "Confirm your email for Reenact", `Someone created a Reenact account with this address. If that was you, confirm it:\n${url}\n\nIf it was not you, do not open the link.`),
+  },
+  socialProviders: { ...(github && { github }), ...(google && { google }) },
+  databaseHooks: {
+    user: {
+      create: {
+        // Accounts are by invitation: the address must be listed in SIGNUP_ALLOWED or hold a pending invitation.
+        before: async (user, ctx) => {
+          const email = user.email.toLowerCase();
+          // Sign-up runs inside a database transaction, so ask for the adapter that is part of it.
+          const adapter = ctx && (await getCurrentAdapter(ctx.context.adapter));
+          const invitation = await adapter?.findOne<{ expiresAt: Date }>({
+            model: "invitation",
+            where: [
+              { field: "email", value: email },
+              { field: "status", value: "pending" },
+            ],
+          });
+          const invited = !!invitation && new Date(invitation.expiresAt) > new Date();
+          if (!invited && !mayJoin(email)) throw new APIError("FORBIDDEN", { message: "Reenact is invite-only for now. Ask for an invitation." });
+        },
+        // Everyone gets a personal organization, so nobody starts in an empty state.
+        after: async (user, ctx) => {
+          if (!ctx) return;
+          const { adapter } = ctx.context;
+          const name = `${user.name || user.email.split("@")[0]}'s workspace`;
+          const org = await adapter.create<{ id: string }>({
+            model: "organization",
+            data: { name, slug: `personal-${user.id.toLowerCase()}`, createdAt: new Date() },
+          });
+          await adapter.create({
+            model: "member",
+            data: { organizationId: org.id, userId: user.id, role: "owner", createdAt: new Date() },
+          });
+        },
+      },
+    },
+    session: {
+      create: {
+        // A new session opens in the first organization the user belongs to.
+        before: async (session, ctx) => {
+          const member = await ctx?.context.adapter.findOne<{ organizationId: string }>({
+            model: "member",
+            where: [{ field: "userId", value: session.userId }],
+          });
+          return { data: { ...session, activeOrganizationId: member?.organizationId ?? null } };
+        },
+      },
+    },
+  },
+  plugins: [
+    organization({
+      requireEmailVerificationOnInvitation: true,
+      sendInvitationEmail: (data) =>
+        sendEmail(
+          data.email,
+          `${data.inviter.user.name} invited you to ${data.organization.name} on Reenact`,
+          `Join ${data.organization.name}:\n${baseURL}/accept-invitation/${data.id}`,
+        ),
+    }),
+    // A short-lived signed token that names the user and their organization, for the Python backend to verify.
+    jwt({
+      jwt: {
+        definePayload: async ({ user, session }) => ({ org: await memberOrganization(user.id, session.activeOrganizationId) }),
+      },
+    }),
+    nextCookies(), // must stay last
+  ],
+});
