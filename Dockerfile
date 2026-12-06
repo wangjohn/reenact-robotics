@@ -11,5 +11,5 @@ ENV BACKEND_URL=$BACKEND_URL NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 EXPOSE 3000
-# Bring the account tables up to date (once the app has accounts), then serve.
-CMD ["sh", "-c", "npm run auth:migrate --if-present && npm start"]
+# Bring the account tables up to date, then serve.
+CMD ["sh", "-c", "npm run auth:migrate && npm start"]

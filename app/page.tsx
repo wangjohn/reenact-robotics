@@ -3,8 +3,9 @@
 import { FileText, Film, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AccountMenu } from "@/components/AccountMenu";
 import { Button, Card, ErrorNote, inputClass, Logo, StatusPill } from "@/components/ui";
-import { api, getPasscode, setPasscode } from "@/lib/api";
+import { api } from "@/lib/api";
 import { title } from "@/lib/describe";
 import { useLoad } from "@/lib/hooks";
 
@@ -24,11 +25,10 @@ export default function ShowPage() {
   const [protocol, setProtocol] = useState<File | null>(null);
   const [prompt, setPrompt] = useState("");
   const [sceneId, setSceneId] = useState<number | null>(null);
-  const [passcode, setPass] = useState(getPasscode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const skills = useLoad(api.skills, [passcode]);
-  const scenes = useLoad(api.scenes, [passcode]);
+  const skills = useLoad(api.skills, []);
+  const scenes = useLoad(api.scenes, []);
 
   const onFiles = (files: FileList | null) => {
     for (const file of Array.from(files ?? [])) {
@@ -56,7 +56,10 @@ export default function ShowPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-10">
-      <Logo />
+      <div className="flex items-center justify-between">
+        <Logo />
+        <AccountMenu />
+      </div>
       <div>
         <h1 className="text-2xl font-semibold">Teach a skill</h1>
         <p className="mt-1 text-sm text-muted">Give the robot a video of a task on a table and say what you want. Claude builds the scene, asks about anything unclear, and tests the skill in simulation.</p>
@@ -124,17 +127,6 @@ export default function ShowPage() {
         </label>
 
         <div className="flex items-center gap-3">
-          <input
-            type="password"
-            className={`${inputClass} h-11 max-w-40`}
-            placeholder="Passcode"
-            aria-label="Passcode"
-            value={passcode}
-            onChange={(e) => {
-              setPasscode(e.target.value);
-              setPass(e.target.value);
-            }}
-          />
           <Button variant="primary" className="ml-auto" disabled={busy || (!prompt.trim() && !video)} onClick={() => void teach()}>
             {busy ? "Starting…" : "Teach"}
           </Button>

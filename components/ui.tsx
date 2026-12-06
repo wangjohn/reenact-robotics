@@ -108,5 +108,6 @@ export function Tabs<T extends string>({ value, options, onChange }: { value: T;
   );
 }
 
-export const inputClass =
-  "w-full rounded-control border border-line bg-white px-3 text-sm placeholder:text-muted/70 focus:border-primary focus:outline-none";
+/** A control as wide as its content, such as a short dropdown beside other things. */
+export const controlClass = "rounded-control border border-line bg-white px-3 text-sm placeholder:text-muted/70 focus:border-primary focus:outline-none";
+export const inputClass = `w-full ${controlClass}`;
