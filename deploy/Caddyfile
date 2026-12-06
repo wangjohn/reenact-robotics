@@ -1,6 +1,10 @@
 # The front door. Caddy gets and renews the HTTPS certificate for DOMAIN by itself.
-# It sets no limit on upload size and no timeout on long requests, so videos and long runs pass.
+# It sets no timeout on long requests, so long runs pass.
 {$DOMAIN} {
 	encode zstd gzip
+	# Turn away an upload that is too big at once. Keep this under proxyClientMaxBodySize in next.config.ts.
+	request_body {
+		max_size 200MB
+	}
 	reverse_proxy web:3000
 }

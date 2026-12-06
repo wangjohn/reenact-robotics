@@ -61,7 +61,14 @@ jobs:
           auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
           git -c http.extraheader="AUTHORIZATION: basic $auth" \
             clone --depth 1 --branch main "https://github.com/$GITHUB_REPOSITORY" .
+      # If main has moved on since these checks ran, leave the deploy to the newer commit's own run.
+      # That way only checked code goes out, and an older commit never replaces a newer one.
+      - name: Stop unless this is still the newest commit
+        id: newest
+        run: |
+          [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] && echo "yes=1" >> "$GITHUB_OUTPUT" || echo "main has moved on; skipping."
       - name: Copy the code to the server and restart
+        if: steps.newest.outputs.yes
         env:
           HOST: ${{ vars.DEPLOY_HOST }} # user@address
           KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}

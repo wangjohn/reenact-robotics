@@ -49,6 +49,8 @@ the checks, copies the code to the server and runs `docker compose up -d --build
    | Variable | `DEPLOY_HOST`        | `ubuntu@SERVER`                               |
    | Variable | `DEPLOY_KNOWN_HOSTS` | the output of `ssh-keyscan -t ed25519 SERVER` |
 
+   Write `SERVER` the same way in both variables: the IP address in both, or the name in both.
+
 5. Merge something to `main`, or run the CI workflow by hand from the Actions tab. The first deploy
    builds both images and takes about five minutes. Then open `https://DOMAIN`.
 
@@ -61,12 +63,20 @@ Run these on the server in `~/reenact/deploy`.
 
 - Logs: `docker compose logs -f backend` (or `web`, `caddy`, `db`).
 - After changing `.env`: `docker compose up -d`.
-- Back up the database: `docker compose exec db pg_dump -U reenact reenact > backup.sql`.
+- Back up the database: `docker compose exec -T db pg_dump -U reenact reenact > ~/backup.sql`. Keep files
+  of your own outside `~/reenact`: a deploy deletes anything there that is not in the repository,
+  except `deploy/.env`.
 - Roll back: revert the commit on `main`. The deploy runs again.
 
 ## Things to know
 
 - A deploy restarts the backend, which stops any run or teaching session in progress.
+- The backend creates missing tables but does not change existing ones. After a change that adds a
+  column to scenes, skills, runs or sessions (the accounts change is one), the backend fails until
+  you drop those four tables. This deletes skills and runs but keeps accounts:
+  `docker compose exec db psql -U reenact -c 'drop table scenes, skills, simulations, sessions cascade'`,
+  then `docker compose restart backend`.
+- A video can be up to 200 MB. Caddy refuses anything bigger.
 - The backend keeps open scenes in memory, so it runs as one process. For more people at once, pick a
   bigger server before trying more copies.
 - To try the whole stack on your own machine, put `DOMAIN=localhost` in `deploy/.env` and run
