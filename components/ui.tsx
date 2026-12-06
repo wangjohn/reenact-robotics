@@ -47,7 +47,7 @@ const TAG = {
 } as const;
 
 export function Tag({ kind = "neutral", children }: { kind?: keyof typeof TAG; children: ReactNode }) {
-  return <span className={cx("rounded-md px-1.5 py-0.5 font-mono text-xs", TAG[kind])}>{children}</span>;
+  return <span className={cx("rounded-md px-1.5 py-0.5 text-xs font-medium", TAG[kind])}>{children}</span>;
 }
 
 export function StatusPill({ tone, children }: { tone: "approved" | "pending"; children: ReactNode }) {
