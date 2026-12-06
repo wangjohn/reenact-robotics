@@ -13,7 +13,7 @@ function samePage(asked: string | null): string {
   return url.origin === window.location.origin && !/^\/[/\\]/.test(url.pathname) ? url.pathname + url.search + url.hash : "/";
 }
 
-type Mode = "Sign in" | "Create account" | "Reset password" | "Choose a new password";
+type Mode = "Sign in" | "Create account" | "Enter your code" | "Reset password" | "Choose a new password";
 
 /** Sign in or create an account with GitHub, Google or email. Also handles a forgotten password. */
 export function SignInForm({ github, google }: { github: boolean; google: boolean }) {
@@ -25,6 +25,7 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -38,16 +39,23 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
       mode === "Sign in"
         ? await authClient.signIn.email({ email, password })
         : mode === "Create account"
-          ? await authClient.signUp.email({ name, email, password, callbackURL: next })
-          : mode === "Reset password"
-            ? await authClient.requestPasswordReset({ email, redirectTo: "/sign-in" })
-            : await authClient.resetPassword({ newPassword: password, token: token! });
+          ? await authClient.signUp.email({ name, email, password })
+          : mode === "Enter your code"
+            ? await authClient.emailOtp.verifyEmail({ email, otp: code.trim() })
+            : mode === "Reset password"
+              ? await authClient.requestPasswordReset({ email, redirectTo: "/sign-in" })
+              : await authClient.resetPassword({ newPassword: password, token: token! });
     setBusy(false);
-    if (result.error) {
-      const unverified = result.error.status === 403;
-      setError(unverified ? "Confirm your email first. We just sent you a new link." : (result.error.message ?? "Something went wrong."));
-    } else if (mode === "Sign in") router.push(next);
-    else if (mode === "Create account") setNotice(`We sent a link to ${email}. Open it to finish. Reenact is invite-only for now, so no link arrives unless this address was invited.`);
+    const unconfirmed = mode === "Sign in" && result.error?.status === 403;
+    if (mode === "Create account" ? !result.error : unconfirmed) {
+      setMode("Enter your code");
+      setNotice(
+        unconfirmed
+          ? `Confirm your email first. We sent a code to ${email}.`
+          : `We sent a code to ${email}. Reenact is invite-only for now, so no code arrives unless this address was invited. If it was and nothing comes, go back to Sign in and reset your password.`,
+      );
+    } else if (result.error) setError(mode === "Enter your code" ? "That code is wrong or too old. Sign in again to get a new one." : (result.error.message ?? "Something went wrong."));
+    else if (mode === "Sign in" || mode === "Enter your code") router.push(next);
     else if (mode === "Reset password") setNotice(`If ${email} has an account, a reset link is on its way.`);
     else {
       setMode("Sign in");
@@ -57,8 +65,8 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
   };
 
   const social = (provider: "github" | "google") => void authClient.signIn.social({ provider, callbackURL: next });
-  const wantsEmail = mode !== "Choose a new password";
-  const wantsPassword = mode !== "Reset password";
+  const wantsEmail = mode !== "Choose a new password" && mode !== "Enter your code";
+  const wantsPassword = mode !== "Reset password" && mode !== "Enter your code";
   const switchTo = (to: Mode) => (
     <button type="button" className="font-medium text-primary hover:underline" onClick={() => (setMode(to), setError(null), setNotice(null))}>
       {to}
@@ -82,6 +90,9 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
         {wantsEmail && (
           <input className={`${inputClass} h-11`} type="email" placeholder="Email" aria-label="Email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         )}
+        {mode === "Enter your code" && (
+          <input className={`${inputClass} h-11`} inputMode="numeric" placeholder="Code from the email" aria-label="Code" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
+        )}
         {wantsPassword && (
           <input
             className={`${inputClass} h-11`}
@@ -96,7 +107,7 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
           />
         )}
         <Button variant="primary" type="submit" disabled={busy}>
-          {busy ? "One moment…" : mode === "Reset password" ? "Send reset link" : mode}
+          {busy ? "One moment…" : mode === "Reset password" ? "Send reset link" : mode === "Enter your code" ? "Confirm" : mode}
         </Button>
       </form>
       {error && <p className="rounded-control bg-fail-soft px-3 py-2 text-sm text-fail">{error}</p>}

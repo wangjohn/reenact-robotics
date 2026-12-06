@@ -23,7 +23,7 @@ It installs the Python and Node packages, fetches the UR5e arm model (about 30 M
 starts the backend (port 8000) and the frontend together. Ctrl-C stops both.
 
 The first run also writes `.env.local` and creates the account tables. Create an account on the
-sign-in page; the confirmation link is printed in this terminal instead of emailed.
+sign-in page; the confirmation code is printed in this terminal instead of emailed.
 
 Teaching needs `ANTHROPIC_API_KEY` in your shell (`REENACT_ROBOTICS_CLAUDE_API_KEY` also works).
 Without an API key, everything except teaching works. Open any of the five skills, run it, shuffle
