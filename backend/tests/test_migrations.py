@@ -27,6 +27,21 @@ def test_a_database_from_before_migrations_is_adopted(tmp_path):
         command.check(db._alembic(connection))
 
 
+def test_a_database_that_already_has_every_table_keeps_its_rows(tmp_path):
+    # What main made before migrations: all the tables at once, with no record of how. Migrations 0002 and
+    # 0003 find their columns and tables already there and must leave them be.
+    engine = create_engine(f"sqlite:///{tmp_path / 'whole.db'}")
+    db.Base.metadata.create_all(engine)
+    with engine.begin() as connection:
+        connection.execute(text("insert into usage (org, model, tokens, dollars, created_at) values ('acme', 'm', '{}', 1.5, '2026-12-01')"))
+
+    db.migrate(engine)
+
+    with engine.begin() as connection:
+        assert connection.execute(text("select org, dollars from usage")).one() == ("acme", 1.5)
+        command.check(db._alembic(connection))
+
+
 def test_tables_that_are_not_ours_are_left_alone(tmp_path):
     # On the server the account tables live in the same database.
     engine = create_engine(f"sqlite:///{tmp_path / 'shared.db'}")
