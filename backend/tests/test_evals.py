@@ -1,0 +1,82 @@
+"""The eval cases and their grader (evals/run.py). Grading is plain code, so it runs here with no model."""
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+from test_sessions import say, use
+
+from reenact.runtime.reference import example
+from reenact.runtime.skill import import_files
+from reenact.sim.scene import SceneSpec
+
+EVALS = Path(__file__).resolve().parents[2] / "evals"
+spec = importlib.util.spec_from_file_location("evals_run", EVALS / "run.py")
+evals = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(evals)
+CASE_NAMES = sorted(p.name for p in (EVALS / "cases").iterdir())
+
+
+@pytest.mark.parametrize("name", CASE_NAMES)
+def test_every_case_is_well_formed(name):
+    case = evals.load_case(name)
+    assert case["kind"] in ("rendered", "phone", "correction", "decline")
+    if "goals" in case:  # reference goals name things in the scene the case gives
+        scene = example(case.get("render", {}).get("example") or "sort-blocks")[1]
+        names = {t.name for t in scene.things}
+        assert all(g["object"] in names and g["on"].partition(".")[0] in names for g in case["goals"])
+    if case["kind"] in ("phone", "decline"):
+        assert (case["folder"] / "expected.md").exists()  # what a person grades the run against
+
+
+def test_a_skill_that_follows_the_rule_passes_and_one_that_lists_names_is_caught():
+    case = evals.load_case("sort-blocks-one-color")
+    skill, scene = example("sort-blocks")
+    graded = evals.grade(skill, scene, case["goals"])
+    assert graded["ok"] and graded["own_ok"] and graded["met"] == 6
+    check = json.loads((case["folder"] / case["rule_check"]).read_text())
+    assert evals.grade(skill, SceneSpec.model_validate(check["scene"]), check["goals"])["ok"]
+
+    # Only what the video shows, with goals written to match: the skill's own goals pass and the reference fails.
+    shown = json.loads((case["folder"] / "demo-program.json").read_text())
+    own_goals = [{"object": name, "on": "red_bin"} for name in ("block_1", "block_3", "block_6")]
+    narrow = import_files("---\nname: red-only\ndescription: Reds.\n---\nReds.", shown, own_goals)
+    graded = evals.grade(narrow, scene, case["goals"])
+    assert graded["own_ok"] and not graded["ok"] and graded["met"] == 3  # a false pass
+    assert not evals.grade(narrow, SceneSpec.model_validate(check["scene"]), check["goals"])["ok"]  # names it does not have
+
+
+def test_identical_blocks_may_fill_the_tower_in_any_order():
+    case = evals.load_case("jenga-tower")
+    skill, scene = example("jenga-tower")
+    swapped = [{**g, "object": f"block_{10 - int(g['object'].split('_')[1])}"} for g in case["goals"]]
+    assert not evals.grade(skill, scene, swapped)["ok"]
+    assert evals.grade(skill, scene, swapped, interchangeable=True)["ok"]
+
+
+def test_a_case_is_taught_answered_graded_and_scored(client, claude, monkeypatch, tmp_path):
+    monkeypatch.setattr(evals, "POLL", 0.02)
+    case = evals.load_case("fix-sorted-bins")
+    swapped = json.loads(json.dumps(example("sort-blocks")[0].model_dump(by_alias=True, exclude_none=True)))
+    swapped["program"]["steps"][1]["then"][0]["on"], swapped["program"]["steps"][1]["else"][0]["on"] = "blue_bin", "red_bin"
+    swapped["goals"] = case["goals"]
+    claude(use("ask_teacher", ask_teacher={"question": "Both bins?", "suggested_answers": ["Yes", "No"]}),
+           use("write_skill", write_skill=swapped), use("run_simulation"), say("Swapped. It works."))
+
+    run = evals.teach(client, case)
+    assert run["status"] == "ready" and run["questions"] == 1 and run["sims"] == 1 and run["turns"] == 4
+    assert run["verdict"] == "Swapped. It works."
+    graded = evals.score(case, run)
+    assert graded["ok"] and graded["strict"] and graded["false_pass"] is False
+    assert graded["asked_right"] is False  # the correction was plain, so the question was not needed
+
+    (tmp_path / "run.json").write_text(json.dumps({"commit": "abc", "model": "m", "effort": "high", "repeats": 1, "started": "now"}))
+    phone = {**run, **graded, "case": "pen-into-cup", "kind": "phone", "steps": 1, "ok": None, "strict": False, "dollars": 1.0, "repeat": 1}
+    rows = [{**run, **graded, "case": case["name"], "kind": "correction", "steps": 6, "dollars": 2.5, "repeat": 1}, phone]
+    (tmp_path / "results.jsonl").write_text("\n".join(json.dumps(r, default=str) for r in rows))
+    assert "Waiting for a person to grade" in evals.report(tmp_path)
+    (tmp_path / "hand-grades.json").write_text(json.dumps({"pen-into-cup#1": True}))
+    card = evals.report(tmp_path)
+    assert "| fix-sorted-bins | correction | 6 | 1 of 1 |" in card and "**phone**: success 1 of 1" in card
+    assert "Total cost $3.50 over 2 sessions." in card and (tmp_path / "scorecard.md").exists()

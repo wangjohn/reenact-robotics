@@ -1,0 +1,9 @@
+{
+  "kind": "rendered",
+  "steps": 1,
+  "prompt": "Put the pen in the tray.",
+  "render": {"example": "pen-to-tray"},
+  "scene": "Pen to tray",
+  "must_ask": false,
+  "goals": [{"object": "pen", "on": "tray"}]
+}

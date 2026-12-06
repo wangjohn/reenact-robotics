@@ -1,0 +1,1 @@
+{"kind": "phone", "steps": 6, "prompt": "Pack the kit following the protocol.", "must_ask": false, "protocol": "protocol.md"}

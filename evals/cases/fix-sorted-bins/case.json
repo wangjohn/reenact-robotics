@@ -1,0 +1,14 @@
+{
+  "kind": "correction",
+  "steps": 6,
+  "correct": {"scene": "Sort blocks", "correction": "Swap the bins: red blocks go in the blue bin, and everything else goes in the red bin."},
+  "must_ask": false,
+  "goals": [
+    {"object": "block_1", "on": "blue_bin"},
+    {"object": "block_2", "on": "red_bin"},
+    {"object": "block_3", "on": "blue_bin"},
+    {"object": "block_4", "on": "red_bin"},
+    {"object": "block_5", "on": "red_bin"},
+    {"object": "block_6", "on": "blue_bin"}
+  ]
+}

@@ -15,6 +15,7 @@ import contextvars
 import hashlib
 import json
 import logging
+import os
 import threading
 import time
 import uuid
@@ -36,6 +37,7 @@ from . import frames
 from .prompt import AGENT_SYSTEM, MATCH_SYSTEM, MODEL, RECOVER_SYSTEM, TOOLS
 
 MAX_TURNS = 40
+EFFORT = os.environ.get("REENACT_EFFORT", "high")  # for teaching; the evals compare others
 ANSWER_WAIT = 600  # seconds Claude waits for an answer before carrying on with its best guess
 POLL = 1.0  # seconds between looks at the row while waiting for that answer
 
@@ -353,7 +355,7 @@ class AgentSession:
                 system=AGENT_SYSTEM,
                 tools=TOOLS,
                 thinking={"type": "adaptive", "display": "summarized"},
-                output_config={"effort": "high"},
+                output_config={"effort": EFFORT},
                 # If a safety classifier declines the request, the API re-runs it on a fallback model.
                 betas=["server-side-fallback-2026-07-01"],
                 fallbacks="default",

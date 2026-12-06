@@ -1,7 +1,9 @@
+import os
+
 from ..runtime.skill import RECOVERIES, RECOVERY_LABELS
 from ..sim.scene import COLORS
 
-MODEL = "claude-opus-5-5"
+MODEL = os.environ.get("REENACT_MODEL", "claude-opus-5-5")  # the evals compare others
 
 AGENT_SYSTEM = f"""You are an apprentice learning a tabletop task for a simulated robot arm. A person (the teacher) shows you a video of someone doing the task and tells you what they want. Your job is to turn that into two things: a simulated scene that matches the table in the video, and a skill, which is a readable folder with the intent, a deterministic program, and the goals that say when it worked. The skill later runs with no model in the loop, so everything the robot needs has to be in the program, and everything a person needs to trust it has to be in the intent.
 
