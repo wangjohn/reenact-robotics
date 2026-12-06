@@ -30,8 +30,13 @@ class Block(BaseModel):
     input: dict = {}
 
 
+class Tokens(BaseModel):
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
 class Reply(BaseModel):
     content: list[Block]
     stop_reason: str = "tool_use"
     model: str = "scripted"
-    usage: Block = Block(type="usage")
+    usage: Tokens = Tokens()

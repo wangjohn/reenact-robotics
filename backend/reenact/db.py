@@ -1,7 +1,7 @@
 """Storage. SQLite by default; set DATABASE_URL for Postgres.
 
 Scenes, skill versions, simulation runs (with their recordings) and teaching
-sessions are all saved, so a run can be replayed or re-run later.
+sessions are all saved, so a run can be replayed or re-run later. So is what each call to Claude cost.
 """
 
 from __future__ import annotations
@@ -117,6 +117,26 @@ class Session(Base):
     keyframes: Mapped[list] = mapped_column(JSON, default=list)  # times in seconds
     transcript: Mapped[list] = mapped_column(JSON, default=list)  # messages, with image data removed
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Usage(Base):
+    """One reply from Claude: what it cost and who it was for. See spend.py."""
+
+    __tablename__ = "usage"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org: Mapped[str | None] = _org()
+    model: Mapped[str] = mapped_column(String(100))
+    tokens: Mapped[dict] = mapped_column(JSON)
+    dollars: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+
+
+class Budget(Base):
+    """An organization whose monthly limit is not the usual one."""
+
+    __tablename__ = "budgets"
+    org: Mapped[str] = mapped_column(String(64), primary_key=True)
+    dollars: Mapped[float] = mapped_column(Float)
 
 
 def make_engine(url: str | None = None):
