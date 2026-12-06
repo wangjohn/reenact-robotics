@@ -10,7 +10,7 @@ also serves them at `/brand/<file>`.
 |---|---|
 | Logo on a light background | `logo.svg` (or `logo-full.svg` with "robotics") |
 | Logo on a dark background | `logo-on-dark.svg`, `logo-full-on-dark.svg` |
-| One colour only (print, stamps, embossing) | `*-black.svg`, `*-white.svg` |
+| One color only (print, stamps, embossing) | `*-black.svg`, `*-white.svg` |
 | The symbol alone | `mark.svg`, `mark-on-dark.svg`, `mark-black.svg`, `mark-white.svg` |
 | App icon | `app-icon.svg`, `png/app-icon-{192,512,1024}.png` |
 | Android and PWA maskable icon | `png/app-icon-maskable-{192,512}.png` |
@@ -22,7 +22,7 @@ also serves them at `/brand/<file>`.
 All SVG and PNG files have a transparent background, except the app icons, the Apple touch icon and
 the link preview image. The wordmark is drawn as outlines, so no font needs to be installed.
 
-## Colours
+## Colors
 
 | Name | Hex | Use |
 |---|---|---|
@@ -35,7 +35,8 @@ The wordmark is Instrument Sans, SemiBold for "reenact" and Regular for "robotic
 
 ## Rules
 
+- In the app, use the `Logo` component from `components/ui.tsx`. The tab icon and link preview are the copies in `app/`.
 - Prefer SVG. Use PNG only where SVG is not accepted.
 - Keep clear space around the logo equal to the side of the base square.
 - Do not show the mark smaller than 16 px. Below 32 px use the favicon files, which are drawn bolder.
-- Do not recolour, rotate, stretch, outline, add shadows or gradients, or place it on a busy photo.
+- Do not recolor, rotate, stretch, outline, add shadows or gradients, or place it on a busy photo.

@@ -38,10 +38,10 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-1">
       <aside
-        className={`sticky top-0 flex h-dvh w-52 shrink-0 flex-col gap-4 overflow-hidden border-r border-line bg-white p-3 ease-out in-data-[sidebar=closed]:w-17 max-sm:w-17 ${moved ? "transition-[width] duration-200" : ""}`}
+        className={`sticky top-0 flex h-dvh w-56 shrink-0 flex-col gap-4 overflow-hidden border-r border-line bg-white p-3 ease-out in-data-[sidebar=closed]:w-17 max-sm:w-17 ${moved ? "transition-[width] duration-200" : ""}`}
       >
         <div className="flex h-11 items-center justify-between gap-2">
-          <Link href="/" className="pl-2 in-data-[sidebar=closed]:hidden max-sm:hidden">
+          <Link href="/" className="in-data-[sidebar=closed]:hidden max-sm:hidden">
             <Logo />
           </Link>
           <Button variant="ghost" size="icon" className="max-sm:hidden" aria-label={open ? "Close the sidebar" : "Open the sidebar"} aria-expanded={open} onClick={toggle}>

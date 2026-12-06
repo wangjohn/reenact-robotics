@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { WelcomeScene } from "@/components/WelcomeScene";
-import { ButtonLink } from "@/components/ui";
+import { ButtonLink, Logo } from "@/components/ui";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://reenactrobotics.com"),
@@ -18,8 +18,7 @@ export default function WelcomePage() {
       {/* The words lie over the robot's view; only the links take clicks, so a drag anywhere else turns the table. */}
       <div className="pointer-events-none relative flex h-full flex-col px-5 py-4 sm:px-12 sm:py-7 [&_a]:pointer-events-auto">
         <header className="flex items-center justify-between">
-          {/* eslint-disable-next-line @next/next/no-img-element -- an SVG needs no optimizing */}
-          <img src="/brand/logo.svg" alt="Reenact" className="h-8 w-auto" />
+          <Logo />
           <ButtonLink href="/sign-in">Sign in</ButtonLink>
         </header>
 

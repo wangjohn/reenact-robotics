@@ -5,7 +5,7 @@ from reenact.agent import frames
 
 
 def make_video(path, seconds=4, fps=10):
-    """A grey clip with one sudden change at half time."""
+    """A gray clip with one sudden change at half time."""
     with av.open(str(path), "w") as container:
         stream = container.add_stream("mpeg4", rate=fps)
         stream.width, stream.height, stream.pix_fmt = 160, 96, "yuv420p"

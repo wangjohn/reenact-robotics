@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, inputClass } from "./ui";
+import { Button, Card, Input } from "./ui";
 
 /** Claude's clarifying question. The loop is paused until it is answered. */
 export function QuestionCard({ question, suggestions, onAnswer }: { question: string; suggestions: string[]; onAnswer: (text: string) => void }) {
   const [text, setText] = useState("");
   return (
     <Card className="flex flex-col gap-3 border-second p-4 shadow-float">
-      <p className="text-xs font-medium text-second-ink">Claude has a question</p>
+      <p className="text-xs font-medium text-second-ink">Reenact has a question</p>
       <p className="text-base font-medium">{question}</p>
       <div className="flex flex-wrap gap-2">
         {suggestions.map((suggestion) => (
@@ -24,7 +24,7 @@ export function QuestionCard({ question, suggestions, onAnswer }: { question: st
           if (text.trim()) onAnswer(text.trim());
         }}
       >
-        <input className={`${inputClass} h-11`} placeholder="Or say it your way" value={text} onChange={(e) => setText(e.target.value)} />
+        <Input placeholder="Or say it your way" value={text} onChange={(e) => setText(e.target.value)} />
         <Button variant="primary" type="submit" disabled={!text.trim()}>
           Answer
         </Button>

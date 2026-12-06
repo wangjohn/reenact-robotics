@@ -155,12 +155,12 @@ export default function BenchScene(props: { sceneId: number; poses: RefObject<Fl
   const [own, setCinematic] = useState(false);
   const cinematic = props.cinematic ?? own;
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     loadScene(stage?.files ?? sceneId).then(
-      (l) => !cancelled && setState({ id: sceneId, loaded: l }),
-      (e: Error) => !cancelled && setError(e.message),
+      (l) => !canceled && setState({ id: sceneId, loaded: l }),
+      (e: Error) => !canceled && setError(e.message),
     );
-    return () => void (cancelled = true);
+    return () => void (canceled = true);
   }, [sceneId, stage?.files]);
 
   if (stage) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { SkillCard } from "@/components/SkillCard";
-import { ButtonLink, ErrorNote } from "@/components/ui";
+import { ButtonLink, Note } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
 
@@ -23,7 +23,7 @@ export default function SkillsPage() {
           Teach a skill
         </ButtonLink>
       </div>
-      {skills.error && <ErrorNote>{skills.error}</ErrorNote>}
+      {skills.error && <Note>{skills.error}</Note>}
       {skills.data?.length === 0 && <p className="text-sm text-muted">No skills yet. Teach the first one.</p>}
       {alone ? <SkillCard skill={alone} large /> : mine.length > 0 && <div className={GRID}>{mine.map((skill, i) => <SkillCard key={skill.id} skill={skill} delay={i * 60} />)}</div>}
       {examples.length > 0 && examples[0] !== alone && (

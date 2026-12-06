@@ -16,7 +16,7 @@ from pathlib import Path
 import mujoco
 
 from .look import dress
-from .scene import COLOURS, SceneSpec, Thing
+from .scene import COLORS, SceneSpec, Thing
 
 MODELS_DIR = Path(os.environ.get("REENACT_MODELS_DIR", Path(__file__).resolve().parents[2] / "models"))
 UR5E = MODELS_DIR / "universal_robots_ur5e" / "ur5e.xml"
@@ -34,7 +34,7 @@ def _add_thing(spec: mujoco.MjSpec, t: Thing) -> None:
     half_yaw = math.radians(t.yaw) / 2
     body = spec.worldbody.add_body(name=t.name, pos=[*t.pos, sz / 2], quat=[math.cos(half_yaw), 0, 0, math.sin(half_yaw)])
     # Fixed things also stop the gripper (conaffinity 3). Movable things do not (conaffinity 1).
-    common = {"rgba": [*COLOURS[t.colour], 1], "group": THING_GROUP, "conaffinity": 3 if t.fixed else 1,
+    common = {"rgba": [*COLORS[t.color], 1], "group": THING_GROUP, "conaffinity": 3 if t.fixed else 1,
               "friction": [1.0, 0.01, 0.001], "density": 400}
 
     if t.shape == "box":
@@ -87,17 +87,17 @@ def _compile(scene_json: str) -> mujoco.MjModel:
     # A simple parallel gripper on the UR5e's tool flange. Its geoms (contype 2) only meet conaffinity 3.
     flange = spec.body("wrist_3_link")
     gripper = flange.add_body(name="gripper", pos=[0, 0.1, 0], quat=[-1, 1, 0, 0])
-    grey = [0.32, 0.32, 0.36, 1]
-    gripper.add_geom(name="gripper/palm", type=BOX, size=[0.045, 0.02, 0.012], pos=[0, 0, 0.012], rgba=grey, contype=2, conaffinity=0, group=2)
+    gray = [0.32, 0.32, 0.36, 1]
+    gripper.add_geom(name="gripper/palm", type=BOX, size=[0.045, 0.02, 0.012], pos=[0, 0, 0.012], rgba=gray, contype=2, conaffinity=0, group=2)
     for name, sign in (("finger_left", 1), ("finger_right", -1)):
         finger = gripper.add_body(name=name, pos=[0, 0, 0.024])
         finger.add_joint(name=name, type=mujoco.mjtJoint.mjJNT_SLIDE, axis=[sign, 0, 0], range=[0, 0.04])
-        finger.add_geom(name=f"gripper/{name}", type=BOX, size=[0.004, 0.012, 0.062], pos=[0, 0, 0.062], rgba=grey, contype=2, conaffinity=0, group=2)
+        finger.add_geom(name=f"gripper/{name}", type=BOX, size=[0.004, 0.012, 0.062], pos=[0, 0, 0.062], rgba=gray, contype=2, conaffinity=0, group=2)
         act = spec.add_actuator(name=name, target=name, trntype=mujoco.mjtTrn.mjTRN_JOINT)
         act.set_to_position(kp=200, kv=20)
     gripper.add_site(name="tcp", pos=[0, 0, TCP_OFFSET])
 
-    # Real UR controllers compensate for gravity; without it the position servos sag by about a centimetre.
+    # Real UR controllers compensate for gravity; without it the position servos sag by about a centimeter.
     # The robot's bodies get a prefix so a thing can be called anything ("base", say).
     for body in spec.bodies:
         if body.name != "world":

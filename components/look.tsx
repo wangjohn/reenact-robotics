@@ -11,12 +11,12 @@ import type { SceneGeom } from "@/lib/api";
 
 /** Surface finishes by MuJoCo material name (backend/reenact/sim/look.py and the arm's own model). */
 const FINISH: Record<string, THREE.MeshPhysicalMaterialParameters> = {
-  linkgray: { metalness: 1, roughness: 0.32 }, // the arm's aluminium tubes
+  linkgray: { metalness: 1, roughness: 0.32 }, // the arm's aluminum tubes
   jointgray: { metalness: 0.9, roughness: 0.5 },
   black: { roughness: 0.6 },
   urblue: { roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.3 },
   steel: { metalness: 0.6, roughness: 0.55 }, // the table's powder-coated frame
-  aluminium: { metalness: 1, roughness: 0.4 },
+  aluminum: { metalness: 1, roughness: 0.4 },
   ceramic: { roughness: 0.15, clearcoat: 1 },
   coffee: { roughness: 0.05 },
   paper: { roughness: 0.95 },
@@ -25,7 +25,7 @@ const FINISH: Record<string, THREE.MeshPhysicalMaterialParameters> = {
 };
 const PLASTIC: THREE.MeshPhysicalMaterialParameters = { roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.4 };
 const NORMAL = new THREE.Vector2(0.6, 0.6);
-const GRAIN_PER_METRE = 1; // how many times the wood texture repeats per metre; sim/look.py uses the same number
+const GRAIN_PER_METER = 1; // how many times the wood texture repeats per meter; sim/look.py uses the same number
 
 /** Shows the fallback if anything inside fails, such as a texture that will not load, so the page keeps working. */
 class Safe extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
@@ -41,7 +41,7 @@ function Wood() {
     for (const key of Object.keys(maps) as (keyof typeof maps)[]) {
       const texture = maps[key].clone();
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-      texture.repeat.set(GRAIN_PER_METRE, GRAIN_PER_METRE); // the box's texture coordinates are already in metres
+      texture.repeat.set(GRAIN_PER_METER, GRAIN_PER_METER); // the box's texture coordinates are already in meters
       texture.anisotropy = 16;
       out[key] = texture;
     }
@@ -51,7 +51,7 @@ function Wood() {
   return <meshPhysicalMaterial {...tiled} normalScale={NORMAL} clearcoat={0.35} clearcoatRoughness={0.35} />; // oiled oak: the grain shows through a thin sheen
 }
 
-/** The material for one geom: wood for the table, a finish by name for the arm, coloured plastic otherwise. */
+/** The material for one geom: wood for the table, a finish by name for the arm, colored plastic otherwise. */
 export function Surface({ geom }: { geom: SceneGeom }) {
   const [r, g, b, a] = geom.rgba;
   const finish = (geom.material && FINISH[geom.material]) || PLASTIC;
@@ -138,7 +138,7 @@ export function Lighting({ traced = false, studio = false }: { traced?: boolean;
   );
 }
 
-/** What a camera adds: contact shading, a little glow and blur, and filmic colour. In the studio the backdrop stays even and bright. */
+/** What a camera adds: contact shading, a little glow and blur, and filmic color. In the studio the backdrop stays even and bright. */
 export function Lens({ focus, studio = false }: { focus: [number, number, number]; studio?: boolean }) {
   return (
     <Safe fallback={null}>

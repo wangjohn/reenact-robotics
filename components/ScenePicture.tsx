@@ -31,7 +31,7 @@ export function ScenePicture({ sceneId }: { sceneId: number }) {
   }, [still, sceneId]);
 
   if (still) {
-    // eslint-disable-next-line @next/next/no-img-element -- a picture made in this browser, not a file to optimise
+    // eslint-disable-next-line @next/next/no-img-element -- a picture made in this browser, not a file to optimize
     return <img src={still} alt="" className="size-full object-cover" />;
   }
   if (!turn) return null;

@@ -32,5 +32,5 @@ export async function proxy(request: NextRequest) {
   return NextResponse.next({ request: { headers } });
 }
 
-// Everything except sign-in's own routes (/api/auth) and static files.
-export const config = { matcher: ["/((?!api/auth/|_next/|look/|brand/|welcome/|favicon.ico).*)"] };
+// Everything except sign-in's own routes (/api/auth) and static files, which include the logo and icons.
+export const config = { matcher: ["/((?!api/auth/|_next/|look/|brand/|welcome/|favicon.ico|icon.svg|apple-icon.png|opengraph-image.png).*)"] };

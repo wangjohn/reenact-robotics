@@ -11,7 +11,7 @@
         0.08,
         0.36
       ],
-      "colour": "red"
+      "color": "red"
     },
     {
       "name": "block_b",
@@ -24,7 +24,7 @@
         0.16999999999999998,
         0.41
       ],
-      "colour": "yellow"
+      "color": "yellow"
     },
     {
       "name": "block_c",
@@ -37,7 +37,7 @@
         0.26,
         0.36
       ],
-      "colour": "green"
+      "color": "green"
     },
     {
       "name": "block_d",
@@ -50,7 +50,7 @@
         0.35000000000000003,
         0.41
       ],
-      "colour": "blue"
+      "color": "blue"
     },
     {
       "name": "mat",
@@ -63,7 +63,7 @@
         -0.2,
         0.48
       ],
-      "colour": "grey",
+      "color": "gray",
       "fixed": true
     }
   ]

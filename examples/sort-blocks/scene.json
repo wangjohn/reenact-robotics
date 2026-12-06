@@ -11,7 +11,7 @@
         -0.15,
         0.33
       ],
-      "colour": "red",
+      "color": "red",
       "group": "blocks"
     },
     {
@@ -25,7 +25,7 @@
         -0.04999999999999999,
         0.33
       ],
-      "colour": "blue",
+      "color": "blue",
       "group": "blocks"
     },
     {
@@ -39,7 +39,7 @@
         0.05000000000000002,
         0.33
       ],
-      "colour": "red",
+      "color": "red",
       "group": "blocks"
     },
     {
@@ -53,7 +53,7 @@
         -0.15,
         0.43000000000000005
       ],
-      "colour": "yellow",
+      "color": "yellow",
       "group": "blocks"
     },
     {
@@ -67,7 +67,7 @@
         -0.04999999999999999,
         0.43000000000000005
       ],
-      "colour": "blue",
+      "color": "blue",
       "group": "blocks"
     },
     {
@@ -81,7 +81,7 @@
         0.05000000000000002,
         0.43000000000000005
       ],
-      "colour": "red",
+      "color": "red",
       "group": "blocks"
     },
     {
@@ -96,7 +96,7 @@
         -0.3,
         0.58
       ],
-      "colour": "red",
+      "color": "red",
       "fixed": true
     },
     {
@@ -111,7 +111,7 @@
         0.3,
         0.58
       ],
-      "colour": "blue",
+      "color": "blue",
       "fixed": true
     }
   ]

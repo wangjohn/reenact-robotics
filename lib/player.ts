@@ -18,17 +18,17 @@ export function useSimulationPlayer(simId: number | null, sceneId: number | null
   // With nothing playing, show the scene at rest.
   useEffect(() => {
     if (simId !== null || sceneId === null) return;
-    let cancelled = false;
+    let canceled = false;
     api.scenePose(sceneId).then(
-      (pose) => !cancelled && (poses.current = pose),
-      (e: Error) => !cancelled && setError(e.message),
+      (pose) => !canceled && (poses.current = pose),
+      (e: Error) => !canceled && setError(e.message),
     );
-    return () => void (cancelled = true);
+    return () => void (canceled = true);
   }, [simId, sceneId]);
 
   useEffect(() => {
     if (simId === null) return;
-    let cancelled = false;
+    let canceled = false;
     let frames = new Float32Array(0);
     let stride = 0;
     let fps = 30;
@@ -38,10 +38,10 @@ export function useSimulationPlayer(simId: number | null, sceneId: number | null
     const started = performance.now();
 
     const poll = async () => {
-      while (!cancelled && !finished) {
+      while (!canceled && !finished) {
         try {
           const status = await api.simulation(simId, all.length);
-          if (!cancelled) setSimulation(status);
+          if (!canceled) setSimulation(status);
           stride = status.n_bodies * 7;
           fps = status.fps;
           all = [...all, ...status.events];
@@ -55,7 +55,7 @@ export function useSimulationPlayer(simId: number | null, sceneId: number | null
           }
           finished = status.status !== "running" && frames.length / stride >= status.n_frames;
         } catch (e) {
-          if (!cancelled) setError((e as Error).message);
+          if (!canceled) setError((e as Error).message);
           return;
         }
         if (!finished) await new Promise((resolve) => setTimeout(resolve, 150));
@@ -63,7 +63,7 @@ export function useSimulationPlayer(simId: number | null, sceneId: number | null
     };
 
     const tick = () => {
-      if (cancelled) return;
+      if (canceled) return;
       const have = stride ? frames.length / stride : 0;
       const want = Math.floor(((performance.now() - started) / 1000) * fps * SPEED);
       const index = Math.min(want, have - 1);
@@ -87,7 +87,7 @@ export function useSimulationPlayer(simId: number | null, sceneId: number | null
     setPlaying(true);
     void poll();
     requestAnimationFrame(tick);
-    return () => void (cancelled = true);
+    return () => void (canceled = true);
   }, [simId]);
 
   return { poses, events, simulation: simulation?.id === simId ? simulation : null, playing, error };
