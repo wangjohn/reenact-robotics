@@ -52,7 +52,7 @@ def _spent(s, *where) -> float:
 
 def _limit(s, org: str | None) -> float:
     own = s.get(db.Budget, org) if org else None
-    return own.dollars if own else float(os.environ.get("ORG_BUDGET_USD") or 3)
+    return own.dollars if own else float(os.environ.get("ORG_BUDGET_USD") or 10)
 
 
 def summary() -> dict:
@@ -69,7 +69,7 @@ def check() -> None:
         raise OverBudget(f"Your organization has used its ${mine['limit']:.2f} of teaching for this month. "
                          "It starts again on the 1st. Skills you already have still run.")
     with db.SessionLocal() as s:
-        if _spent(s) >= float(os.environ.get("SITE_BUDGET_USD") or 30):
+        if _spent(s) >= float(os.environ.get("SITE_BUDGET_USD") or 150):
             raise OverBudget("Reenact has reached its limit for this month, so teaching is paused until the 1st. Skills you already have still run.")
 
 
@@ -83,7 +83,7 @@ def main(args: list[str]) -> None:
         orgs = {*s.scalars(select(db.Usage.org).distinct()), *s.scalars(select(db.Budget.org)), *names}
         for org in sorted(orgs, key=str):
             print(f"{org}  {names.get(org, '')}  ${_spent(s, db.Usage.org == org):.2f} of ${_limit(s, org):.2f} this month")
-        print(f"Everyone: ${_spent(s):.2f} of ${float(os.environ.get('SITE_BUDGET_USD') or 30):.2f} this month")
+        print(f"Everyone: ${_spent(s):.2f} of ${float(os.environ.get('SITE_BUDGET_USD') or 150):.2f} this month")
 
 
 if __name__ == "__main__":
