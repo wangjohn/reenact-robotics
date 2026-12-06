@@ -20,6 +20,7 @@ Read [README.md](README.md) for the code layout and how to run both servers, and
 
 - `make check` passes.
 - New behaviour has a test.
+- A change to a table in `backend/reenact/db.py` comes with a migration: `make migration m="what changed"`.
 - The pull request says what changed, what was run, and anything that was not tested.
 
 ## Rules that must hold

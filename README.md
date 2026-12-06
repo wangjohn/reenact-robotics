@@ -26,8 +26,9 @@ Teaching needs `ANTHROPIC_API_KEY` in your shell (`REENACT_ROBOTICS_CLAUDE_API_K
 Without an API key, everything except teaching works. Open any of the five skills, run it, shuffle
 the scene, replay saved runs, or run the stress test.
 
-If you have an older `backend/data/reenact.db`, delete it. The schema changed, and the next start
-rebuilds it with the examples.
+Changes to the tables are applied when the backend starts (the migrations in
+`backend/reenact/migrations`). If your `backend/data/reenact.db` is from before migrations were
+added and the backend fails on it, delete it once. The next start rebuilds it with the examples.
 
 To build the backend as a container: `docker build -f backend/Dockerfile -t reenact-backend .`
 
@@ -50,6 +51,7 @@ backend/reenact/
   agent/        the teaching loop, its tools, and the recovery call
   service.py    scenes, skills, runs
   db.py         storage (SQLite or Postgres)
+  migrations/   one file per change to the tables, applied on start
   api.py        HTTP API
   viewer.py     scene data for the browser
 backend/tests/  tests
