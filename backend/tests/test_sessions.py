@@ -106,7 +106,8 @@ def test_another_server_carries_a_session_on_after_its_server_dies(client, claud
     """The first server dies while the session waits on a question. The next one redoes that step from the
     last checkpoint: the same question is still open, the teacher answers it, and the session finishes."""
     question = {"question": "Which block goes first?", "suggested_answers": ["Red", "Blue"]}
-    seen = claude(use("look_at_scene"), use("ask_teacher", ask_teacher=question), use("ask_teacher", ask_teacher=question), say("Not enough to go on."))
+    asks = [use("ask_teacher", ask_teacher=question)] * 3
+    seen = claude(use("look_at_scene"), *asks, say("Not enough to go on."))
     session = client.post("/api/sessions", data={"prompt": "Stack them.", "scene_id": scene_id(client)}).json()
     asked = wait_until(client, session["id"], lambda state: state["question"])["question"]
 
@@ -118,14 +119,17 @@ def test_another_server_carries_a_session_on_after_its_server_dies(client, claud
 
     assert wait_until(client, session["id"], lambda state: len(seen) == 3)["question"] == asked  # same question, same clock
     assert seen[2] == seen[1]  # the new server sent Claude the conversation as it stood at the checkpoint
+
+    loop.release()  # a clean shutdown hands the session over at once, without waiting for the lease to run out
+    while session["id"] in loop.running:
+        time.sleep(0.01)
+    loop.tend()
+    assert wait_until(client, session["id"], lambda state: len(seen) == 4)["question"] == asked
+
     assert client.post(f"/api/sessions/{session['id']}/answer", json={"text": "Red"}).json() == {"ok": True}
     state = wait_until(client, session["id"])
-    assert state["status"] == "declined" and "The teacher answered: Red" in str(seen[3])
+    assert state["status"] == "declined" and "The teacher answered: Red" in str(seen[4])
     assert [e["text"] for e in state["log"] if e["kind"] in ("tool", "question")] == ["Looking at the scene", "Asking you a question", "Which block goes first?"]
-
-    loop.release()  # a server shutting down leaves nothing behind for others to wait on
-    loop.tend()
-    assert session["id"] not in loop.running
 
 
 def test_stop_ends_a_session_that_is_waiting_on_a_question(client, claude):

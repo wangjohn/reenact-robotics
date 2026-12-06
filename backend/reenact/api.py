@@ -7,7 +7,6 @@ import random
 import shutil
 import threading
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
 from functools import lru_cache
 
 import jwt
@@ -270,7 +269,7 @@ def create_session(
     spend.check()
     with db.SessionLocal() as s:
         row = db.Session(prompt=prompt, correction=correction, scene_id=scene_id, base_skill_id=skill_id,
-                         worker=agent.WORKER, heartbeat_at=datetime.now(UTC),
+                         worker=agent.WORKER, heartbeat_at=db._now(),
                          protocol=protocol.file.read().decode("utf-8", "replace") if protocol else None)
         if scene_id:
             service.get(s, db.Scene, scene_id, "scene")

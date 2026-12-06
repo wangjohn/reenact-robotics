@@ -14,11 +14,12 @@ import contextlib
 import contextvars
 import hashlib
 import json
+import logging
 import threading
 import time
 import uuid
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import anthropic
 from pydantic import BaseModel, ValidationError
@@ -311,13 +312,10 @@ class AgentSession:
         return "\n\n".join(p for p in parts if p)
 
     def run(self) -> None:
-        with contextlib.suppress(Lost):  # another server has the session now, so leave without a word
-            self._run()
-        running.discard(self.id)
-
-    def _run(self) -> None:
         try:
             self._loop()
+        except Lost:  # another server has the session now, so leave without a word
+            pass
         except Stopped:
             self.log("done", "Stopped")
             self._update(status="stopped")
@@ -336,7 +334,8 @@ class AgentSession:
             message = str(error)
             if "api_key" in message or "auth_token" in message or "credentials" in message.lower():
                 message = "The server has no Anthropic credentials. Set ANTHROPIC_API_KEY."
-            self._fail(message)
+            with contextlib.suppress(Lost):
+                self._fail(message)
 
     def _fail(self, message: str) -> None:
         self.log("error", message)
@@ -383,8 +382,8 @@ class AgentSession:
                 messages.append({"role": "user", "content": [_text(f"Note from the teacher: {text}") for text in notes]})
                 continue
             if not calls:
-                self._checkpoint(messages)
                 self._finish(last_note)
+                self._checkpoint(messages)  # for the record
                 return
             results = []
             for call in calls:
@@ -462,26 +461,37 @@ class AgentSession:
 
         with self.row() as row:
             row.log = row.log[: row.state.get("n_log", 0)]
-            return load(row.transcript)
+            transcript = row.transcript
+        return load(transcript)
 
 
 def start_session(session_id: int) -> None:
     running.add(session_id)
     # The thread works for the same organization as whoever started it.
     work = contextvars.copy_context()
-    threading.Thread(target=work.run, args=(AgentSession(session_id).run,), daemon=True, name=f"session-{session_id}").start()
+    threading.Thread(target=work.run, args=(_run, session_id), daemon=True, name=f"session-{session_id}").start()
+
+
+def _run(session_id: int) -> None:
+    try:
+        AgentSession(session_id).run()
+    finally:
+        running.discard(session_id)  # so this server stops vouching for it, and the lease runs out if it is still open
 
 
 def tend() -> None:
     """One round of the lease: say this server's sessions are alive, and take over any whose server has gone quiet."""
-    now = db._now()
+    now = datetime.now(UTC)
     table = db.Session
     abandoned = (table.status == "working") & or_(table.heartbeat_at.is_(None), table.heartbeat_at < now - timedelta(seconds=STALE))
+    taken = []
     with db.SessionLocal() as s:
-        s.execute(update(table).where(table.worker == WORKER, table.status == "working").values(heartbeat_at=now))
-        # The update only lands for one server, so two that see the same abandoned session cannot both take it.
-        taken = [(id, org) for id, org in s.execute(select(table.id, table.org).where(abandoned)).all() if id not in running
-                 and s.execute(update(table).where(table.id == id, abandoned).values(worker=WORKER, heartbeat_at=now)).rowcount]
+        # Only sessions with a live thread here: one whose thread died must let its lease run out.
+        s.execute(update(table).where(table.id.in_(list(running)), table.worker == WORKER).values(heartbeat_at=now))
+        for session_id, org in s.execute(select(table.id, table.org).where(abandoned)).all():
+            # The update only lands for one server, so two that see the same abandoned session cannot both take it.
+            if session_id not in running and s.execute(update(table).where(table.id == session_id, abandoned).values(worker=WORKER, heartbeat_at=now)).rowcount:
+                taken.append((session_id, org))
         s.commit()
     for session_id, org in taken:
         db.current_org.set(org)
@@ -491,8 +501,10 @@ def tend() -> None:
 def keep_sessions_alive() -> None:
     """Runs in its own thread for as long as the server does."""
     while True:
-        with contextlib.suppress(Exception):  # a database hiccup must not end the heartbeat; the next round tries again
+        try:
             tend()
+        except Exception:  # a database hiccup must not end the heartbeat; the next round tries again
+            logging.getLogger(__name__).exception("Could not renew the teaching sessions' lease")
         time.sleep(HEARTBEAT)
 
 
