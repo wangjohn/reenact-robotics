@@ -138,9 +138,16 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
     assert "first frame:\nplate is further left" in seen[4]["content"][0]["content"][-1]["text"]  # Claude is told, so it can fix the scene
     assert any("Note from the teacher: The plate is further left." in str(message) for message in seen)
     assert seen[2]["content"][0]["is_error"] and "ghost" in str(seen[2])  # the bad skill came back as an error to fix
-    details = str([e["detail"] for e in state["log"] if e["kind"] == "tool"])
-    assert "1 of 1 goals met (run" in details and ", matches the video's last frame" in details
-    assert "2 things, does not match the video's first frame" in details and "2 things, could not be checked against the video" in details
+    tools = [e for e in state["log"] if e["kind"] == "tool"]
+    first_build, second_build = [e for e in tools if e["tool"] == "build_scene"]
+    # What the progress page draws from: the check beside each scene and run, the run to replay, and how long it all took.
+    assert "check" not in first_build and second_build["detail"] == "2 things"
+    assert second_build["check"].items() >= {"moment": "start", "matches": False, "differences": "plate is further left"}.items()
+    run = tools[-1]
+    assert run["detail"] == "1 of 1 goals met" and run["passed"] and run["check"]["matches"]
+    assert client.get(f"/api/simulations/{run['simulation_id']}").json()["kind"] == "verification"
+    assert client.get(f"/api/sessions/{session['id']}/images/{run['check']['frame']}").status_code == 200
+    assert state["elapsed"] == round(state["log"][-1]["t"])
 
 
 def test_a_video_that_shows_no_task_ends_with_claudes_explanation(client, monkeypatch, tmp_path):

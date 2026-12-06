@@ -142,6 +142,7 @@ class LiveRun:
     world: World
     events: list[dict] = field(default_factory=list)
     stop: threading.Event = field(default_factory=threading.Event)
+    thread: threading.Thread | None = None
 
 
 live_runs: dict[int, LiveRun] = {}
@@ -202,11 +203,18 @@ def start_simulation(
             live_runs.pop(sim_id, None)
 
     # The thread works for the same organization as the request, so a recovery Claude chooses is counted as its spending.
-    thread = threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True, name=f"simulation-{sim_id}")
+    live.thread = thread = threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True, name=f"simulation-{sim_id}")
     thread.start()
     if wait:
         thread.join()
     return sim_id
+
+
+def wait_for_simulation(sim_id: int) -> None:
+    """Returns when the run has ended and is saved."""
+    live = live_runs.get(sim_id)
+    if live and live.thread:
+        live.thread.join()
 
 
 def simulation_status(sim_id: int, after_event: int = 0) -> dict:
