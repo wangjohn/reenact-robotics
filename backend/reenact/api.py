@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from . import db, service, viewer
+from . import db, service, spend, viewer
 from .agent import loop as agent
 from .runtime.executor import policy_recover
 from .runtime.skill import RECOVERIES, RECOVERY_LABELS
@@ -75,6 +75,17 @@ def not_found(_: Request, error: service.NotFound) -> JSONResponse:
 @app.exception_handler(service.Invalid)
 def invalid(_: Request, error: service.Invalid) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, status_code=422)
+
+
+@app.exception_handler(spend.OverBudget)
+def over_budget(_: Request, error: spend.OverBudget) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, status_code=402)
+
+
+@app.get("/api/spend")
+def get_spend() -> dict:
+    """What this organization has spent on teaching this month, and its limit, in dollars."""
+    return spend.summary()
 
 
 @app.get("/api/health")
@@ -253,6 +264,7 @@ def create_session(
 ) -> dict:
     """Start teaching. Without a scene, Claude builds one from the video. With skill_id and
     correction, reopen an existing skill for a change."""
+    spend.check()
     with db.SessionLocal() as s:
         row = db.Session(prompt=prompt, correction=correction, scene_id=scene_id, base_skill_id=skill_id,
                          protocol=protocol.file.read().decode("utf-8", "replace") if protocol else None)
