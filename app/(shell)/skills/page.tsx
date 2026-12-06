@@ -24,6 +24,7 @@ export default function SkillsPage() {
         </ButtonLink>
       </div>
       {skills.error && <ErrorNote>{skills.error}</ErrorNote>}
+      {skills.data?.length === 0 && <p className="text-sm text-muted">No skills yet. Teach the first one.</p>}
       {alone ? <SkillCard skill={alone} large /> : mine.length > 0 && <div className={GRID}>{mine.map((skill, i) => <SkillCard key={skill.id} skill={skill} delay={i * 60} />)}</div>}
       {examples.length > 0 && examples[0] !== alone && (
         <section className="flex flex-col gap-3">

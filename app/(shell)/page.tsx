@@ -18,17 +18,17 @@ const STEPS = [
 /** Home: the robot, and the last skill you taught it. Before the first skill, how to teach one. */
 export default function HomePage() {
   const skills = useLoad(api.skills, []);
-  const scenes = useLoad(api.scenes, []);
   if (skills.error) {
     return (
-      <main className="mx-auto w-full max-w-5xl px-6 py-10">
+      <main className="mx-auto flex w-full max-w-5xl flex-col items-start gap-4 px-6 py-10">
         <ErrorNote>{skills.error}</ErrorNote>
+        <ButtonLink href="/teach">Teach a skill</ButtonLink>
       </main>
     );
   }
   if (!skills.data) return null;
   const latest = skills.data.findLast((skill) => skill.session_id !== null); // examples are not yours
-  return latest ? <Latest key={latest.id} skill={latest} /> : <FirstVisit sceneId={scenes.data?.[0]?.id ?? null} />;
+  return latest ? <Latest key={latest.id} skill={latest} /> : <FirstVisit />;
 }
 
 function Latest({ skill }: { skill: Skill }) {
@@ -72,7 +72,9 @@ function Latest({ skill }: { skill: Skill }) {
   );
 }
 
-function FirstVisit({ sceneId }: { sceneId: number | null }) {
+function FirstVisit() {
+  const scenes = useLoad(api.scenes, []);
+  const sceneId = scenes.data?.[0]?.id ?? null;
   const { poses } = useSimulationPlayer(null, sceneId);
   return (
     <main className="mx-auto flex w-full max-w-5xl animate-rise flex-col gap-6 px-6 py-10">
