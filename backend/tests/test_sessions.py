@@ -239,7 +239,7 @@ def test_a_failed_call_to_claude_ends_the_session_with_a_reason(client, claude, 
     claude(reply)
     session = client.post("/api/sessions", data={"prompt": "Do it."}).json()
     state = wait_until(client, session["id"])
-    assert state["status"] == "error" and state["log"][-1] == {"id": state["n_log"], "kind": "error", "text": shown}
+    assert state["status"] == "error" and state["log"][-1].items() >= {"id": state["n_log"], "kind": "error", "text": shown}.items()
     assert session["id"] not in loop.running
 
 

@@ -16,6 +16,7 @@ export default defineConfig({
         "lib/auth.ts": { lines: 95, branches: 70 }, // who may join, and what a token says
         "lib/api.ts": { lines: 100, branches: 100 }, // every call the browser makes to the backend
         "lib/describe.ts": { lines: 100, branches: 90 }, // the words shown for steps and run events
+        "lib/progress.ts": { lines: 100, branches: 90 }, // what the progress page says is happening
       },
     },
   },

@@ -237,12 +237,14 @@ def stress(request: StressRequest) -> dict:
 
 
 def _session_json(row: db.Session, after: int = 0) -> dict:
+    # Seconds of work so far. Once the session ends, the time of its last log line.
+    elapsed = agent.since_start(row) if row.status == "working" else row.log[-1].get("t", 0) if row.log else 0
     return {
         "id": row.id, "status": row.status, "prompt": row.prompt, "correction": row.correction,
         "video_name": row.video_name, "has_video": bool(row.video_path), "has_protocol": bool(row.protocol),
         "scene_id": row.scene_id, "skill_id": row.skill_id, "keyframes": row.keyframes,
         "log": row.log[after:], "n_log": len(row.log), "question": row.question if row.status == "working" else None,
-        "created_at": row.created_at.isoformat(),
+        "created_at": row.created_at.isoformat(), "elapsed": round(elapsed),
     }
 
 
