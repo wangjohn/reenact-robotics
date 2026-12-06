@@ -2,14 +2,16 @@
 Claude's replies are scripted, so every tool and route runs for real."""
 
 import time
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import anthropic
 import httpx
 import pytest
-from conftest import Block, Reply
+from conftest import Block, Reply, Tokens
 from test_frames import make_video
 
+from reenact import db, spend
 from reenact.agent import loop
 from reenact.runtime.executor import RecoverRequest
 from reenact.runtime.reference import example
@@ -209,7 +211,8 @@ def test_claude_chooses_a_recovery_from_the_fixed_list(monkeypatch):
 
     def parse(**request):
         asked.append(request)
-        return SimpleNamespace(stop_reason="end_turn", parsed_output=loop._Decision(recovery="retry", reason="It only slipped."))
+        return SimpleNamespace(stop_reason="end_turn", parsed_output=loop._Decision(recovery="retry", reason="It only slipped."),
+                               model="scripted", usage=Tokens())
 
     monkeypatch.setattr(loop, "client", lambda: SimpleNamespace(messages=SimpleNamespace(parse=parse)))
     assert loop.claude_recover(recover_request()) == {"recovery": "retry", "reason": "It only slipped.", "source": "claude"}
@@ -228,3 +231,53 @@ def test_a_run_falls_back_to_the_fixed_policy_when_claude_cannot_choose(monkeypa
     decision = loop.claude_recover(recover_request())
     assert decision["recovery"] == "return_and_skip" and decision["source"] == "policy" and "used the fixed policy" in decision["reason"]
     assert loop.claude_recover(recover_request(item=None))["recovery"] == "stop"
+
+
+def test_teaching_pauses_when_the_months_money_is_spent(client, claude, monkeypatch, capsys):
+    before = client.get("/api/spend").json()["spent"]
+    costly = Reply(content=[Block(type="tool_use", id="1", name="look_at_scene")], usage=Tokens(input_tokens=1000, output_tokens=1000))  # 3 cents
+
+    # A session that has started may finish a little over the limit. After it, nothing new starts.
+    monkeypatch.setenv("ORG_BUDGET_USD", str(before + 0.02))
+    claude(costly, say("That is all I can do."))
+    session = client.post("/api/sessions", data={"prompt": "Stack them.", "scene_id": scene_id(client)}).json()
+    assert wait_until(client, session["id"])["status"] == "declined"  # Claude's own ending, not a cut-off
+    state = client.get("/api/spend").json()
+    assert state["spent"] == pytest.approx(before + 0.03) and "Your organization has used its" in state["paused"]
+    refused = client.post("/api/sessions", data={"prompt": "Again."})
+    assert refused.status_code == 402 and refused.json()["detail"] == state["paused"]
+    assert "This month's limit is reached" in loop.claude_recover(recover_request())["reason"]  # a run carries on without Claude
+
+    # A session that goes far over is stopped, and says why.
+    monkeypatch.setenv("ORG_BUDGET_USD", str(before + 0.04))
+    monkeypatch.setattr(spend, "GRACE", 0.01)
+    claude(costly, say("Never reached."))
+    session = client.post("/api/sessions", data={"prompt": "Stack them.", "scene_id": scene_id(client)}).json()
+    state = wait_until(client, session["id"])
+    assert state["status"] == "stopped" and "Your organization has used its" in state["log"][-1]["text"]
+
+    # The limit for everyone pauses an organization that has money left. Last month's spending does not count.
+    monkeypatch.setenv("ORG_BUDGET_USD", "1000")
+    monkeypatch.setenv("SITE_BUDGET_USD", "0.01")
+    assert "Reenact has reached its limit" in client.post("/api/sessions", data={"prompt": "Again."}).json()["detail"]
+    assert "Reenact has reached its limit" in client.get("/api/spend").json()["paused"]
+    monkeypatch.setenv("SITE_BUDGET_USD", "not a number")  # a mistyped setting falls back to the usual limit
+    with db.SessionLocal() as s:
+        s.add(db.Usage(model="scripted", tokens={}, dollars=5000, created_at=datetime.now(UTC) - timedelta(days=32)))
+        s.commit()
+    assert client.get("/api/spend").json() == {"spent": pytest.approx(before + 0.06), "limit": 1000, "paused": None}
+
+    # One organization can be given a different limit from the command line.
+    spend.main(["acme", "20"])
+    assert "acme    $0.00 of $20.00 this month" in capsys.readouterr().out
+    token = db.current_org.set("acme")
+    assert spend.summary() == {"spent": 0, "limit": 20, "paused": None}
+    db.current_org.reset(token)
+    with pytest.raises(SystemExit):
+        spend.main(["acme"])
+
+
+def test_a_reply_another_model_finished_is_priced_per_attempt():
+    declined = SimpleNamespace(model="claude-opus-5-5", input_tokens=1_000_000, output_tokens=0)
+    served = SimpleNamespace(model="claude-opus-4-8", input_tokens=0, output_tokens=1_000_000)
+    assert spend.cost(SimpleNamespace(model="claude-opus-4-8", usage=SimpleNamespace(iterations=[declined, served]))) == 4 + 25

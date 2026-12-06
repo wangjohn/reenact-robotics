@@ -62,6 +62,9 @@ For GitHub and Google sign-in, set each OAuth app's callback to
 Run these on the server in `~/reenact/deploy`.
 
 - Logs: `docker compose logs -f backend` (or `web`, `caddy`, `db`).
+- Spending: `docker compose exec backend uv run --no-dev --no-sync python -m reenact.spend` lists what each
+  organization spent on Claude this month. Add `ORGANIZATION_ID DOLLARS` to give one its own monthly limit.
+  `ORG_BUDGET_USD` and `SITE_BUDGET_USD` in `deploy/.env` change the usual limit and the limit for everyone.
 - After changing `.env`: `docker compose up -d`.
 - Back up the database: `docker compose exec -T db pg_dump -U reenact reenact > ~/backup.sql`. Keep files
   of your own outside `~/reenact`: a deploy deletes anything there that is not in the repository,

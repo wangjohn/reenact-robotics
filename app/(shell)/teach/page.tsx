@@ -26,6 +26,7 @@ export default function ShowPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scenes = useLoad(api.scenes, []);
+  const paused = useLoad(api.spend, []).data?.paused; // said before a video is uploaded, not after
 
   const onFiles = (files: FileList | null) => {
     for (const file of Array.from(files ?? [])) {
@@ -58,6 +59,7 @@ export default function ShowPage() {
         <p className="mt-1 text-sm text-muted">Give the robot a video of a task on a table and say what you want. Reenact builds the scene, asks about anything unclear, and tests the skill in simulation.</p>
       </div>
 
+      {paused && <p className="rounded-control bg-second-soft px-3 py-2 text-sm text-second-ink">{paused}</p>}
       <Card className="flex flex-col gap-4 p-5">
         <label
           onDragOver={(e) => e.preventDefault()}
@@ -120,7 +122,7 @@ export default function ShowPage() {
         </label>
 
         <div className="flex items-center gap-3">
-          <Button variant="primary" className="ml-auto" disabled={busy || (!prompt.trim() && !video)} onClick={() => void teach()}>
+          <Button variant="primary" className="ml-auto" disabled={busy || !!paused || (!prompt.trim() && !video)} onClick={() => void teach()}>
             {busy ? "Starting…" : "Teach"}
           </Button>
         </div>

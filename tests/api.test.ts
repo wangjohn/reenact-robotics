@@ -40,6 +40,7 @@ test("calls go to the backend's routes with the right method and body", async ()
     ["POST /api/sessions/3/answer", () => api.answer(3, "Red"), "POST", { text: "Red" }],
     ["POST /api/sessions/3/note", () => api.note(3, "Slower"), "POST", { text: "Slower" }],
     ["POST /api/sessions/3/stop", () => api.stopSession(3), "POST"],
+    ["GET /api/spend", api.spend, "GET"],
   ];
   for (const [route, call, , body] of calls) {
     reply({ ok: true });

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 import anthropic
 from pydantic import BaseModel, ValidationError
 
-from .. import db, service
+from .. import db, service, spend
 from ..runtime.executor import RecoverRequest, policy_recover
 from ..runtime.skill import RECOVERIES, RECOVERY_LABELS, Recovery, SkillInput, skill_markdown
 from ..sim.driver import REFERENCE
@@ -132,11 +132,6 @@ class AgentSession:
         """Pictures of the world from each camera. Empty when the server has no OpenGL."""
         return [image for image in (render(world, camera) for camera in CAMERAS) if image is not None]
 
-    def record_usage(self, response) -> None:
-        """Tokens per call to Claude, to work out what a session cost."""
-        with (self.dir / "usage.jsonl").open("a") as out:
-            out.write(json.dumps({"model": response.model, **response.usage.model_dump(exclude_none=True)}) + "\n")
-
     def check_against_video(self, moment: str, world: World, views: list) -> tuple[list[dict], str]:
         """Has a second Claude, which sees only the pictures, judge whether the simulated table matches
         the video's first ("start") or last ("end") frame. Returns (content for Claude, words to add to the log line)."""
@@ -147,6 +142,7 @@ class AgentSession:
         try:
             _, frame = frames.frame_at(self.video, 0 if moment == "start" else float("inf"))
             pictures = [_text(f"The {which} frame of the video:"), _image(frame)]
+            spend.check(spend.GRACE)
             response = client().messages.parse(
                 model=MODEL,
                 max_tokens=4000,
@@ -156,7 +152,7 @@ class AgentSession:
                 messages=[{"role": "user", "content": [_text({"things": world.describe()}), _text("The simulation, from the front and from above:"),
                                                        *map(_image, views), *pictures]}],
             )
-            self.record_usage(response)
+            spend.record(response)
             check = self.video_checks[moment] = response.parsed_output.model_dump()
         except Exception:  # noqa: BLE001 - the check is a second opinion; teaching goes on without it
             return [], ", could not be checked against the video"
@@ -283,6 +279,9 @@ class AgentSession:
         except Stopped:
             self.log("done", "Stopped")
             self._update(status="stopped")
+        except spend.OverBudget as error:
+            self.log("error", str(error))
+            self._update(status="stopped")
         except anthropic.AuthenticationError:
             self._fail("The server has no valid Anthropic credentials.")
         except anthropic.RateLimitError:
@@ -309,6 +308,7 @@ class AgentSession:
         for _ in range(MAX_TURNS):
             if self.live.stop.is_set():
                 raise Stopped
+            spend.check(spend.GRACE)  # a session that has started may finish, unless it goes far over
             response = api.beta.messages.create(
                 model=MODEL,
                 max_tokens=16000,
@@ -323,7 +323,7 @@ class AgentSession:
                 messages=messages,
             )
             messages.append({"role": "assistant", "content": response.content})
-            self.record_usage(response)
+            spend.record(response)
             last_note = None
             for block in response.content:
                 if block.type == "thinking" and block.thinking:
@@ -419,6 +419,7 @@ def claude_recover(request: RecoverRequest) -> dict:
             f"Sensor state:\n{json.dumps(request.state)}",
             "Allowed recoveries:\n" + "\n".join(f"- {r}: {RECOVERY_LABELS[r]}" for r in RECOVERIES),
         ])
+        spend.check()
         response = client().messages.parse(
             model=MODEL,
             max_tokens=4000,
@@ -427,9 +428,11 @@ def claude_recover(request: RecoverRequest) -> dict:
             output_format=_Decision,
             messages=[{"role": "user", "content": prompt}],
         )
+        spend.record(response)
         if response.stop_reason == "refusal" or response.parsed_output is None:
             raise RuntimeError("no usable recovery")
         return {**response.parsed_output.model_dump(), "source": "claude"}
-    except Exception:  # noqa: BLE001 - a run must never die because Claude was unreachable
+    except Exception as error:  # noqa: BLE001 - a run must never die because Claude was unreachable
         fallback = policy_recover(request)
-        return {**fallback, "reason": f"{fallback['reason']} (Claude could not be reached; used the fixed policy.)"}
+        why = "This month's limit is reached" if isinstance(error, spend.OverBudget) else "Reenact could not be reached"
+        return {**fallback, "reason": f"{fallback['reason']} ({why}; used the fixed policy.)"}
