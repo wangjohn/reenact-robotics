@@ -77,7 +77,7 @@ class _Match(BaseModel):
     differences: str
 
 
-ToolResult = tuple[list[dict], str, str | None]
+ToolResult = tuple[list[dict], str, dict]
 
 
 class Stopped(Exception):
@@ -86,6 +86,12 @@ class Stopped(Exception):
 
 class Lost(Exception):
     """Another server has taken this session over, so this one must leave it alone."""
+
+
+def since_start(row: db.Session) -> float:
+    """Seconds since the session began, from its row, so any server tells the same time."""
+    created = row.created_at if row.created_at.tzinfo else row.created_at.replace(tzinfo=UTC)  # SQLite drops the zone
+    return round((datetime.now(UTC) - created).total_seconds(), 1)
 
 
 class AgentSession:
@@ -105,6 +111,7 @@ class AgentSession:
         self.images = state.get("images", 0)
         self.notes_read = 0  # how much of the inbox this step has used; the checkpoint clears that much
         self.answer_read = False
+        self.entry = 0  # the log line of the tool that is running
 
     # --- the row: the log the teacher watches, and what the teacher sends -------------
 
@@ -123,7 +130,8 @@ class AgentSession:
 
     def log(self, kind: str, text: str, **extra) -> int:
         with self.row() as row:
-            entry = {"id": len(row.log) + 1, "kind": kind, "text": text, "at": round(time.time(), 1), **extra}
+            # t: seconds since teaching started, so the page can say how long each stage took
+            entry = {"id": len(row.log) + 1, "kind": kind, "text": text, "t": since_start(row), **extra}
             row.log = [*row.log, entry]
             return entry["id"]
 
@@ -149,6 +157,9 @@ class AgentSession:
         image.convert("RGB").save(self.dir / name, "JPEG", quality=82)
         return name
 
+    def picture(self, views: list) -> dict:
+        return {"image": self.save_image(views[0])} if views else {}
+
     def scene(self) -> SceneSpec:
         if not self.scene_id:
             raise ToolError("There is no scene yet. Call build_scene first.")
@@ -159,12 +170,12 @@ class AgentSession:
         """Pictures of the world from each camera. Empty when the server has no OpenGL."""
         return [image for image in (render(world, camera) for camera in CAMERAS) if image is not None]
 
-    def check_against_video(self, moment: str, world: World, views: list) -> tuple[list[dict], str]:
+    def check_against_video(self, moment: str, world: World, views: list) -> tuple[list[dict], dict]:
         """Has a second Claude, which sees only the pictures, judge whether the simulated table matches
-        the video's first ("start") or last ("end") frame. Returns (content for Claude, words to add to the log line)."""
+        the video's first ("start") or last ("end") frame. Returns (content for Claude, what to add to the log line)."""
         self.video_checks.pop(moment, None)
         if not self.video or not views:
-            return [], ""
+            return [], {}
         which = "first" if moment == "start" else "last"
         try:
             _, frame = frames.frame_at(self.video, 0 if moment == "start" else float("inf"))
@@ -182,13 +193,14 @@ class AgentSession:
             spend.record(response, self.id)
             check = self.video_checks[moment] = response.parsed_output.model_dump()
         except Exception:  # noqa: BLE001 - the check is a second opinion; teaching goes on without it
-            return [], ", could not be checked against the video"
+            return [], {}
         verdict = f"matches the video's {which} frame" if check["matches"] else f"does not match the video's {which} frame:\n{check['differences']}"
-        return [*pictures, _text(f"A separate check found that the simulation {verdict}")], f", {verdict}"
+        # The page shows the video's frame beside the simulation's picture.
+        return [*pictures, _text(f"A separate check found that the simulation {verdict}")], {"check": {**check, "moment": moment, "frame": self.save_image(frame)}}
 
     # --- tools -------------------------------------------------------------------
 
-    # Each tool returns (content for Claude, a short summary for the log, an image name for the log).
+    # Each tool returns (content for Claude, a short summary for the log, more fields for the log line such as its picture).
 
     def run_tool(self, name: str, args: dict) -> ToolResult:
         if name not in TOOL_LABELS:
@@ -205,7 +217,7 @@ class AgentSession:
         content = [_text("The whole video at evenly spaced moments, each with its time in the corner:"), _image(overview),
                    _text("Keyframes, at the still moments between movements:"),
                    *[block for t, image in picked for block in (_text(f"t = {t:.1f} s"), _image(image))]]
-        return content, f"{len(picked)} keyframes", self.save_image(overview)
+        return content, f"{len(picked)} frames", {"image": self.save_image(overview)}
 
     def tool_look_at_frame(self, args: dict) -> ToolResult:
         if not self.video:
@@ -213,7 +225,7 @@ class AgentSession:
         start = float(args["time_s"])
         if args.get("end_s") is None:
             t, image = frames.frame_at(self.video, start)
-            return [_text(f"t = {t:.1f} s"), _image(image)], f"t = {t:.1f} s", self.save_image(image)
+            return [_text(f"t = {t:.1f} s"), _image(image)], f"{t:.1f} seconds in", {"image": self.save_image(image)}
         end = float(args["end_s"])
         if end <= start:
             raise ToolError("end_s must be after time_s.")
@@ -221,12 +233,12 @@ class AgentSession:
         span = f"{moments[0][0]:.1f} s to {moments[-1][0]:.1f} s"
         grid = frames.sheet(moments, frames.GRID_EDGE, 4)
         said = f"{len(moments)} moments from {span}, each with its time in the corner" if len(moments) > 1 else f"Only one frame there, at {moments[0][0]:.1f} s"
-        return [_text(f"{said}:"), _image(grid)], span, self.save_image(grid)
+        return [_text(f"{said}:"), _image(grid)], span, {"image": self.save_image(grid)}
 
     def tool_read_document(self, args: dict) -> ToolResult:
         if not self.protocol:
             raise ToolError("No written protocol was uploaded.")
-        return [_text(self.protocol)], f"{len(self.protocol)} characters", None
+        return [_text(self.protocol)], f"{len(self.protocol)} characters", {}
 
     def tool_build_scene(self, args: dict) -> ToolResult:
         try:
@@ -238,14 +250,14 @@ class AgentSession:
         self._update(scene_id=self.scene_id)
         views = self.views(world)
         self.video_checks = {}  # the old scene's checks say nothing about this one
-        check, verdict = self.check_against_video("start", world, views)
+        check, checked = self.check_against_video("start", world, views)
         again = " The skill was written for the old scene: call write_skill again." if self.skill_id else ""
         content = [_text(f"Built.{again} The scene from the front and from above:"), *map(_image, views), *check]
-        return content, f"{len(scene.things)} things{verdict}", self.save_image(views[0]) if views else None
+        return content, f"{len(scene.things)} things", {**self.picture(views), **checked}
 
     def tool_look_at_scene(self, args: dict) -> ToolResult:
         world = World(self.scene())
-        return [_text({"things": world.describe(), "driver": REFERENCE}), *map(_image, self.views(world))], f"{len(world.scene.things)} things", None
+        return [_text({"things": world.describe(), "driver": REFERENCE}), *map(_image, self.views(world))], f"{len(world.scene.things)} things", {}
 
     def tool_ask_teacher(self, args: dict) -> ToolResult:
         asking = {"question": str(args["question"]), "suggestions": [str(a) for a in args.get("suggested_answers", [])]}
@@ -264,10 +276,10 @@ class AgentSession:
                     # The question stays open. A later answer reaches Claude the way a note does.
                     row.question = {**row.question, "assumed": True}
                     return [_text(f"No answer after {ANSWER_WAIT // 60} minutes. Carry on with your best guess and say in the skill's Clarifications that it is an assumption. "
-                                  "If the teacher answers later it arrives as a note from the teacher.")], "No answer yet, carrying on with a best guess", None
+                                  "If the teacher answers later it arrives as a note from the teacher.")], "No answer yet, carrying on with a best guess", {}
             time.sleep(POLL)
         self.log("question", asking["question"], detail=answer)
-        return [_text(f"The teacher answered: {answer}")], answer, None
+        return [_text(f"The teacher answered: {answer}")], answer, {}
 
     def tool_write_skill(self, args: dict) -> ToolResult:
         try:
@@ -282,14 +294,16 @@ class AgentSession:
         self.skill_id, self.skill_scene = row.id, self.scene_id
         self.video_checks.pop("end", None)  # that check was of the skill this one replaces
         self._update(skill_id=row.id)
-        return [_text(f"Saved {row.name}, version {row.version}.")], f"{row.name} v{row.version}", None
+        return [_text(f"Saved {row.name}, version {row.version}.")], f"{row.name} v{row.version}", {}
 
     def tool_run_simulation(self, args: dict) -> ToolResult:
         if not self.skill_id:
             raise ToolError("There is no skill yet. Call write_skill first.")
         if self.skill_scene != self.scene_id:
             raise ToolError("The skill has not been saved for the current scene. Call write_skill first.")
-        sim_id = service.start_simulation(self.skill_id, self.scene_id, kind="verification", seed=7, wait=True)
+        sim_id = service.start_simulation(self.skill_id, self.scene_id, kind="verification", seed=7)
+        self.update_log(self.entry, simulation_id=sim_id)  # so the page can show the run while it happens
+        service.wait_for_simulation(sim_id)
         status = service.simulation_status(sim_id)
         with db.SessionLocal() as s:
             final = s.get(db.Simulation, sim_id).final_state
@@ -297,11 +311,13 @@ class AgentSession:
         events = [json.dumps({k: v for k, v in e.items() if k not in ("frame", "t")}) for e in status["events"] if e["type"] != "step_start"]
         result = status["result"]
         views = self.views(world)
-        check, verdict = self.check_against_video("end", world, views)
+        check, checked = self.check_against_video("end", world, views)
         content = [_text({k: result[k] for k in ("status", "reason", "goals", "skipped")}), _text("Event log:\n" + "\n".join(events)),
                    *map(_image, views), *check]
-        summary = f"{result['status']}: {result['score']['met']} of {result['score']['total']} goals met (run {sim_id})"
-        return content, summary + verdict, self.save_image(views[0]) if views else None
+        score = result["score"]
+        passed = result["status"] == "completed" and score["met"] == score["total"]
+        summary = f"{score['met']} of {score['total']} goals met" + (f". {result['reason']}" if result["reason"] else "")
+        return content, summary, {"passed": passed, **self.picture(views), **checked}
 
     # --- the loop ----------------------------------------------------------------
 
@@ -400,10 +416,10 @@ class AgentSession:
             results = []
             for call in calls:
                 self.stop_if_asked()
-                entry = self.log("tool", TOOL_LABELS.get(call.name, call.name), detail=call.name, status="running")
+                self.entry = entry = self.log("tool", TOOL_LABELS.get(call.name, call.name), tool=call.name, status="running")
                 try:
-                    content, summary, image = self.run_tool(call.name, dict(call.input))
-                    self.update_log(entry, status="ok", detail=summary, image=image)
+                    content, summary, more = self.run_tool(call.name, dict(call.input))
+                    self.update_log(entry, status="ok", detail=summary, **more)
                     results.append({"type": "tool_result", "tool_use_id": call.id, "content": content})
                 except ToolError as error:
                     self.update_log(entry, status="failed", detail=str(error))

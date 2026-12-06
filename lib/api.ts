@@ -70,6 +70,9 @@ export type Simulation = {
   created_at: string;
 };
 
+/** Whether the simulation matched the video's first ("start") or last ("end") frame. `frame` is the video frame's picture. */
+export type VideoCheck = { moment: "start" | "end"; matches: boolean; differences: string; frame: string };
+
 export type LogEntry = {
   id: number;
   kind: "note" | "thinking" | "tool" | "question" | "error" | "done";
@@ -77,12 +80,20 @@ export type LogEntry = {
   detail?: string;
   status?: "running" | "ok" | "failed";
   image?: string | null;
+  /** Seconds since teaching started. */
+  t?: number;
+  /** For a tool line: which tool, the test run it started, whether that run met every goal, and its check against the video. */
+  tool?: string;
+  simulation_id?: number;
+  passed?: boolean;
+  check?: VideoCheck;
 };
 
 export type TeachingSession = {
   id: number;
   status: "working" | "ready" | "stopped" | "declined" | "error";
   prompt: string;
+  correction: string | null;
   video_name: string | null;
   has_video: boolean;
   has_protocol: boolean;
@@ -92,6 +103,8 @@ export type TeachingSession = {
   log: LogEntry[];
   n_log: number;
   question: { question: string; suggestions: string[]; assumed?: boolean } | null;
+  /** Seconds of work so far. */
+  elapsed: number;
 };
 
 export type SceneGeom = {

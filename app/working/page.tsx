@@ -1,14 +1,18 @@
 "use client";
 
+import { ArrowUp, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { AgentLog } from "@/components/AgentLog";
 import { BenchView } from "@/components/BenchView";
+import { CheckLine, ProgressRail } from "@/components/ProgressRail";
 import { QuestionCard } from "@/components/QuestionCard";
 import { Button, Card, CardHeader, Input, Logo, Note } from "@/components/ui";
-import { api, type LogEntry, type TeachingSession } from "@/lib/api";
+import { api, type TeachingSession } from "@/lib/api";
+import { statusLine, title } from "@/lib/describe";
+import { useLoad } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
+import { progress, type Compare } from "@/lib/progress";
 
 export default function WorkingPage() {
   return (
@@ -18,17 +22,18 @@ export default function WorkingPage() {
   );
 }
 
-/** Screen 2, Claude works: a live view of the agent loop running on the backend. */
+/**
+ * Screen 2, the progress page: the scene Reenact is building on the left, its work in stages on the right.
+ * Laid out like Review, so finishing feels like the panel changing rather than a new page.
+ */
 function Working() {
-  const router = useRouter();
   const sessionId = Number(useSearchParams().get("session")) || null;
   const [session, setSession] = useState<TeachingSession | null>(null);
-  const [entries, setEntries] = useState<LogEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const end = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState("");
-  const sceneId = session?.scene_id ?? null;
-  const { poses } = useSimulationPlayer(null, sceneId);
+  const [replay, setReplay] = useState<{ run: number; label: string } | null>(null);
+  const [compare, setCompare] = useState<Compare | null>(null);
+  const stage = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -40,7 +45,6 @@ function Working() {
           const state = await api.session(sessionId);
           if (canceled) return;
           setSession(state);
-          setEntries(state.log);
           if (state.status !== "working") return;
         } catch (e) {
           if (!canceled) setError((e as Error).message);
@@ -53,82 +57,148 @@ function Working() {
     return () => void (canceled = true);
   }, [sessionId]);
 
-  useEffect(() => {
-    end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [entries.length, session?.question]);
+  const view = session && progress(session);
+  // The stage shows the run being replayed, else the newest test run, live while it is going.
+  const player = useSimulationPlayer(replay?.run ?? view?.run ?? null, session?.scene_id ?? null);
+  const sceneId = player.simulation?.scene_id ?? session?.scene_id ?? null;
+  const skill = useLoad(() => (session?.skill_id ? api.skill(session.skill_id) : Promise.resolve(null)), [session?.skill_id]);
+  const asking = session?.status === "working" && session.question;
 
-  const status = session?.status;
-  const frames = session?.keyframes ?? [];
+  // On a phone the stage scrolls away: bring it back when a line's evidence is shown on it.
+  useEffect(() => {
+    if (replay || compare) stage.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [replay, compare]);
+
+  // Someone who switched tabs sees that Reenact is waiting for them, or is done.
+  useEffect(() => {
+    if (view) document.title = `${view.headline} · Reenact`;
+  }, [view?.headline]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!sessionId || !session || !view) {
+    return (
+      <main className="mx-auto flex max-w-xl flex-col gap-4 px-6 py-10">
+        <Logo />
+        {error ? <Note>{error}</Note> : <p className="text-sm text-muted">{sessionId ? "Loading…" : "Nothing in progress."}</p>}
+        <p className="text-sm text-muted">
+          <Link className="underline" href="/teach">Teach a skill</Link> to start.
+        </p>
+      </main>
+    );
+  }
+
+  const act = (work: Promise<unknown>) => void work.catch((e: Error) => setError(e.message));
+  const status = statusLine(player.events).replace(/^Ready$/, ""); // nothing has happened in the run yet
+  const picture = (name: string) => api.sessionImage(session.id, name);
+
   return (
-    <main className={`mx-auto grid w-full flex-1 grid-cols-1 gap-6 px-6 py-10 ${frames.length ? "max-w-6xl lg:grid-cols-[1fr_320px]" : "max-w-3xl"}`}>
-      <section className="flex min-w-0 flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <Logo />
-          {sessionId && (
-            <Link href="/teach" className="text-sm text-muted hover:text-ink">
-              Teach a different skill
-            </Link>
-          )}
-        </div>
-        <h1 className="text-2xl font-semibold">
-          {!sessionId ? "Nothing in progress" : status === "ready" ? "Ready for you to review" : status === "stopped" ? "Stopped" : status === "declined" ? "Reenact could not learn a skill from this video" : status === "error" ? "Something went wrong" : "Reenact is working"}
-        </h1>
-        {!sessionId && (
-          <p className="text-sm text-muted">
-            <Link className="underline" href="/teach">Teach a skill</Link> to start.
-          </p>
+    <main className="flex min-h-dvh flex-col gap-4 p-4 lg:h-dvh lg:flex-row lg:gap-6 lg:p-6">
+      <section ref={stage} className="relative h-[45dvh] shrink-0 overflow-hidden rounded-card border border-line bg-white lg:h-auto lg:flex-1" data-testid="stage">
+        {sceneId ? (
+          <BenchView sceneId={sceneId} poses={player.poses} cinematic={false} />
+        ) : (
+          !session.has_video && <p className="grid h-full place-items-center text-sm text-muted">The scene appears here once it is built.</p>
         )}
-        {error && <Note>{error}</Note>}
-        {sessionId && (
-          <Card className="overflow-hidden" data-testid="scene-card">
-            <CardHeader>Scene</CardHeader>
-            <div className="h-72">{sceneId ? <BenchView sceneId={sceneId} poses={poses} /> : <div className="grid h-full place-items-center text-sm text-muted">The scene is not built yet.</div>}</div>
-            {status === "working" && (
-              <form
-                className="flex gap-2 border-t border-line p-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!note.trim()) return;
-                  void api.note(sessionId, note).then(() => setNote(""), (err: Error) => setError(err.message));
-                }}
-              >
-                <Input placeholder="Say what is wrong. Example: the cup is further left." value={note} onChange={(e) => setNote(e.target.value)} />
-                <Button type="submit" disabled={!note.trim()}>
-                  Send
-                </Button>
-                <Button type="button" onClick={() => void api.stopSession(sessionId)}>
-                  Stop
-                </Button>
-              </form>
+
+        <Card className="absolute top-4 left-4 flex items-center gap-3 px-3 py-2 shadow-float sm:px-4 sm:py-2.5">
+          <Link href="/">
+            <Logo compact />
+          </Link>
+          <span className="border-l border-line pl-3 text-sm font-medium">{skill.data ? title(skill.data.name) : "New skill"}</span>
+        </Card>
+
+        {session.has_video && (
+          // One card in both places, so it glides from the middle to the corner when the scene appears.
+          <Card className="absolute p-2 shadow-float transition-all duration-700 ease-out" style={sceneId ? CORNER : MIDDLE} data-testid="video">
+            <p className="px-1 pb-2 text-sm font-semibold">Your video</p>
+            <video src={api.sessionVideo(session.id)} muted controls playsInline className="aspect-video w-full rounded-control bg-code" />
+            {sceneId ? (
+              <div className="flex flex-col gap-1 px-1 pt-2 pb-1 max-sm:hidden">
+                <CheckLine moment="start" state={view.checks.start} />
+                <CheckLine moment="end" state={view.checks.end} />
+              </div>
+            ) : (
+              <div className="flex gap-1.5 pt-2">
+                {session.keyframes.map((frame) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={frame.image} src={picture(frame.image)} alt={`Frame at ${frame.t.toFixed(1)} seconds`} className="aspect-video min-w-0 flex-1 animate-rise rounded-md object-cover" />
+                ))}
+              </div>
             )}
           </Card>
         )}
-        {sessionId && <AgentLog sessionId={sessionId} entries={entries} />}
-        {sessionId && session?.question && (
-          <QuestionCard {...session.question} onAnswer={(text) => void api.answer(sessionId, text).catch((e: Error) => setError(e.message))} />
+
+        {compare && (
+          <Card className="absolute inset-4 z-10 flex flex-col overflow-hidden shadow-float" role="dialog" aria-label="Your video beside the simulation">
+            <CardHeader>
+              <h2>{compare.matches ? "The simulation matches your video" : "The simulation did not match your video"}</h2>
+              <Button variant="ghost" size="icon" aria-label="Close" className="-mr-3" onClick={() => setCompare(null)}>
+                <X className="size-4" />
+              </Button>
+            </CardHeader>
+            <div className="flex-1 overflow-y-auto p-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {[{ name: compare.frame, caption: `Your video, ${compare.moment === "start" ? "first" : "last"} frame` }, { name: compare.image, caption: "The simulation" }].map(
+                  ({ name, caption }) =>
+                    name && (
+                      <figure key={caption}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={picture(name)} alt={caption} className="w-full rounded-control border border-line" />
+                        <figcaption className="pt-2 text-sm font-medium">{caption}</figcaption>
+                      </figure>
+                    ),
+                )}
+              </div>
+              {!compare.matches && <p className="pt-4 text-sm text-muted">{compare.differences}</p>}
+            </div>
+          </Card>
         )}
-        {status === "ready" && session?.skill_id && (
-          <Button variant="primary" className="self-start" onClick={() => router.push(`/review?skill=${session.skill_id}`)}>
-            Review the skill
-          </Button>
-        )}
-        <div ref={end} />
+
+        <div className="absolute inset-x-4 bottom-4 flex flex-col gap-2">
+          {error && <Note className="shadow-float">{error}</Note>}
+          {replay ? (
+            <Card className="flex items-center gap-3 p-2 pl-4 shadow-float" data-testid="replay">
+              <p className="min-w-0 flex-1 truncate text-sm">
+                <span className="font-semibold">Replaying {replay.label.replace(/ (passed|failed)$/, "").toLowerCase()}</span> <span className="text-muted">{status}</span>
+              </p>
+              <Button size="sm" onClick={() => setReplay(null)}>
+                {session.status === "working" ? "Back to live" : "Close"}
+              </Button>
+            </Card>
+          ) : (
+            session.status === "working" &&
+            !asking && (
+              <form
+                className="flex gap-2 rounded-card border border-line bg-white p-2 shadow-float"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (note.trim()) act(api.note(session.id, note).then(() => setNote("")));
+                }}
+              >
+                <Input placeholder={sceneId ? "Tell Reenact what to change" : "Add anything the video does not show"} value={note} onChange={(e) => setNote(e.target.value)} />
+                <Button type="submit" variant="primary" size="icon" aria-label="Send" disabled={!note.trim()}>
+                  <ArrowUp className="size-5" />
+                </Button>
+              </form>
+            )
+          )}
+        </div>
       </section>
 
-      {frames.length > 0 && session && (
-        <Card className="self-start">
-          <CardHeader>Frames from your video</CardHeader>
-          <div className="grid grid-cols-2 gap-2 p-3">
-            {frames.map((frame) => (
-              <figure key={frame.image}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={api.sessionImage(session.id, frame.image)} alt={`Frame at ${frame.t.toFixed(1)} seconds`} className="rounded-md border border-line" />
-                <figcaption className="mt-0.5 font-mono text-xs text-muted">{frame.t.toFixed(1)} s</figcaption>
-              </figure>
-            ))}
-          </div>
-        </Card>
-      )}
+      <ProgressRail
+        session={session}
+        view={view}
+        skill={skill.data}
+        runStatus={replay ? "" : status}
+        replaying={replay?.run ?? null}
+        onReplay={(run, label) => setReplay({ run, label })}
+        onCompare={setCompare}
+        onStop={() => act(api.stopSession(session.id))}
+        question={asking && <QuestionCard {...asking} onAnswer={(text) => act(api.answer(session.id, text))} />}
+      />
     </main>
   );
 }
+
+// Lengths on both sides, so the browser can animate between them.
+const MIDDLE = { top: "5rem", right: "max(1rem, calc(50% - 20rem))", width: "min(40rem, calc(100% - 2rem))" };
+const CORNER = { top: "1rem", right: "1rem", width: "min(16rem, 45%)" };
