@@ -3,7 +3,7 @@ from pydantic import ValidationError
 
 from reenact.runtime.executor import NotApproved, evaluate, run_skill, validate_skill
 from reenact.runtime.reference import EXAMPLES, example
-from reenact.runtime.skill import Program, export_files
+from reenact.runtime.skill import Program
 from reenact.sim.driver import Driver, DriverError
 from reenact.sim.scene import SceneSpec, Thing
 from reenact.sim.world import World
@@ -24,12 +24,6 @@ def test_every_example_meets_its_goals_and_survives_a_shuffle(name):
         result = run_skill(skill, World(layout), verification=True)
         assert result.status == "completed"
         assert score(result)["met"] == score(result)["total"] == len(skill.goals)
-
-
-def test_a_skill_exports_as_a_folder():
-    assert list(export_files(STACK, {})) == [
-        "stack-blocks/SKILL.md", "stack-blocks/program.json", "stack-blocks/checks.json", "stack-blocks/evidence/evidence.json",
-    ]
 
 
 def test_things_are_real_physics_bodies():

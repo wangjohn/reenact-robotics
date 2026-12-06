@@ -3,8 +3,11 @@ program (program.json), the goals that say when it worked (checks.json) and evid
 
 from __future__ import annotations
 
+import io
 import json
 import re
+import zipfile
+from pathlib import Path
 from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -74,27 +77,55 @@ class SkillInput(BaseModel):
     """What an author (a person or Claude) provides. Everything else is bookkeeping."""
 
     model_config = ConfigDict(extra="forbid")
-    name: str = Field(pattern=r"^[a-z0-9-]+$")
-    description: str = Field(min_length=1)
+    name: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=64)  # the Agent Skills rule for a skill's name
+    description: str = Field(min_length=1, max_length=1024)
     intent: str = Field(min_length=1)  # the body of SKILL.md, below the front matter
     program: Program
     goals: list[Goal] = Field(min_length=1)
 
 
-def skill_markdown(name: str, description: str, intent: str) -> str:
-    return f"---\nname: {name}\ndescription: {description}\n---\n{intent.strip()}\n"
+def skill_markdown(name: str, description: str, intent: str, more: str = "") -> str:
+    """SKILL.md in the Agent Skills format (agentskills.io). The description is quoted so a colon in it stays valid YAML."""
+    return f"---\nname: {name}\ndescription: {json.dumps(description, ensure_ascii=False)}\n{more}---\n{intent.strip()}\n"
 
 
-def export_files(skill: SkillInput, evidence: dict | None = None) -> dict[str, str]:
-    """The skill as the files of its folder, keyed by path."""
+FORMAT_GUIDE = (Path(__file__).parent / "skill_format.md").read_text()
+FILES_HEADING = "## Files in this folder"
+
+
+def export_files(skill: SkillInput, evidence: dict | None = None, scene: dict | None = None, version: int | None = None) -> dict[str, str]:
+    """The skill as an Agent Skills folder, keyed by path. It holds everything needed to run it again."""
     files = {
-        f"{skill.name}/SKILL.md": skill_markdown(skill.name, skill.description, skill.intent),
-        f"{skill.name}/program.json": json.dumps(skill.program.to_json(), indent=2) + "\n",
-        f"{skill.name}/checks.json": json.dumps([g.model_dump() for g in skill.goals], indent=2) + "\n",
+        "program.json": json.dumps(skill.program.to_json(), indent=2) + "\n",
+        "checks.json": json.dumps([g.model_dump(exclude_none=True) for g in skill.goals], indent=2) + "\n",
+        "references/FORMAT.md": FORMAT_GUIDE,
     }
+    guide = [
+        "- `program.json`: the steps the robot runs, with no model in the loop.",
+        "- `checks.json`: where each thing must rest when the task is done. Checked after every place and at the end of a run.",
+    ]
+    if scene is not None:
+        files["scene.json"] = json.dumps(scene, indent=2) + "\n"
+        guide.append("- `scene.json`: the table it was taught and tested on. Things are named by role, so the program also runs on a rearranged table.")
     if evidence is not None:
-        files[f"{skill.name}/evidence/evidence.json"] = json.dumps(evidence, indent=2) + "\n"
-    return files
+        files["evidence/evidence.json"] = json.dumps(evidence, indent=2) + "\n"
+        guide.append("- `evidence/evidence.json`: how it was taught: the video, the prompt, the keyframes looked at and the test verdict.")
+    guide.append("- `references/FORMAT.md`: how to read and edit `program.json` and `checks.json`.")
+    more = 'compatibility: Runs on Reenact (reenactrobotics.com) with one arm and a top-down two-finger gripper.\n'
+    if version is not None:
+        more += f'metadata:\n  reenact-version: "{version}"\n'
+    body = f"{skill.intent.strip()}\n\n{FILES_HEADING}\n" + "\n".join(guide)
+    files["SKILL.md"] = skill_markdown(skill.name, skill.description, body, more)
+    return {f"{skill.name}/{path}": files[path] for path in sorted(files, key=lambda p: (p != "SKILL.md", p))}
+
+
+def export_zip(files: dict[str, str]) -> bytes:
+    """A zip of the folder, the way Agent Skills are uploaded."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path, text in files.items():
+            archive.writestr(path, text)
+    return buffer.getvalue()
 
 
 def import_files(skill_md: str, program: dict, goals: list) -> SkillInput:
@@ -104,7 +135,8 @@ def import_files(skill_md: str, program: dict, goals: list) -> SkillInput:
 
     def front(key: str) -> str:
         found = re.search(rf"^{key}:\s*(.+)$", match.group(1), re.MULTILINE)
-        return found.group(1).strip() if found else ""
+        value = found.group(1).strip() if found else ""
+        return json.loads(value) if value.startswith('"') else value
 
     return SkillInput.model_validate({"name": front("name"), "description": front("description"),
-                                      "intent": match.group(2).strip(), "program": program, "goals": goals})
+                                      "intent": match.group(2).split(f"\n{FILES_HEADING}\n")[0].strip(), "program": program, "goals": goals})

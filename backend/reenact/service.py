@@ -15,7 +15,7 @@ from sqlalchemy import func, select, update
 from . import db
 from .runtime.executor import Recover, RunResult, policy_recover, run_skill, validate_skill
 from .runtime.reference import EXAMPLES, example
-from .runtime.skill import SkillInput, export_files
+from .runtime.skill import SkillInput, export_files, export_zip
 from .sim.scene import SceneSpec
 from .sim.world import World
 
@@ -116,8 +116,13 @@ def skill_json(row: db.Skill) -> dict:
         "id": row.id, "name": row.name, "version": row.version, "description": row.description,
         "intent": row.intent, "program": row.program, "goals": row.goals, "scene_id": row.scene_id, "evidence": row.evidence,
         "approved": row.approved, "session_id": row.session_id, "created_at": row.created_at.isoformat(),
-        "files": export_files(skill_input(row), row.evidence),
     }
+
+
+def skill_zip(s, row: db.Skill) -> bytes:
+    """The skill's folder, zipped: SKILL.md, the program, the checks, its scene and how it was taught."""
+    scene = s.get(db.Scene, row.scene_id) if row.scene_id else None
+    return export_zip(export_files(skill_input(row), row.evidence, scene.spec if scene else None, row.version))
 
 
 def latest_skills() -> list[db.Skill]:

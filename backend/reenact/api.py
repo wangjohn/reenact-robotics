@@ -150,6 +150,15 @@ def get_skill(skill_id: int) -> dict:
         return service.skill_json(service.get(s, db.Skill, skill_id, "skill"))
 
 
+@app.get("/api/skills/{skill_id}/download")
+def download_skill(skill_id: int) -> Response:
+    """The skill as a zipped Agent Skills folder."""
+    with db.SessionLocal() as s:
+        row = service.get(s, db.Skill, skill_id, "skill")
+        body, filename = service.skill_zip(s, row), f"{row.name}-v{row.version}.zip"
+    return Response(body, media_type="application/zip", headers={"content-disposition": f'attachment; filename="{filename}"'})
+
+
 @app.post("/api/skills/{skill_id}/approve")
 def approve_skill(skill_id: int) -> dict:
     with db.SessionLocal() as s:
