@@ -9,8 +9,8 @@ const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boo
 export function Logo({ compact }: { compact?: boolean }) {
   return (
     <span className="flex items-center">
-      {compact && <Image className="h-7 w-auto sm:hidden" src="/brand/mark.svg" alt="Reenact" width={64} height={64} unoptimized />}
-      <Image className={cx("h-7 w-auto", compact && "max-sm:hidden")} src="/brand/logo.svg" alt="Reenact" width={222} height={64} unoptimized priority />
+      {compact && <Image className="h-7 w-auto sm:hidden" src="/brand/mark.svg" alt="Reenact Robotics" width={64} height={64} unoptimized />}
+      <Image className={cx("h-6 w-auto", compact && "max-sm:hidden")} src="/brand/logo-full.svg" alt="Reenact Robotics" width={375} height={64} unoptimized priority />
     </span>
   );
 }
