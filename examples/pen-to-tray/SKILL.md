@@ -1,6 +1,6 @@
 ---
 name: pen-to-tray
-description: Pick up the pen and put it in the tray.
+description: "Pick up the pen and put it in the tray."
 ---
 ## Goal
 Pick up the pen from the table and put it in the tray, lying along the tray.

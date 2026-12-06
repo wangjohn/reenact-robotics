@@ -1,6 +1,6 @@
 ---
 name: jenga-tower
-description: Build a three-layer Jenga tower on the base, three blocks to a layer, each layer across the one below.
+description: "Build a three-layer Jenga tower on the base, three blocks to a layer, each layer across the one below."
 ---
 ## Goal
 Build a Jenga tower on the base. Each layer is three blocks side by side. The second layer lies

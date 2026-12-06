@@ -1,6 +1,6 @@
 ---
 name: stack-blocks
-description: Stack the four blocks into one tower on the mat.
+description: "Stack the four blocks into one tower on the mat."
 ---
 ## Goal
 Build a tower on the mat: block_a at the bottom, then block_b, block_c and block_d on top.
