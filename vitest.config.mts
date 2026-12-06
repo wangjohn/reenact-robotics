@@ -17,6 +17,7 @@ export default defineConfig({
         "lib/api.ts": { lines: 100, branches: 100 }, // every call the browser makes to the backend
         "lib/describe.ts": { lines: 100, branches: 90 }, // the words shown for steps and run events
         "lib/progress.ts": { lines: 100, branches: 90 }, // what the progress page says is happening
+        "lib/playback.ts": { lines: 100, branches: 90 }, // how a recorded session plays back
       },
     },
   },

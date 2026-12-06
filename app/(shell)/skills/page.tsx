@@ -11,8 +11,8 @@ const GRID = "grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4";
 export default function SkillsPage() {
   const skills = useLoad(api.skills, []);
   const all = skills.data ?? [];
-  const mine = all.filter((skill) => skill.session_id !== null).reverse(); // taught here, newest first
-  const examples = all.filter((skill) => skill.session_id === null); // written by hand, shipped with the app
+  const mine = all.filter((skill) => skill.session_id !== null && !skill.evidence.recorded).reverse(); // taught here, newest first
+  const examples = all.filter((skill) => skill.session_id === null || skill.evidence.recorded); // written by hand, shipped with the app
   const alone = mine.length === 1 ? mine[0] : all.length === 1 ? all[0] : null;
 
   return (

@@ -27,7 +27,7 @@ export default function HomePage() {
     );
   }
   if (!skills.data) return null;
-  const latest = skills.data.findLast((skill) => skill.session_id !== null); // examples are not yours
+  const latest = skills.data.findLast((skill) => skill.session_id !== null && !skill.evidence.recorded); // examples are not yours
   return latest ? <Latest key={latest.id} skill={latest} /> : <FirstVisit />;
 }
 

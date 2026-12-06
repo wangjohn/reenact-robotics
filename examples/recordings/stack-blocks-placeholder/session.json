@@ -1,0 +1,1505 @@
+{
+ "title": "Stack blocks (placeholder)",
+ "prompt": "Stack the four blocks into a tower on the mat.",
+ "status": "ready",
+ "video": "video.mp4",
+ "video_name": "stack-blocks.mp4",
+ "keyframes": [
+  {
+   "t": 0.0,
+   "image": "image-1.jpg"
+  },
+  {
+   "t": 4.53,
+   "image": "image-2.jpg"
+  },
+  {
+   "t": 5.07,
+   "image": "image-3.jpg"
+  },
+  {
+   "t": 6.67,
+   "image": "image-4.jpg"
+  },
+  {
+   "t": 7.2,
+   "image": "image-5.jpg"
+  },
+  {
+   "t": 8.8,
+   "image": "image-6.jpg"
+  },
+  {
+   "t": 11.73,
+   "image": "image-7.jpg"
+  },
+  {
+   "t": 13.33,
+   "image": "image-8.jpg"
+  },
+  {
+   "t": 14.93,
+   "image": "image-9.jpg"
+  },
+  {
+   "t": 20.27,
+   "image": "image-10.jpg"
+  }
+ ],
+ "log": [
+  {
+   "id": 1,
+   "kind": "thinking",
+   "text": "The video shows a hand stacking four colored blocks into one tower on a gray mat. I will pick frames around each time a block is lifted and set down.",
+   "t": 6.0
+  },
+  {
+   "id": 2,
+   "kind": "tool",
+   "text": "Picking keyframes from the video",
+   "t": 6.0,
+   "tool": "sample_frames",
+   "status": "ok",
+   "detail": "10 frames"
+  },
+  {
+   "id": 3,
+   "kind": "thinking",
+   "text": "Four blocks in a row, red, yellow, green, blue, and a gray square mat to the left. Nothing else is moved. I will rebuild that table.",
+   "t": 17.4
+  },
+  {
+   "id": 4,
+   "kind": "tool",
+   "text": "Building the scene",
+   "t": 17.4,
+   "tool": "build_scene",
+   "status": "ok",
+   "detail": "5 things",
+   "image": "image-12.jpg",
+   "check": {
+    "matches": true,
+    "differences": "None",
+    "moment": "start",
+    "frame": "image-11.jpg"
+   }
+  },
+  {
+   "id": 5,
+   "kind": "thinking",
+   "text": "The video stacks red first and blue last, but the prompt does not say whether the order matters.",
+   "t": 29.1
+  },
+  {
+   "id": 6,
+   "kind": "tool",
+   "text": "Asking you a question",
+   "t": 29.1,
+   "tool": "ask_teacher",
+   "status": "ok",
+   "detail": "Red at the bottom, then yellow, green, blue"
+  },
+  {
+   "id": 7,
+   "kind": "question",
+   "text": "Does the order of the blocks matter, or just that all four end up in one tower?",
+   "t": 35.3,
+   "detail": "Red at the bottom, then yellow, green, blue"
+  },
+  {
+   "id": 8,
+   "kind": "thinking",
+   "text": "The order matters. One pick and place per block, each placed on the one before.",
+   "t": 43.3
+  },
+  {
+   "id": 9,
+   "kind": "tool",
+   "text": "Writing the skill",
+   "t": 43.3,
+   "tool": "write_skill",
+   "status": "ok",
+   "detail": "stack-four-blocks v1"
+  },
+  {
+   "id": 10,
+   "kind": "tool",
+   "text": "Running it in simulation",
+   "t": 47.4,
+   "tool": "run_simulation",
+   "status": "ok",
+   "simulation_id": 1,
+   "detail": "3 of 4 goals met",
+   "passed": false,
+   "image": "image-14.jpg",
+   "check": {
+    "matches": false,
+    "differences": "The blue block is still on the table; in the video it is on top of the tower.",
+    "moment": "end",
+    "frame": "image-13.jpg"
+   }
+  },
+  {
+   "id": 11,
+   "kind": "thinking",
+   "text": "Run 1 left the blue block on the table: the program stops after green. Adding the last pick and place.",
+   "t": 60.6
+  },
+  {
+   "id": 12,
+   "kind": "tool",
+   "text": "Writing the skill",
+   "t": 60.6,
+   "tool": "write_skill",
+   "status": "ok",
+   "detail": "stack-four-blocks v2"
+  },
+  {
+   "id": 13,
+   "kind": "tool",
+   "text": "Running it in simulation",
+   "t": 64.6,
+   "tool": "run_simulation",
+   "status": "ok",
+   "simulation_id": 2,
+   "detail": "4 of 4 goals met",
+   "passed": true,
+   "image": "image-16.jpg",
+   "check": {
+    "matches": true,
+    "differences": "None",
+    "moment": "end",
+    "frame": "image-15.jpg"
+   }
+  },
+  {
+   "id": 14,
+   "kind": "note",
+   "text": "The skill stacks all four blocks on the mat in the order you showed, red at the bottom. It passed its test run and the end matches the last frame of your video.",
+   "t": 76.1
+  },
+  {
+   "id": 15,
+   "kind": "done",
+   "text": "Ready for you to review",
+   "t": 76.1
+  }
+ ],
+ "scene_id": 6,
+ "skill_id": 7,
+ "scenes": [
+  {
+   "id": 6,
+   "name": "Four blocks and a mat",
+   "spec": {
+    "things": [
+     {
+      "name": "block_a",
+      "shape": "box",
+      "size": [
+       0.04,
+       0.04,
+       0.04
+      ],
+      "pos": [
+       0.08,
+       0.36
+      ],
+      "yaw": 0.0,
+      "color": "red",
+      "fixed": false,
+      "group": null,
+      "spots": {}
+     },
+     {
+      "name": "block_b",
+      "shape": "box",
+      "size": [
+       0.04,
+       0.04,
+       0.04
+      ],
+      "pos": [
+       0.16999999999999998,
+       0.41
+      ],
+      "yaw": 0.0,
+      "color": "yellow",
+      "fixed": false,
+      "group": null,
+      "spots": {}
+     },
+     {
+      "name": "block_c",
+      "shape": "box",
+      "size": [
+       0.04,
+       0.04,
+       0.04
+      ],
+      "pos": [
+       0.26,
+       0.36
+      ],
+      "yaw": 0.0,
+      "color": "green",
+      "fixed": false,
+      "group": null,
+      "spots": {}
+     },
+     {
+      "name": "block_d",
+      "shape": "box",
+      "size": [
+       0.04,
+       0.04,
+       0.04
+      ],
+      "pos": [
+       0.35000000000000003,
+       0.41
+      ],
+      "yaw": 0.0,
+      "color": "blue",
+      "fixed": false,
+      "group": null,
+      "spots": {}
+     },
+     {
+      "name": "mat",
+      "shape": "box",
+      "size": [
+       0.09,
+       0.09,
+       0.004
+      ],
+      "pos": [
+       -0.2,
+       0.48
+      ],
+      "yaw": 0.0,
+      "color": "gray",
+      "fixed": true,
+      "group": null,
+      "spots": {}
+     }
+    ]
+   }
+  }
+ ],
+ "skills": [
+  {
+   "id": 6,
+   "name": "stack-four-blocks",
+   "description": "Stack the four blocks into one tower on the mat, red at the bottom.",
+   "intent": "## Goal\nOne tower on the mat: red, yellow, green, blue from the bottom up.\n\n## Clarifications\n- The teacher said the order matters: red at the bottom, blue on top.",
+   "program": {
+    "steps": [
+     {
+      "op": "pick",
+      "object": "block_a"
+     },
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "mat",
+      "yaw": 0.0,
+      "learned": true
+     },
+     {
+      "op": "pick",
+      "object": "block_b"
+     },
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "block_a",
+      "yaw": 0.0,
+      "learned": true
+     },
+     {
+      "op": "pick",
+      "object": "block_c"
+     },
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "block_b",
+      "yaw": 0.0,
+      "learned": true
+     }
+    ]
+   },
+   "goals": [
+    {
+     "object": "block_a",
+     "on": "mat"
+    },
+    {
+     "object": "block_b",
+     "on": "block_a"
+    },
+    {
+     "object": "block_c",
+     "on": "block_b"
+    },
+    {
+     "object": "block_d",
+     "on": "block_c"
+    }
+   ],
+   "scene_id": 6,
+   "evidence": {
+    "video": "stack-blocks.mp4",
+    "prompt": "Stack the four blocks into a tower on the mat.",
+    "keyframes": [
+     0.0,
+     4.53,
+     5.07,
+     6.67,
+     7.2,
+     8.8,
+     11.73,
+     13.33,
+     14.93,
+     20.27
+    ],
+    "session_id": 1
+   }
+  },
+  {
+   "id": 7,
+   "name": "stack-four-blocks",
+   "description": "Stack the four blocks into one tower on the mat, red at the bottom.",
+   "intent": "## Goal\nOne tower on the mat: red, yellow, green, blue from the bottom up.\n\n## Clarifications\n- The teacher said the order matters: red at the bottom, blue on top.",
+   "program": {
+    "steps": [
+     {
+      "op": "pick",
+      "object": "block_a"
+     },
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "mat",
+      "yaw": 0.0,
+      "learned": true
+     },
+     {
+      "op": "pick",
+      "object": "block_b"
+     },
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "block_a",
+      "yaw": 0.0,
+      "learned": true
+     },
+     {
+      "op": "pick",
+      "object": "block_c"
+     },
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "block_b",
+      "yaw": 0.0,
+      "learned": true
+     },
+     {
+      "op": "pick",
+      "object": "block_d"
+     },
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "block_c",
+      "yaw": 0.0,
+      "learned": true
+     }
+    ]
+   },
+   "goals": [
+    {
+     "object": "block_a",
+     "on": "mat"
+    },
+    {
+     "object": "block_b",
+     "on": "block_a"
+    },
+    {
+     "object": "block_c",
+     "on": "block_b"
+    },
+    {
+     "object": "block_d",
+     "on": "block_c"
+    }
+   ],
+   "scene_id": 6,
+   "evidence": {
+    "video": "stack-blocks.mp4",
+    "prompt": "Stack the four blocks into a tower on the mat.",
+    "keyframes": [
+     0.0,
+     4.53,
+     5.07,
+     6.67,
+     7.2,
+     8.8,
+     11.73,
+     13.33,
+     14.93,
+     20.27
+    ],
+    "session_id": 1,
+    "verdict": "The skill stacks all four blocks on the mat in the order you showed, red at the bottom. It passed its test run and the end matches the last frame of your video.",
+    "video_checks": {
+     "start": {
+      "matches": true,
+      "differences": "None"
+     },
+     "end": {
+      "matches": true,
+      "differences": "None"
+     }
+    }
+   }
+  }
+ ],
+ "runs": [
+  {
+   "id": 1,
+   "skill_id": 6,
+   "scene_id": 6,
+   "kind": "verification",
+   "initial_state": {
+    "scene": {
+     "things": [
+      {
+       "name": "block_a",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.08,
+        0.36
+       ],
+       "yaw": 0.0,
+       "color": "red",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "block_b",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.16999999999999998,
+        0.41
+       ],
+       "yaw": 0.0,
+       "color": "yellow",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "block_c",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.26,
+        0.36
+       ],
+       "yaw": 0.0,
+       "color": "green",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "block_d",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.35000000000000003,
+        0.41
+       ],
+       "yaw": 0.0,
+       "color": "blue",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "mat",
+       "shape": "box",
+       "size": [
+        0.09,
+        0.09,
+        0.004
+       ],
+       "pos": [
+        -0.2,
+        0.48
+       ],
+       "yaw": 0.0,
+       "color": "gray",
+       "fixed": true,
+       "group": null,
+       "spots": {}
+      }
+     ]
+    },
+    "qpos": [
+     -1.5708,
+     -1.5708,
+     1.5708,
+     -1.5708,
+     -1.5708,
+     0.0,
+     0.03,
+     0.03,
+     0.08,
+     0.36,
+     0.02,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.16999999999999998,
+     0.41,
+     0.02,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.26,
+     0.36,
+     0.02,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.35000000000000003,
+     0.41,
+     0.02,
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "qvel": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "time": 0.0,
+    "held": null
+   },
+   "options": {
+    "seed": 7,
+    "policy_noise": 0.0,
+    "checks_enabled": true
+   },
+   "status": "completed",
+   "result": {
+    "status": "completed",
+    "reason": null,
+    "skipped": [],
+    "goals": [
+     {
+      "object": "block_a",
+      "on": "mat",
+      "met": true
+     },
+     {
+      "object": "block_b",
+      "on": "block_a",
+      "met": true
+     },
+     {
+      "object": "block_c",
+      "on": "block_b",
+      "met": true
+     },
+     {
+      "object": "block_d",
+      "on": "block_c",
+      "met": false
+     }
+    ],
+    "score": {
+     "met": 3,
+     "total": 4
+    }
+   },
+   "events": [
+    {
+     "type": "step_start",
+     "t": 0.0,
+     "frame": 1,
+     "path": "steps.0",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 1
+    },
+    {
+     "type": "step_ok",
+     "t": 3.434,
+     "frame": 102,
+     "path": "steps.0",
+     "op": "pick",
+     "detail": "block_a"
+    },
+    {
+     "type": "step_start",
+     "t": 3.434,
+     "frame": 102,
+     "path": "steps.1",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 8.024,
+     "frame": 237,
+     "path": "steps.1",
+     "op": "place",
+     "detail": "block_a on mat"
+    },
+    {
+     "type": "step_start",
+     "t": 8.024,
+     "frame": 237,
+     "path": "steps.2",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 1
+    },
+    {
+     "type": "step_ok",
+     "t": 12.376,
+     "frame": 365,
+     "path": "steps.2",
+     "op": "pick",
+     "detail": "block_b"
+    },
+    {
+     "type": "step_start",
+     "t": 12.376,
+     "frame": 365,
+     "path": "steps.3",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 16.966,
+     "frame": 500,
+     "path": "steps.3",
+     "op": "place",
+     "detail": "block_b on block_a"
+    },
+    {
+     "type": "step_start",
+     "t": 16.966,
+     "frame": 500,
+     "path": "steps.4",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 1
+    },
+    {
+     "type": "step_ok",
+     "t": 21.42,
+     "frame": 631,
+     "path": "steps.4",
+     "op": "pick",
+     "detail": "block_c"
+    },
+    {
+     "type": "step_start",
+     "t": 21.42,
+     "frame": 631,
+     "path": "steps.5",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 26.146,
+     "frame": 770,
+     "path": "steps.5",
+     "op": "place",
+     "detail": "block_c on block_b"
+    },
+    {
+     "type": "completed",
+     "t": 29.614,
+     "frame": 872
+    }
+   ],
+   "final_state": {
+    "scene": {
+     "things": [
+      {
+       "name": "block_a",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.08,
+        0.36
+       ],
+       "yaw": 0.0,
+       "color": "red",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "block_b",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.16999999999999998,
+        0.41
+       ],
+       "yaw": 0.0,
+       "color": "yellow",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "block_c",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.26,
+        0.36
+       ],
+       "yaw": 0.0,
+       "color": "green",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "block_d",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.35000000000000003,
+        0.41
+       ],
+       "yaw": 0.0,
+       "color": "blue",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "mat",
+       "shape": "box",
+       "size": [
+        0.09,
+        0.09,
+        0.004
+       ],
+       "pos": [
+        -0.2,
+        0.48
+       ],
+       "yaw": 0.0,
+       "color": "gray",
+       "fixed": true,
+       "group": null,
+       "spots": {}
+      }
+     ]
+    },
+    "qpos": [
+     -1.9123869617705451,
+     -1.8440897747814022,
+     1.799096371274079,
+     -1.5258285772960083,
+     -1.570796441173407,
+     -0.34159056022371553,
+     0.030000027374416347,
+     0.02999997262564233,
+     -0.1999997652051114,
+     0.480208729973293,
+     0.023706094135402145,
+     0.9999999978444277,
+     -6.463496435614675e-05,
+     4.137366734228403e-06,
+     1.0786386311927417e-05,
+     -0.19998879695857524,
+     0.4804356595078738,
+     0.06333887807212771,
+     0.999999990801443,
+     -0.00013502037135008004,
+     9.195034778352792e-06,
+     9.059063023345456e-06,
+     -0.19996977622042456,
+     0.48062173357381266,
+     0.10313159084463036,
+     0.999999987530739,
+     -0.00015705115870580282,
+     1.1430017390380154e-05,
+     1.1950409773500844e-05,
+     0.35000000000000003,
+     0.41,
+     0.019892244578029922,
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "qvel": [
+     -7.582468316956157e-05,
+     -2.113206232209763e-05,
+     -0.001831414124088817,
+     0.0019562829716255887,
+     6.452338599458473e-07,
+     -7.620285335568595e-05,
+     -1.457240224711194e-07,
+     1.4572361790343867e-07,
+     1.783325395327305e-10,
+     2.6455063354460065e-09,
+     1.4389294233408968e-11,
+     -1.3324698648248403e-07,
+     9.112523291347096e-09,
+     2.3567000067883528e-07,
+     1.6983705225139194e-08,
+     2.491019322393968e-07,
+     -5.897167929219509e-11,
+     -2.7575798343971155e-07,
+     1.8845876774676106e-08,
+     -1.6677323870423727e-07,
+     2.9061234587836703e-08,
+     4.157691548306816e-07,
+     -1.587969252619947e-10,
+     -3.1555506128232e-07,
+     2.1892378464186853e-08,
+     5.5939255731203886e-08,
+     0.0,
+     0.0,
+     2.2723138908691593e-11,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "time": 29.613999999994466,
+    "held": null
+   },
+   "fps": 30.0,
+   "n_frames": 872,
+   "n_bodies": 16
+  },
+  {
+   "id": 2,
+   "skill_id": 7,
+   "scene_id": 6,
+   "kind": "verification",
+   "initial_state": {
+    "scene": {
+     "things": [
+      {
+       "name": "block_a",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.08,
+        0.36
+       ],
+       "yaw": 0.0,
+       "color": "red",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "block_b",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.16999999999999998,
+        0.41
+       ],
+       "yaw": 0.0,
+       "color": "yellow",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "block_c",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.26,
+        0.36
+       ],
+       "yaw": 0.0,
+       "color": "green",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "block_d",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.35000000000000003,
+        0.41
+       ],
+       "yaw": 0.0,
+       "color": "blue",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "mat",
+       "shape": "box",
+       "size": [
+        0.09,
+        0.09,
+        0.004
+       ],
+       "pos": [
+        -0.2,
+        0.48
+       ],
+       "yaw": 0.0,
+       "color": "gray",
+       "fixed": true,
+       "group": null,
+       "spots": {}
+      }
+     ]
+    },
+    "qpos": [
+     -1.5708,
+     -1.5708,
+     1.5708,
+     -1.5708,
+     -1.5708,
+     0.0,
+     0.03,
+     0.03,
+     0.08,
+     0.36,
+     0.02,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.16999999999999998,
+     0.41,
+     0.02,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.26,
+     0.36,
+     0.02,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.35000000000000003,
+     0.41,
+     0.02,
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "qvel": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "time": 0.0,
+    "held": null
+   },
+   "options": {
+    "seed": 7,
+    "policy_noise": 0.0,
+    "checks_enabled": true
+   },
+   "status": "completed",
+   "result": {
+    "status": "completed",
+    "reason": null,
+    "skipped": [],
+    "goals": [
+     {
+      "object": "block_a",
+      "on": "mat",
+      "met": true
+     },
+     {
+      "object": "block_b",
+      "on": "block_a",
+      "met": true
+     },
+     {
+      "object": "block_c",
+      "on": "block_b",
+      "met": true
+     },
+     {
+      "object": "block_d",
+      "on": "block_c",
+      "met": true
+     }
+    ],
+    "score": {
+     "met": 4,
+     "total": 4
+    }
+   },
+   "events": [
+    {
+     "type": "step_start",
+     "t": 0.0,
+     "frame": 1,
+     "path": "steps.0",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 1
+    },
+    {
+     "type": "step_ok",
+     "t": 3.434,
+     "frame": 102,
+     "path": "steps.0",
+     "op": "pick",
+     "detail": "block_a"
+    },
+    {
+     "type": "step_start",
+     "t": 3.434,
+     "frame": 102,
+     "path": "steps.1",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 8.024,
+     "frame": 237,
+     "path": "steps.1",
+     "op": "place",
+     "detail": "block_a on mat"
+    },
+    {
+     "type": "step_start",
+     "t": 8.024,
+     "frame": 237,
+     "path": "steps.2",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 1
+    },
+    {
+     "type": "step_ok",
+     "t": 12.376,
+     "frame": 365,
+     "path": "steps.2",
+     "op": "pick",
+     "detail": "block_b"
+    },
+    {
+     "type": "step_start",
+     "t": 12.376,
+     "frame": 365,
+     "path": "steps.3",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 16.966,
+     "frame": 500,
+     "path": "steps.3",
+     "op": "place",
+     "detail": "block_b on block_a"
+    },
+    {
+     "type": "step_start",
+     "t": 16.966,
+     "frame": 500,
+     "path": "steps.4",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 1
+    },
+    {
+     "type": "step_ok",
+     "t": 21.42,
+     "frame": 631,
+     "path": "steps.4",
+     "op": "pick",
+     "detail": "block_c"
+    },
+    {
+     "type": "step_start",
+     "t": 21.42,
+     "frame": 631,
+     "path": "steps.5",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 26.146,
+     "frame": 770,
+     "path": "steps.5",
+     "op": "place",
+     "detail": "block_c on block_b"
+    },
+    {
+     "type": "step_start",
+     "t": 26.146,
+     "frame": 770,
+     "path": "steps.6",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 1
+    },
+    {
+     "type": "step_ok",
+     "t": 30.702,
+     "frame": 904,
+     "path": "steps.6",
+     "op": "pick",
+     "detail": "block_d"
+    },
+    {
+     "type": "step_start",
+     "t": 30.702,
+     "frame": 904,
+     "path": "steps.7",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 35.496,
+     "frame": 1045,
+     "path": "steps.7",
+     "op": "place",
+     "detail": "block_d on block_c"
+    },
+    {
+     "type": "completed",
+     "t": 38.896,
+     "frame": 1145
+    }
+   ],
+   "final_state": {
+    "scene": {
+     "things": [
+      {
+       "name": "block_a",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.08,
+        0.36
+       ],
+       "yaw": 0.0,
+       "color": "red",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "block_b",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.16999999999999998,
+        0.41
+       ],
+       "yaw": 0.0,
+       "color": "yellow",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "block_c",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.26,
+        0.36
+       ],
+       "yaw": 0.0,
+       "color": "green",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "block_d",
+       "shape": "box",
+       "size": [
+        0.04,
+        0.04,
+        0.04
+       ],
+       "pos": [
+        0.35000000000000003,
+        0.41
+       ],
+       "yaw": 0.0,
+       "color": "blue",
+       "fixed": false,
+       "group": null,
+       "spots": {}
+      },
+      {
+       "name": "mat",
+       "shape": "box",
+       "size": [
+        0.09,
+        0.09,
+        0.004
+       ],
+       "pos": [
+        -0.2,
+        0.48
+       ],
+       "yaw": 0.0,
+       "color": "gray",
+       "fixed": true,
+       "group": null,
+       "spots": {}
+      }
+     ]
+    },
+    "qpos": [
+     -1.912386959002058,
+     -1.8440897719322897,
+     1.7990963539706553,
+     -1.5258285608194002,
+     -1.5707964412043132,
+     -0.34159055741116595,
+     0.03000002738629721,
+     0.02999997261376144,
+     -0.1999995676382711,
+     0.48021046156245306,
+     0.02363284330743638,
+     0.9999999939417983,
+     -0.0001091216057552074,
+     9.120208096994945e-06,
+     1.1211538055153757e-05,
+     -0.19998772097287085,
+     0.4804457381625352,
+     0.06315290068525932,
+     0.9999999753382106,
+     -0.00022103510273830358,
+     1.9764436861961824e-05,
+     8.742317845880206e-06,
+     -0.19996735455066375,
+     0.48064301335768805,
+     0.10278563205365625,
+     0.9999999585743039,
+     -0.0002861728391225881,
+     2.846791269041061e-05,
+     1.208614957520345e-05,
+     -0.1999361368184188,
+     0.4808287775362564,
+     0.14257829269852942,
+     0.9999999519608105,
+     -0.00030815244519146384,
+     3.21364476322922e-05,
+     9.364573581111642e-06
+    ],
+    "qvel": [
+     -7.583860035869432e-05,
+     -2.1145821911978413e-05,
+     -0.001831326681426743,
+     0.001956199980627383,
+     6.453628922775785e-07,
+     -7.621699128047564e-05,
+     -1.457835677990647e-07,
+     1.4578316345824928e-07,
+     9.933293134488441e-10,
+     1.0462271295590357e-08,
+     1.217919226909327e-10,
+     -5.27966580160115e-07,
+     5.014570886870309e-08,
+     5.763850572813901e-09,
+     5.0084951243376556e-08,
+     5.576014150111928e-07,
+     -6.350331282425328e-11,
+     -1.0832673991025046e-06,
+     1.0262506989793392e-07,
+     -3.811906146234993e-09,
+     1.0500943007262506e-07,
+     1.1119493724571255e-06,
+     -5.257260667925845e-10,
+     -1.3980383067465092e-06,
+     1.3344442789123587e-07,
+     6.50683042491455e-09,
+     1.421867049252221e-07,
+     1.4732260035038609e-06,
+     -9.778652692270232e-10,
+     -1.4841914254897894e-06,
+     1.4228068393037397e-07,
+     5.449605732768286e-09
+    ],
+    "time": 38.89600000000157,
+    "held": null
+   },
+   "fps": 30.0,
+   "n_frames": 1145,
+   "n_bodies": 16
+  }
+ ]
+}

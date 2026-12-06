@@ -201,9 +201,9 @@ def test_every_call_needs_a_member_and_organizations_share_nothing(client, monke
     assert client.get("/api/skills", headers=token(org="org-1", exp=time.time() - 60)).status_code == 401
     assert client.get("/api/skills", headers=token()).status_code == 403
 
-    # Each organization gets its own copy of the examples, and cannot see the other's.
+    # Each organization gets its own copy of the examples (five hand-written, one from a recorded session), and cannot see the other's.
     mine, theirs = client.get("/api/skills", headers=one).json(), client.get("/api/skills", headers=two).json()
-    assert len(mine) == len(theirs) == 5 and not {s["id"] for s in mine} & {s["id"] for s in theirs}
+    assert len(mine) == len(theirs) == 6 and not {s["id"] for s in mine} & {s["id"] for s in theirs}
     skill = mine[0]
     run = client.post("/api/simulations", json={"skill_id": skill["id"], "use_claude_recovery": False}, headers=one).json()
     session = client.post("/api/sessions", data={"prompt": "Stack the blocks."}, headers=one).json()

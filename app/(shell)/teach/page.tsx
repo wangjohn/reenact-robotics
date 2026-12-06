@@ -1,6 +1,7 @@
 "use client";
 
-import { FileText, Film, Upload } from "lucide-react";
+import { FileText, Film, Play, Upload, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Card, Note, Select, inputClass } from "@/components/ui";
@@ -20,17 +21,24 @@ const EXAMPLES = [
 export default function ShowPage() {
   const router = useRouter();
   const [video, setVideo] = useState<File | null>(null);
+  const [example, setExample] = useState<string | null>(null); // one of the app's own videos, instead of an upload
   const [protocol, setProtocol] = useState<File | null>(null);
   const [prompt, setPrompt] = useState("");
   const [sceneId, setSceneId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scenes = useLoad(api.scenes, []);
+  const examples = useLoad(api.examples, []).data;
+  const recording = examples?.recordings[0];
+  const chosen = examples?.videos.find((v) => v.name === example);
   const paused = useLoad(api.spend, []).data?.paused; // said before a video is uploaded, not after
 
   const onFiles = (files: FileList | null) => {
     for (const file of Array.from(files ?? [])) {
-      if (file.type.startsWith("video/")) setVideo(file);
+      if (file.type.startsWith("video/")) {
+        setVideo(file);
+        setExample(null);
+      }
       else if (file.type.startsWith("text/") || /\.(md|txt)$/i.test(file.name)) setProtocol(file);
     }
   };
@@ -42,6 +50,7 @@ export default function ShowPage() {
     form.set("prompt", prompt);
     if (sceneId) form.set("scene_id", String(sceneId));
     if (video) form.set("video", video);
+    if (example) form.set("example_video", example);
     if (protocol) form.set("protocol", protocol);
     try {
       const session = await api.createSession(form);
@@ -57,6 +66,14 @@ export default function ShowPage() {
       <div>
         <h1 className="text-2xl font-semibold">Teach a skill</h1>
         <p className="mt-1 text-sm text-muted">Give the robot a video of a task on a table and say what you want. Reenact builds the scene, asks about anything unclear, and tests the skill in simulation.</p>
+        {recording && (
+          <p className="mt-3 text-sm">
+            <Link href={`/working?session=${recording.session_id}&play=1`} className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline">
+              <Play className="size-4" /> Watch Reenact teach one
+            </Link>{" "}
+            <span className="text-muted">from start to finish, in about a minute.</span>
+          </p>
+        )}
       </div>
 
       {paused && <p className="rounded-control bg-second-soft px-3 py-2 text-sm text-second-ink">{paused}</p>}
@@ -88,14 +105,47 @@ export default function ShowPage() {
           </ul>
         )}
 
+        {chosen && (
+          <figure className="flex flex-col gap-2" data-testid="example-video">
+            <video src={api.exampleVideo(chosen.name)} muted autoPlay loop playsInline controls className="aspect-video w-full rounded-control bg-code" />
+            <figcaption className="flex items-center gap-2 text-sm">
+              <Film className="size-4 text-primary" /> {chosen.title}
+              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setExample(null)}>
+                <X className="size-4" /> Remove
+              </Button>
+            </figcaption>
+          </figure>
+        )}
+
+        {!!examples?.videos.length && (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+            No video? Use one of ours:
+            {examples.videos.map((v) => (
+              <Button
+                key={v.name}
+                size="sm"
+                onClick={() => {
+                  setExample(v.name);
+                  setVideo(null);
+                  setPrompt(v.prompt);
+                  setSceneId(null); // Reenact builds the scene from the video
+                }}
+              >
+                {v.title}
+              </Button>
+            ))}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
-          No video? Try an example:
+          {examples?.videos.length ? "Or start from a ready-made scene:" : "No video? Try an example:"}
           {EXAMPLES.map((example) => (
             <Button
               key={example.scene}
               size="sm"
               onClick={() => {
                 setPrompt(example.prompt);
+                setExample(null);
                 setSceneId(scenes.data?.find((scene) => scene.name === example.scene)?.id ?? null);
               }}
             >
@@ -122,7 +172,7 @@ export default function ShowPage() {
         </label>
 
         <div className="flex items-center gap-3">
-          <Button variant="primary" className="ml-auto" disabled={busy || !!paused || (!prompt.trim() && !video)} onClick={() => void teach()}>
+          <Button variant="primary" className="ml-auto" disabled={busy || !!paused || (!prompt.trim() && !video && !example)} onClick={() => void teach()}>
             {busy ? "Starting…" : "Teach"}
           </Button>
         </div>

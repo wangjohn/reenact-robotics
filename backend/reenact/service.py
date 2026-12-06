@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from sqlalchemy import func, select, update
 
-from . import db
+from . import db, examples
 from .runtime.executor import Recover, RunResult, policy_recover, run_skill, validate_skill
 from .runtime.reference import EXAMPLES, example
 from .runtime.skill import SkillInput, export_files
@@ -44,7 +44,8 @@ _seeding = threading.Lock()
 
 
 def ensure_examples() -> None:
-    """An organization's first visit gives it its own copy of the example scenes, each with its hand-written skill."""
+    """An organization's first visit gives it its own copy of the example scenes, each with its hand-written skill,
+    and of the recorded sessions (see examples.py)."""
     org = db.current_org.get()
     if org in _seeded:
         return
@@ -54,6 +55,7 @@ def ensure_examples() -> None:
                 skill, scene = example(name)
                 row = save_scene(scene, name.replace("-", " ").capitalize())
                 save_skill(skill, row.id, evidence={"taught_by": "Written by hand."})
+        examples.install_recordings()
         _seeded.add(org)
 
 

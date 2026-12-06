@@ -41,6 +41,7 @@ test("calls go to the backend's routes with the right method and body", async ()
     ["POST /api/sessions/3/note", () => api.note(3, "Slower"), "POST", { text: "Slower" }],
     ["POST /api/sessions/3/stop", () => api.stopSession(3), "POST"],
     ["GET /api/spend", api.spend, "GET"],
+    ["GET /api/examples", api.examples, "GET"],
   ];
   for (const [route, call, , body] of calls) {
     reply({ ok: true });
@@ -51,6 +52,7 @@ test("calls go to the backend's routes with the right method and body", async ()
   }
   expect(api.sessionImage(3, "image-1.jpg")).toBe("/api/sessions/3/images/image-1.jpg");
   expect(api.sessionVideo(3)).toBe("/api/sessions/3/video");
+  expect(api.exampleVideo("stack-blocks")).toBe("/api/examples/videos/stack-blocks");
 });
 
 test("a new session is sent as a form, so the video goes with it", async () => {
