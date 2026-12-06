@@ -39,11 +39,12 @@ def measure(corners, points: dict, frame_size: tuple[int, int], size=LETTER, cen
     # Near left, near right, far right, far left turn one way in the image (y points down).
     # Any other order, or three corners in a line, gives a table that is flipped or folded.
     edges = np.roll(corners, -1, axis=0) - corners
-    turns = edges[:, 0] * np.roll(edges, -1, axis=0)[:, 1] - edges[:, 1] * np.roll(edges, -1, axis=0)[:, 0]
-    if not (turns < 0).all():
+    following = np.roll(edges, -1, axis=0)
+    if not (edges[:, 0] * following[:, 1] - edges[:, 1] * following[:, 0] < 0).all():
         raise ValueError("The corners must go near left, near right, far right, far left as the camera sees them, and outline the rectangle.")
     w, d = size
     table = homography(corners, [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)])
+    table /= table[2] @ [*corners.mean(axis=0), 1]  # so a point on the table's side of the horizon has w > 0
     found = {}
     for name, pixels in points.items():
         pixels = np.asarray(pixels, float)
@@ -51,8 +52,10 @@ def measure(corners, points: dict, frame_size: tuple[int, int], size=LETTER, cen
             raise ValueError(f"{name}: give one point, or two for its two ends, each as [x, y] in pixels.")
         if not all(0 <= x <= frame_size[0] and 0 <= y <= frame_size[1] for x, y in pixels):
             raise ValueError(f"{name}: a point is outside the frame, which is {frame_size[0]} x {frame_size[1]} pixels.")
+        if any(table[2] @ [x, y, 1] <= 0 for x, y in pixels):
+            raise ValueError(f"{name}: a point is above the table's horizon, so it is not on the table.")
         ends = [apply(table, p) for p in pixels]
-        thing = {"pos": [round(float(v), 3) for v in np.mean(ends, axis=0) + center]}
+        thing = {"pos": [round(float(v), 3) + 0.0 for v in np.mean(ends, axis=0) + center]}
         if len(ends) == 2:
             thing["length"] = round(float(np.linalg.norm(ends[1] - ends[0])), 3)
         found[name] = thing

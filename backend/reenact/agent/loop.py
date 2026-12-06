@@ -22,7 +22,6 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import anthropic
-import numpy as np
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import or_, select, update
 
@@ -232,7 +231,7 @@ class AgentSession:
         corners, points = args.get("corners"), args.get("points") or {}
         try:
             found = ground.measure(corners, points, image.size, args.get("size") or ground.LETTER, args.get("center") or ground.CENTER)
-        except (ValueError, TypeError, np.linalg.LinAlgError) as error:
+        except (ValueError, TypeError) as error:
             raise ToolError(f"Could not measure: {error}") from error
         marked = ground.mark(image, corners, points)
         return [_text(f"The frame at t = {t:.1f} s with your points marked. Check each one sits where its thing touches the table:"),
