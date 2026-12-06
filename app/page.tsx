@@ -90,21 +90,37 @@ export default function ShowPage() {
           </ul>
         )}
 
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+          No video? Try an example:
+          {EXAMPLES.map((example) => (
+            <Button
+              key={example.scene}
+              size="sm"
+              onClick={() => {
+                setPrompt(example.prompt);
+                setSceneId(scenes.data?.find((scene) => scene.name === example.scene)?.id ?? null);
+              }}
+            >
+              {example.scene}
+            </Button>
+          ))}
+        </div>
+
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          What should it do?
+          <textarea className={`${inputClass} min-h-24 py-2.5`} placeholder="Pick up the pen and put it in the tray." value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+        </label>
+
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Scene
           <select className={`${inputClass} h-11`} value={sceneId ?? ""} onChange={(e) => setSceneId(Number(e.target.value) || null)}>
             <option value="">Build it from my video</option>
             {(scenes.data ?? []).map((scene) => (
               <option key={scene.id} value={scene.id}>
-                {scene.name} · {scene.spec.things.length} things
+                {scene.name}
               </option>
             ))}
           </select>
-        </label>
-
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          What should it do?
-          <textarea className={`${inputClass} min-h-24 py-2.5`} placeholder="Pick up the pen and put it in the tray." value={prompt} onChange={(e) => setPrompt(e.target.value)} />
         </label>
 
         <div className="flex items-center gap-3">
@@ -125,23 +141,6 @@ export default function ShowPage() {
         </div>
         {error && <ErrorNote>{error}</ErrorNote>}
       </Card>
-
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-muted">No video? Try an example</h2>
-        <div className="flex flex-wrap gap-2">
-          {EXAMPLES.map((example) => (
-            <Button
-              key={example.scene}
-              onClick={() => {
-                setPrompt(example.prompt);
-                setSceneId(scenes.data?.find((scene) => scene.name === example.scene)?.id ?? null);
-              }}
-            >
-              {example.scene}
-            </Button>
-          ))}
-        </div>
-      </section>
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium text-muted">Skills</h2>

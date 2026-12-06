@@ -3,11 +3,12 @@ import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
-export function Logo() {
+/** `compact` shows only the mark on a phone, where the name does not fit. */
+export function Logo({ compact }: { compact?: boolean }) {
   return (
     <span className="flex items-center gap-2 font-semibold">
       <span className="grid size-7 place-items-center rounded-md bg-primary text-white">R</span>
-      Reenact
+      <span className={compact ? "max-sm:hidden" : undefined}>Reenact</span>
     </span>
   );
 }
