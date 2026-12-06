@@ -160,14 +160,15 @@ def migrate(engine) -> None:
 def new_migration(message: str) -> None:
     """Write a migration for whatever changed in the tables above. `make migration m="..."` calls this."""
 
-
     def skip_when_nothing_changed(_context, _revision, directives) -> None:
         if directives[0].upgrade_ops.is_empty():
             directives.clear()
             print("The tables match the migrations. Nothing to write.")
 
+    versions = Path(__file__).parent / "migrations" / "versions"
+    number = f"{len(list(versions.glob('*.py'))) + 1:04d}"  # 0003 comes after 0002
     with engine.begin() as connection:
-        command.revision(_alembic(connection), message, autogenerate=True,
+        command.revision(_alembic(connection), message, autogenerate=True, rev_id=number,
                          process_revision_directives=skip_when_nothing_changed)
 
 
