@@ -36,7 +36,7 @@ Each thing: {{"name", "shape", "size": [x, y, z], "pos": [x, y], "yaw"?, "color"
 - group: a shared label for things the program loops over, such as "blocks".
 - spots: for a fixed thing, named places on it as [x, y] offsets from its center, such as {{"spot_1": [-0.05, 0]}}.
 
-You are estimating sizes and positions from a video, so use what you know about how big everyday things are. Approximate real objects with the nearest shape. The gripper opens to 6 cm, so a movable thing must be narrower than that one way.
+Measure positions rather than judging them by eye: when a sheet of paper or another flat rectangle of known size lies on the table, look at a frame where the table is clear, point at it and at each thing with measure_table, and use its numbers in build_scene. Without one, estimate sizes and positions from what you know about how big everyday things are. Approximate real objects with the nearest shape. The gripper opens to 6 cm, so a movable thing must be narrower than that one way.
 
 ## program.json
 
@@ -78,6 +78,24 @@ TOOLS = [
         "name": "look_at_frame",
         "description": "Returns one frame of the video at a given time in seconds, at full size.",
         "input_schema": {"type": "object", "properties": {"time_s": {"type": "number", "minimum": 0}}, "required": ["time_s"], "additionalProperties": False},
+    },
+    {
+        "name": "measure_table",
+        "description": "Measures where things are on the table from pixels you point at in one video frame. Call look_at_frame with the same time_s first and point in that picture's pixels ([x, y], x to the right, y down from the top left). Give the four corners of a flat rectangle of known size lying on the table, in the order near left, near right, far right, far left as the camera sees them, and for each thing the point where its middle touches the table (not its top), or the two ends of a long thing where they touch the table. Returns the frame with your points drawn on it and, for each thing, its scene position in meters (and its length if you gave two ends). The rectangle's center is placed at `center` in the scene, x running along its near edge and y away from the camera; move it there if things land out of the arm's reach.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "time_s": {"type": "number", "minimum": 0, "description": "The frame, as for look_at_frame. Default 0."},
+                "corners": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}, "minItems": 4, "maxItems": 4},
+                "size": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}, "minItems": 2, "maxItems": 2,
+                         "description": "The rectangle's size in meters: along its near edge, then away from the camera. Default [0.2794, 0.2159], letter paper with its long side facing the camera; [0.2159, 0.2794] if its short side faces the camera."},
+                "center": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2, "description": "Where the rectangle's center goes in the scene. Default [0, 0.47]."},
+                "points": {"type": "object", "description": "Thing name to one point, or two for its ends.",
+                           "additionalProperties": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}, "minItems": 1, "maxItems": 2}},
+            },
+            "required": ["corners", "points"],
+            "additionalProperties": False,
+        },
     },
     {"name": "read_document", "description": "Returns the text of the written protocol the teacher uploaded, if there is one.", "input_schema": _NO_INPUT},
     {

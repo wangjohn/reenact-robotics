@@ -32,7 +32,7 @@ from ..sim.driver import REFERENCE
 from ..sim.scene import SceneSpec
 from ..sim.world import World
 from ..viewer import CAMERAS, render
-from . import frames
+from . import frames, ground
 from .prompt import AGENT_SYSTEM, MATCH_SYSTEM, MODEL, RECOVER_SYSTEM, TOOLS
 
 MAX_TURNS = 40
@@ -48,6 +48,7 @@ TOOL_LABELS = {
     "sample_frames": "Picking keyframes from the video",
     "look_at_frame": "Looking closely at a frame",
     "read_document": "Reading the protocol",
+    "measure_table": "Measuring where things are",
     "build_scene": "Building the scene",
     "look_at_scene": "Looking at the scene",
     "ask_teacher": "Asking you a question",
@@ -222,6 +223,19 @@ class AgentSession:
             raise ToolError("No video was provided.")
         t, image = frames.frame_at(self.video, float(args["time_s"]))
         return [_text(f"t = {t:.1f} s"), _image(image)], f"{t:.1f} seconds in", {"image": self.save_image(image)}
+
+    def tool_measure_table(self, args: dict) -> ToolResult:
+        if not self.video:
+            raise ToolError("No video was provided.")
+        t, image = frames.frame_at(self.video, float(args.get("time_s") or 0))
+        corners, points = args.get("corners"), args.get("points") or {}
+        try:
+            found = ground.measure(corners, points, image.size, args.get("size") or ground.LETTER, args.get("center") or ground.CENTER)
+        except (ValueError, TypeError) as error:
+            raise ToolError(f"Could not measure: {error}") from error
+        marked = ground.mark(image, corners, points)
+        return [_text(f"The frame at t = {t:.1f} s with your points marked. Check each one sits where its thing touches the table:"),
+                _image(marked), _text(found)], f"{len(found)} things", {"image": self.save_image(marked)}
 
     def tool_read_document(self, args: dict) -> ToolResult:
         if not self.protocol:
