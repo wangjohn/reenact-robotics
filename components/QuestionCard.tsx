@@ -9,7 +9,9 @@ export function QuestionCard({ question, suggestions, onAnswer }: { question: st
   const [text, setText] = useState("");
   const card = useRef<HTMLDivElement>(null);
   // It may open below the fold, on a phone or in a long list of work.
-  useEffect(() => card.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), []);
+  useEffect(() => {
+    card.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, []);
   return (
     <div ref={card} className="flex flex-col gap-2 rounded-control border border-second bg-white p-3" data-testid="question">
       <p className="pb-1 text-base font-semibold">{question}</p>
