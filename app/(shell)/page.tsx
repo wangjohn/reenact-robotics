@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { SkillStatus } from "@/components/SkillCard";
-import { Button, ButtonLink, Card, ErrorNote } from "@/components/ui";
+import { Button, ButtonLink, Card, Note } from "@/components/ui";
 import { api, type Skill } from "@/lib/api";
 import { statusLine, title } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
@@ -21,7 +21,7 @@ export default function HomePage() {
   if (skills.error) {
     return (
       <main className="mx-auto flex w-full max-w-5xl flex-col items-start gap-4 px-6 py-10">
-        <ErrorNote>{skills.error}</ErrorNote>
+        <Note>{skills.error}</Note>
         <ButtonLink href="/teach">Teach a skill</ButtonLink>
       </main>
     );
@@ -67,7 +67,7 @@ function Latest({ skill }: { skill: Skill }) {
           </div>
         </div>
       </Card>
-      {(error ?? player.error) && <ErrorNote>{error ?? player.error}</ErrorNote>}
+      {(error ?? player.error) && <Note>{error ?? player.error}</Note>}
     </main>
   );
 }

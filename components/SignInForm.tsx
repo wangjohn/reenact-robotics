@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
-import { Button, Card, inputClass } from "./ui";
+import { Button, Card, Input, Note } from "./ui";
 
 /** Where to go after signing in: the asked-for page if it is on this site, otherwise the front page. */
 function samePage(asked: string | null): string {
@@ -74,8 +74,8 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
   );
 
   return (
-    <Card className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{mode}</h1>
+    <Card className="flex flex-col gap-4 p-5">
+      <h1 className="text-2xl font-semibold">{mode}</h1>
       {(mode === "Sign in" || mode === "Create account") && (github || google) && (
         <>
           {github && <Button onClick={() => social("github")}>Continue with GitHub</Button>}
@@ -85,17 +85,16 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
       )}
       <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e)}>
         {mode === "Create account" && (
-          <input className={`${inputClass} h-11`} placeholder="Your name" aria-label="Your name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
+          <Input placeholder="Your name" aria-label="Your name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
         )}
         {wantsEmail && (
-          <input className={`${inputClass} h-11`} type="email" placeholder="Email" aria-label="Email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Input type="email" placeholder="Email" aria-label="Email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         )}
         {mode === "Enter your code" && (
           <input className={`${inputClass} h-11`} inputMode="numeric" placeholder="Code from the email" aria-label="Code" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
         )}
         {wantsPassword && (
-          <input
-            className={`${inputClass} h-11`}
+          <Input
             type="password"
             placeholder={mode === "Sign in" ? "Password" : "Password, 8 characters or more"}
             aria-label="Password"
@@ -110,9 +109,9 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
           {busy ? "One moment…" : mode === "Reset password" ? "Send reset link" : mode === "Enter your code" ? "Confirm" : mode}
         </Button>
       </form>
-      {error && <p className="rounded-control bg-fail-soft px-3 py-2 text-sm text-fail">{error}</p>}
-      {notice && <p className="rounded-control bg-primary-soft px-3 py-2 text-sm text-primary-ink">{notice}</p>}
-      <p className="flex justify-between text-sm text-muted">
+      {error && <Note>{error}</Note>}
+      {notice && <Note tone="ok">{notice}</Note>}
+      <p className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm text-muted">
         {mode === "Sign in" ? (
           <>
             <span>New here? {switchTo("Create account")}</span>

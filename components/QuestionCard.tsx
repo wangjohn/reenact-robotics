@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, inputClass } from "./ui";
+import { Button, Card, Input } from "./ui";
 
 /** Claude's clarifying question. The loop is paused until it is answered. */
 export function QuestionCard({ question, suggestions, onAnswer }: { question: string; suggestions: string[]; onAnswer: (text: string) => void }) {
@@ -24,7 +24,7 @@ export function QuestionCard({ question, suggestions, onAnswer }: { question: st
           if (text.trim()) onAnswer(text.trim());
         }}
       >
-        <input className={`${inputClass} h-11`} placeholder="Or say it your way" value={text} onChange={(e) => setText(e.target.value)} />
+        <Input placeholder="Or say it your way" value={text} onChange={(e) => setText(e.target.value)} />
         <Button variant="primary" type="submit" disabled={!text.trim()}>
           Answer
         </Button>

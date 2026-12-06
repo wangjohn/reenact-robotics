@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { StepRows } from "@/components/StepRows";
-import { Button, Card, CodeBlock, ErrorNote, Tabs, Tag } from "@/components/ui";
+import { Button, Card, CodeBlock, Note, Tabs, Tag } from "@/components/ui";
 import { api, type Goal, type RunEvent, type Simulation, type Skill, type StressResult } from "@/lib/api";
 import { describeEvent } from "@/lib/describe";
 import { useAction } from "@/lib/hooks";
@@ -157,7 +157,7 @@ export function StressPanel(props: { skill: Skill; sceneId: number | null; noise
       <Button disabled={busy} onClick={() => void runMany()}>
         {busy ? "Running 10 times each way…" : "Run 10 times each way"}
       </Button>
-      {error && <ErrorNote>{error}</ErrorNote>}
+      {error && <Note>{error}</Note>}
       {stats && (
         <div className="grid grid-cols-2 gap-3">
           {(

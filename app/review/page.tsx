@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { EvidencePanel, LogPanel, RunsPanel, SkillPanel, StressPanel } from "@/components/ReviewPanels";
-import { Button, Card, CardHeader, ErrorNote, inputClass, Logo, StatusPill } from "@/components/ui";
+import { Button, Card, CardHeader, Input, Logo, Note, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
 import { statusLine, title } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
@@ -115,7 +115,7 @@ function Review() {
       </header>
 
       {(error || player.error) && (
-        <ErrorNote className="relative mx-auto shadow-float">{error ?? player.error}</ErrorNote>
+        <Note className="relative mx-auto shadow-float">{error ?? player.error}</Note>
       )}
 
       {s.session_id && s.evidence.video && (
@@ -210,7 +210,7 @@ function Review() {
               if (correction.trim()) void requestChange();
             }}
           >
-            <input className={`${inputClass} h-11`} placeholder="Tell Claude what to change" value={correction} onChange={(e) => setCorrection(e.target.value)} />
+            <Input placeholder="Tell Claude what to change" value={correction} onChange={(e) => setCorrection(e.target.value)} />
             <Button type="submit" variant="primary" size="icon" aria-label="Send the change to Claude" disabled={!correction.trim() || running || busy}>
               <ArrowUp className="size-5" />
             </Button>
