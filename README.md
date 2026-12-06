@@ -38,7 +38,7 @@ To put it on a server with Docker Compose, see [docs/deploy.md](docs/deploy.md).
 
 Sign-in is [Better Auth](https://better-auth.com), configured in `lib/auth.ts` and served by this app
 at `/api/auth`. People sign up with GitHub, Google or email, get a personal organization, and can
-create others and invite people from Settings (`/settings`). Accounts are by invitation: an address can
+invite people to it from Settings (`/settings`). Accounts are by invitation: an address can
 sign up only if it has a pending invitation or is listed in `SIGNUP_ALLOWED` (put your own address
 there to create the first account, or `*` locally). `.env.example` lists every setting. Locally
 nothing else is needed: accounts go in a SQLite file, GitHub and Google buttons stay hidden until

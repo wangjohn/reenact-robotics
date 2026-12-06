@@ -9,7 +9,7 @@ import { useAction } from "@/lib/hooks";
 const ROLES = ["member", "admin", "owner"] as const;
 type Role = (typeof ROLES)[number];
 
-/** Settings: you, and the active organization: who is in it, who has been invited, and a way to start another. */
+/** Settings: you, and the active organization: who is in it and who has been invited. */
 export default function SettingsPage() {
   const router = useRouter();
   const session = authClient.useSession();
@@ -18,7 +18,6 @@ export default function SettingsPage() {
   const { busy, error, act } = useAction();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("member");
-  const [newName, setNewName] = useState("");
 
   /** Run one organization call, show its error if it has one, then load the organization again. */
   const run = (call: () => Promise<{ error: { message?: string } | null }>) =>
@@ -37,11 +36,6 @@ export default function SettingsPage() {
   const invite = (event: FormEvent) => {
     event.preventDefault();
     void run(() => authClient.organization.inviteMember({ email, role })).then(() => setEmail(""));
-  };
-  const create = (event: FormEvent) => {
-    event.preventDefault();
-    const slug = `${newName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Math.random().toString(36).slice(2, 7)}`;
-    void run(() => authClient.organization.create({ name: newName, slug })).then(() => setNewName(""));
   };
 
   return (
@@ -133,17 +127,6 @@ export default function SettingsPage() {
             </Card>
           )}
         </>
-      )}
-      {session.data && (
-        <Card className="flex flex-col gap-3 p-5">
-          <h3 className="text-sm font-semibold">Start another organization</h3>
-          <form className="flex gap-2" onSubmit={create}>
-            <input className={`${inputClass} h-11`} required placeholder="Organization name" aria-label="Organization name" value={newName} onChange={(e) => setNewName(e.target.value)} />
-            <Button type="submit" disabled={busy}>
-              Create
-            </Button>
-          </form>
-        </Card>
       )}
       {error && <ErrorNote>{error}</ErrorNote>}
     </main>
