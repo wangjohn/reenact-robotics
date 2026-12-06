@@ -16,4 +16,5 @@ RUN uv sync --frozen --no-dev && ./scripts/fetch_models.sh
 ENV MUJOCO_GL=egl REENACT_DATA_DIR=/data
 VOLUME /data
 EXPOSE 8000
-CMD ["uv", "run", "--no-dev", "uvicorn", "reenact.api:app", "--host", "0.0.0.0", "--port", "8000"]
+# --no-sync: everything is installed above, so starting must not need the network.
+CMD ["uv", "run", "--no-dev", "--no-sync", "uvicorn", "reenact.api:app", "--host", "0.0.0.0", "--port", "8000"]

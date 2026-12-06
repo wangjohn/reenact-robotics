@@ -30,7 +30,7 @@ Changes to the tables are applied when the backend starts (the migrations in
 `backend/reenact/migrations`). If your `backend/data/reenact.db` is from before migrations were
 added and the backend fails on it, delete it once. The next start rebuilds it with the examples.
 
-To build the backend as a container: `docker build -f backend/Dockerfile -t reenact-backend .`
+To put it on a server with Docker Compose, see [docs/deploy.md](docs/deploy.md).
 
 ## Check it
 
