@@ -1,12 +1,14 @@
 """Teaching sessions: what the teacher can do while Claude works, and how a session ends when something goes wrong.
 Claude's replies are scripted, so every tool and route runs for real."""
 
+import json
 import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import anthropic
 import httpx
+import numpy as np
 import pytest
 from conftest import Block, Reply, Tokens
 from test_frames import make_video
@@ -331,3 +333,29 @@ def test_a_reply_another_model_finished_is_priced_per_attempt():
     declined = SimpleNamespace(model="claude-opus-5-5", input_tokens=1_000_000, output_tokens=0)
     served = SimpleNamespace(model="claude-opus-4-8", input_tokens=0, output_tokens=1_000_000)
     assert spend.cost(SimpleNamespace(model="claude-opus-4-8", usage=SimpleNamespace(iterations=[declined, served]))) == 4 + 25
+
+
+def test_claude_measures_where_things_are_from_pixels(client, claude, tmp_path):
+    """A camera 45 cm back and 45 cm up looks down at a sheet of letter paper. Pointing at the right pixels
+    gives positions on the table to the millimeter, whatever the perspective."""
+
+    def pixel(x, y):  # where a point on the table, in meters from the paper's center, shows in a 1024 x 576 frame
+        eye, ahead = np.array([0, -0.45, 0.45]), np.array([0, 1, -1]) / np.sqrt(2)
+        right, down = np.array([1, 0, 0]), np.cross(ahead, [1, 0, 0])
+        v = np.array([x, y, 0]) - eye
+        return [512 + 900 * (v @ right) / (v @ ahead), 288 + 900 * (v @ down) / (v @ ahead)]
+
+    w, d = 0.2794 / 2, 0.2159 / 2
+    corners = [pixel(-w, -d), pixel(w, -d), pixel(w, d), pixel(-w, d)]
+    points = {"cube": [pixel(0.2, 0.15)], "pen": [pixel(-0.25, -0.05), pixel(-0.1, 0.03)]}
+    seen = claude(use("measure_table", measure_table={"corners": corners, "points": points}),
+                  use("measure_table", measure_table={"corners": corners[::-1], "points": points}), say("Done."))
+    make_video(tmp_path / "demo.mp4", width=1024, height=576)
+    with open(tmp_path / "demo.mp4", "rb") as video:
+        session = client.post("/api/sessions", data={"prompt": "Move the cube."}, files={"video": video}).json()
+    state = wait_until(client, session["id"])
+    measured = json.loads(seen[1]["content"][0]["content"][2]["text"])
+    assert measured == {"cube": {"pos": [0.2, 0.62]}, "pen": {"pos": [-0.175, 0.46], "length": 0.17}}
+    flipped = seen[2]["content"][0]
+    assert flipped["is_error"] and "near left, near right" in flipped["content"][0]["text"]
+    assert [e["status"] for e in state["log"] if e["kind"] == "tool"] == ["ok", "failed"]
