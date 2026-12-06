@@ -1,15 +1,16 @@
 /** The component kit: the small pieces every screen is built from. */
+import Image from "next/image";
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ComponentProps, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
-/** `compact` shows only the mark on a phone, where the name does not fit. */
+/** The logo from `public/brand`. `compact` shows only the mark on a phone, where the name does not fit. */
 export function Logo({ compact }: { compact?: boolean }) {
   return (
-    <span className="flex items-center gap-2 font-semibold">
-      <span className="grid size-7 place-items-center rounded-md bg-primary text-white">R</span>
-      <span className={compact ? "max-sm:hidden" : undefined}>Reenact</span>
+    <span className="flex items-center">
+      {compact && <Image className="h-7 w-auto sm:hidden" src="/brand/mark.svg" alt="Reenact Robotics" width={64} height={64} unoptimized />}
+      <Image className={cx("h-6 w-auto", compact && "max-sm:hidden")} src="/brand/logo-full.svg" alt="Reenact Robotics" width={375} height={64} unoptimized priority />
     </span>
   );
 }

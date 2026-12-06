@@ -1,3 +1,5 @@
+<img src="public/brand/logo-full.svg" alt="Reenact Robotics" height="48">
+
 # Reenact Robotics
 
 Show a robot arm a video of a tabletop task. Claude watches it, builds a simulated scene to match
