@@ -44,26 +44,30 @@ is in two places only: your password manager and one GitHub secret.
    mkdir -p ~/reenact/deploy
    ```
 
-3. On your own machine, make the key that locks the settings. Install the two tools, make the key,
-   and put its public half in [.sops.yaml](../.sops.yaml):
+3. On your own machine, make the key that locks the settings. Install the two tools and make the key
+   in the folder where sops looks for it on a Mac:
 
    ```bash
    brew install sops age
-   mkdir -p ~/.config/sops/age
-   age-keygen -o ~/.config/sops/age/keys.txt    # prints "Public key: age1..."
+   mkdir -p "$HOME/Library/Application Support/sops/age"
+   age-keygen -o "$HOME/Library/Application Support/sops/age/keys.txt"    # prints "Public key: age1..."
    ```
 
-   Replace the `age1...` line in `.sops.yaml` with that public key. Save a copy of `keys.txt` in your
-   password manager. Without it nobody can read the settings again.
+   On Linux the folder is `~/.config/sops/age`. If the file already exists, keep it and print its
+   public key with `age-keygen -y` followed by the file's path.
 
-4. Write the settings. This opens your editor on a new file. Replace what is there with
-   [deploy/.env.example](../deploy/.env.example), fill in the values, save and close:
+   Put the public key in [.sops.yaml](../.sops.yaml) in place of the `age1...` line. Save a copy of
+   `keys.txt` in your password manager. Without it nobody can read the settings again.
+
+4. Write the settings. This opens vim on a new file with a few sample lines:
 
    ```bash
-   EDITOR="code --wait" sops deploy/secrets.enc.env    # or leave EDITOR unset to use vim
+   sops deploy/secrets.enc.env
    ```
 
-   sops encrypts every value as it saves. Commit `deploy/secrets.enc.env` and `.sops.yaml`.
+   In vim, `:%d` clears the samples and `:r deploy/.env.example` reads in the list of settings. Fill
+   in the values and `:wq`. sops encrypts every value as it saves. Commit `deploy/secrets.enc.env`
+   and `.sops.yaml`.
 
 5. In the GitHub repository, under Settings, Secrets and variables, Actions, add:
 
@@ -109,6 +113,7 @@ Run these on the server in `~/reenact/deploy`.
 - A video can be up to 200 MB. Caddy refuses anything bigger.
 - The backend keeps open scenes in memory, so it runs as one process. For more people at once, pick a
   bigger server before trying more copies.
-- To try the whole stack on your own machine, put `DOMAIN=localhost` in `deploy/.env` and run
+- To try the whole stack on your own machine, put `DOMAIN=localhost`, a `POSTGRES_PASSWORD` and a
+  `BETTER_AUTH_SECRET` in `deploy/.env` and run
   `docker compose up -d --build --wait` in `deploy/`. Caddy makes its own certificate, so the browser
   warns once.
