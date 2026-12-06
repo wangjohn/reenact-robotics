@@ -5,7 +5,8 @@ import { useState, type FormEvent } from "react";
 import { Button, Card, Input, Note, Select } from "@/components/ui";
 import { authClient } from "@/lib/auth-client";
 import { title } from "@/lib/describe";
-import { useAction } from "@/lib/hooks";
+import { api } from "@/lib/api";
+import { useAction, useLoad } from "@/lib/hooks";
 
 const ROLES = ["member", "admin", "owner"] as const;
 type Role = (typeof ROLES)[number];
@@ -19,6 +20,7 @@ export default function SettingsPage() {
   const { busy, error, act } = useAction();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("member");
+  const spend = useLoad(api.spend, []).data;
 
   /** Run one organization call, show its error if it has one, then load the organization again. */
   const run = (call: () => Promise<{ error: { message?: string } | null }>) =>
@@ -104,6 +106,32 @@ export default function SettingsPage() {
               </div>
             ))}
           </Card>
+
+          {spend && (
+            <Card className="flex flex-col gap-3 p-5 text-sm">
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="font-semibold">Usage this month</h3>
+                <span className="tabular-nums">
+                  ${spend.spent.toFixed(2)} of ${spend.limit.toFixed(2)}
+                </span>
+              </div>
+              <div
+                className="h-2 overflow-hidden rounded-full bg-line"
+                role="progressbar"
+                aria-label="Usage this month"
+                aria-valuemin={0}
+                aria-valuemax={spend.limit}
+                aria-valuenow={Math.min(spend.spent, spend.limit)}
+              >
+                <div className={`h-full rounded-full ${spend.spent >= spend.limit ? "bg-fail" : "bg-primary"}`} style={{ width: `${Math.min(100, (spend.spent / spend.limit) * 100)}%` }} />
+              </div>
+              <p className="text-muted">
+                {spend.spent >= spend.limit
+                  ? "Your organization has reached its limit, so teaching is paused until the 1st. Skills you already have still run."
+                  : "Teaching a skill costs about 20 cents. Running a skill you already have is free. The limit starts again on the 1st of each month."}
+              </p>
+            </Card>
+          )}
 
           {canManage && (
             <Card className="flex flex-col gap-3 p-5">

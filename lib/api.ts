@@ -115,6 +115,9 @@ export type SceneGeometry = {
 export type StressScore = Score & { perfect_runs: number };
 export type StressResult = { with_checks: StressScore; without_checks: StressScore; runs: number };
 
+/** Dollars this organization has spent on teaching this month, and the most it may spend. */
+export type Spend = { spent: number; limit: number };
+
 async function request(path: string, init: RequestInit = {}): Promise<Response> {
   const response = await fetch(`/api${path}`, init);
   if (!response.ok) {
@@ -160,5 +163,6 @@ export const api = {
   note: (id: number, text: string) => post(`/sessions/${id}/note`, { text }),
   stopSession: (id: number) => post(`/sessions/${id}/stop`),
   sessionImage: (id: number, name: string) => `/api/sessions/${id}/images/${name}`,
+  spend: () => json<Spend>("/spend"),
   sessionVideo: (id: number) => `/api/sessions/${id}/video`,
 };

@@ -55,7 +55,13 @@ that token against the public keys at `/api/auth/jwks` on every route except `/a
 
 Every scene, skill, run and teaching session belongs to the organization that made it, and another
 organization gets "not found" for it (`db.current_org`, checked in `service.get`). Each organization
-gets its own copy of the five examples on its first visit. There are no spend limits yet.
+gets its own copy of the five examples on its first visit.
+
+Each call to Claude is priced and saved (`backend/reenact/spend.py`). An organization may spend
+`ORG_BUDGET_USD` a month (default 3) and everyone together `SITE_BUDGET_USD` (default 30); past either,
+teaching is refused until the 1st and runs fall back to the fixed recovery policy. Settings shows an
+organization its usage. `cd backend && uv run python -m reenact.spend` lists what each organization
+spent, and `uv run python -m reenact.spend ORGANIZATION_ID DOLLARS` gives one its own limit.
 
 ## Check it
 

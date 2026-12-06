@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import multiprocessing
 import threading
 import zlib
@@ -200,7 +201,8 @@ def start_simulation(
                 s.commit()
             live_runs.pop(sim_id, None)
 
-    thread = threading.Thread(target=work, daemon=True, name=f"simulation-{sim_id}")
+    # The thread works for the same organization as the request, so a recovery Claude chooses is counted as its spending.
+    thread = threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True, name=f"simulation-{sim_id}")
     thread.start()
     if wait:
         thread.join()

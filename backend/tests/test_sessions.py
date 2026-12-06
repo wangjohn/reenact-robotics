@@ -7,9 +7,10 @@ from types import SimpleNamespace
 import anthropic
 import httpx
 import pytest
-from conftest import Block, Reply
+from conftest import Block, Reply, Tokens
 from test_frames import make_video
 
+from reenact import db, spend
 from reenact.agent import loop
 from reenact.runtime.executor import RecoverRequest
 from reenact.runtime.reference import example
@@ -209,7 +210,8 @@ def test_claude_chooses_a_recovery_from_the_fixed_list(monkeypatch):
 
     def parse(**request):
         asked.append(request)
-        return SimpleNamespace(stop_reason="end_turn", parsed_output=loop._Decision(recovery="retry", reason="It only slipped."))
+        return SimpleNamespace(stop_reason="end_turn", parsed_output=loop._Decision(recovery="retry", reason="It only slipped."),
+                               model="scripted", usage=Tokens())
 
     monkeypatch.setattr(loop, "client", lambda: SimpleNamespace(messages=SimpleNamespace(parse=parse)))
     assert loop.claude_recover(recover_request()) == {"recovery": "retry", "reason": "It only slipped.", "source": "claude"}
@@ -228,3 +230,28 @@ def test_a_run_falls_back_to_the_fixed_policy_when_claude_cannot_choose(monkeypa
     decision = loop.claude_recover(recover_request())
     assert decision["recovery"] == "return_and_skip" and decision["source"] == "policy" and "used the fixed policy" in decision["reason"]
     assert loop.claude_recover(recover_request(item=None))["recovery"] == "stop"
+
+
+def test_teaching_stops_when_the_months_money_is_spent(client, claude, monkeypatch, capsys):
+    monkeypatch.setenv("ORG_BUDGET_USD", "0.02")
+    before = client.get("/api/spend").json()["spent"]
+    costly = Reply(content=[Block(type="tool_use", id="1", name="look_at_scene")], usage=Tokens(input_tokens=1000, output_tokens=1000))
+    claude(costly, say("Never reached."))
+    session = client.post("/api/sessions", data={"prompt": "Stack them.", "scene_id": scene_id(client)}).json()
+    state = wait_until(client, session["id"])  # the first reply cost 3 cents, so there is no second
+    assert state["status"] == "error" and "used its $0.02" in state["log"][-1]["text"]
+    assert client.get("/api/spend").json() == {"spent": pytest.approx(before + 0.03), "limit": 0.02}
+    refused = client.post("/api/sessions", data={"prompt": "Again."})
+    assert refused.status_code == 402 and "used its $0.02" in refused.json()["detail"]
+    assert loop.claude_recover(recover_request())["source"] == "policy"  # a run carries on without asking Claude
+
+    monkeypatch.setenv("ORG_BUDGET_USD", "3")
+    monkeypatch.setenv("SITE_BUDGET_USD", "0.01")
+    assert "Reenact has reached its limit" in client.post("/api/sessions", data={"prompt": "Again."}).json()["detail"]
+
+    # One organization can be given a different limit from the command line.
+    spend.main(["acme", "20"])
+    assert "acme    $0.00 of $20.00 this month" in capsys.readouterr().out
+    token = db.current_org.set("acme")
+    assert spend.summary() == {"spent": 0, "limit": 20}
+    db.current_org.reset(token)
