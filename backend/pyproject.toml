@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Reenact backend: simulator, skill runtime, agent loop and storage"
 requires-python = ">=3.11"
 dependencies = [
+  "alembic>=1.14",
   "anthropic>=1.0",
   "av>=13",
   "fastapi>=0.115",

@@ -1,5 +1,5 @@
 # `make dev` runs the app. `make check` runs the checks CI runs. Both need uv and Node 22.
-.PHONY: dev check check-backend check-frontend
+.PHONY: dev check check-backend check-frontend migration
 
 # Installs whatever is missing, then starts the backend (port 8000) and the frontend
 # (http://localhost:3000) together. Ctrl-C stops both.
@@ -35,3 +35,9 @@ check-backend:
 
 check-frontend:
 	npm run lint && npm run typecheck && npm test && npm run build
+
+# After changing a table in backend/reenact/db.py: make migration m="what changed"
+# Writes a file in backend/reenact/migrations/versions. Read it, then commit it. The backend applies it on start.
+migration:
+	@[ -n "$(m)" ] || { echo 'Say what changed: make migration m="add a column"'; exit 1; }
+	cd backend && uv run python -c "import sys; from reenact import db; db.new_migration(sys.argv[1])" "$(m)"
