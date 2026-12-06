@@ -35,6 +35,8 @@ def say(text):
 def claude(monkeypatch):
     """Scripts Claude. Call it with the replies (or exceptions) to give in order; it returns the messages Claude was sent."""
 
+    monkeypatch.setattr(loop, "POLL", 0.01)
+
     def install(*script):
         seen, replies = [], iter(script)
 
@@ -69,7 +71,7 @@ def test_claude_asks_a_question_and_carries_on_with_the_answer(client, claude):
     session = client.post("/api/sessions", data={"prompt": "Stack them."}).json()
     assert client.post(f"/api/sessions/{session['id']}/answer", json={"text": ""}).status_code == 422
     asked = wait_until(client, session["id"], lambda state: state["question"])
-    assert asked["question"] == {"question": "Which block goes first?", "suggestions": ["Red", "Blue"]}
+    assert {"question": "Which block goes first?", "suggestions": ["Red", "Blue"]}.items() <= asked["question"].items()
     assert client.post(f"/api/sessions/{session['id']}/answer", json={"text": "Red"}).json() == {"ok": True}
     state = wait_until(client, session["id"])
     assert state["status"] == "declined" and state["question"] is None
@@ -82,6 +84,54 @@ def test_claude_asks_a_question_and_carries_on_with_the_answer(client, claude):
     assert client.get(f"/api/sessions/{session['id']}?after={state['n_log']}").json()["log"] == []
 
 
+def test_claude_carries_on_with_a_guess_when_nobody_answers_and_hears_a_late_answer(client, claude, monkeypatch):
+    monkeypatch.setattr(loop, "ANSWER_WAIT", 0.05)
+    question = {"question": "Which block goes first?", "suggested_answers": ["Red", "Blue"]}
+
+    def answer_late(request):  # the teacher comes back while Claude is working on its guess
+        assert client.post(f"/api/sessions/{session['id']}/answer", json={"text": "Blue"}).json() == {"ok": True}
+        return use("look_at_scene")
+
+    seen = claude(use("ask_teacher", ask_teacher=question), answer_late, say("Blue first, then."))
+    session = client.post("/api/sessions", data={"prompt": "Stack them.", "scene_id": scene_id(client)}).json()
+    state = wait_until(client, session["id"])
+    assert "Carry on with your best guess" in str(seen[1])
+    assert 'Note from the teacher: My answer to "Which block goes first?": Blue' in str(seen[2])
+    assert state["question"] is None
+    assert "carrying on with a best guess" in state["log"][0]["detail"]
+    assert any(e["text"] == 'You: My answer to "Which block goes first?": Blue' for e in state["log"])
+
+
+def test_another_server_carries_a_session_on_after_its_server_dies(client, claude):
+    """The first server dies while the session waits on a question. The next one redoes that step from the
+    last checkpoint: the same question is still open, the teacher answers it, and the session finishes."""
+    question = {"question": "Which block goes first?", "suggested_answers": ["Red", "Blue"]}
+    asks = [use("ask_teacher", ask_teacher=question)] * 3
+    seen = claude(use("look_at_scene"), *asks, say("Not enough to go on."))
+    session = client.post("/api/sessions", data={"prompt": "Stack them.", "scene_id": scene_id(client)}).json()
+    asked = wait_until(client, session["id"], lambda state: state["question"])["question"]
+
+    with db.locked(session["id"]) as row:  # the server goes quiet, and its thread with it
+        row.worker, row.heartbeat_at = "a-server-that-died", datetime.now(UTC) - timedelta(seconds=loop.STALE + 1)
+    while session["id"] in loop.running:
+        time.sleep(0.01)
+    loop.tend()
+
+    assert wait_until(client, session["id"], lambda state: len(seen) == 3)["question"] == asked  # same question, same clock
+    assert seen[2] == seen[1]  # the new server sent Claude the conversation as it stood at the checkpoint
+
+    loop.release()  # a clean shutdown hands the session over at once, without waiting for the lease to run out
+    while session["id"] in loop.running:
+        time.sleep(0.01)
+    loop.tend()
+    assert wait_until(client, session["id"], lambda state: len(seen) == 4)["question"] == asked
+
+    assert client.post(f"/api/sessions/{session['id']}/answer", json={"text": "Red"}).json() == {"ok": True}
+    state = wait_until(client, session["id"])
+    assert state["status"] == "declined" and "The teacher answered: Red" in str(seen[4])
+    assert [e["text"] for e in state["log"] if e["kind"] in ("tool", "question")] == ["Looking at the scene", "Asking you a question", "Which block goes first?"]
+
+
 def test_stop_ends_a_session_that_is_waiting_on_a_question(client, claude):
     claude(use("ask_teacher", ask_teacher={"question": "Ready?"}))
     session = client.post("/api/sessions", data={"prompt": "Stack them."}).json()
@@ -89,7 +139,7 @@ def test_stop_ends_a_session_that_is_waiting_on_a_question(client, claude):
     assert client.post(f"/api/sessions/{session['id']}/stop").json() == {"stopping": True}
     state = wait_until(client, session["id"])
     assert state["status"] == "stopped" and state["log"][-1]["text"] == "Stopped"
-    assert session["id"] not in loop.live_sessions
+    assert session["id"] not in loop.running
 
 
 def test_a_tool_that_cannot_run_tells_claude_why(client, claude):
@@ -130,7 +180,7 @@ def test_claude_reads_the_video_the_protocol_and_a_chosen_scene(client, claude, 
     for name in ("usage.jsonl", "video.mp4", "missing.jpg", "..%2F..%2Freenact.db"):
         assert client.get(f"/api/sessions/{session['id']}/images/{name}").status_code == 404, name
     transcript = str(loop.db.SessionLocal().get(loop.db.Session, session["id"]).transcript)
-    assert "'omitted': True" in transcript and "base64" not in transcript  # kept for the record, without the pictures
+    assert "'file': 'sent-" in transcript and "base64" not in transcript  # each picture is kept as a file
 
 
 def test_a_session_with_no_video_has_none_to_serve(client, claude):
@@ -160,7 +210,7 @@ def test_a_correction_reopens_the_skill_with_its_video_and_the_teachers_words(cl
 
 def test_a_note_sent_as_claude_finishes_is_still_read(client, claude):
     def finishing(request):
-        session_id = max(loop.live_sessions)
+        session_id = max(loop.running)
         client.post(f"/api/sessions/{session_id}/note", json={"text": "One more thing."})
         return say("Done.")
 
@@ -190,7 +240,7 @@ def test_a_failed_call_to_claude_ends_the_session_with_a_reason(client, claude, 
     session = client.post("/api/sessions", data={"prompt": "Do it."}).json()
     state = wait_until(client, session["id"])
     assert state["status"] == "error" and state["log"][-1] == {"id": state["n_log"], "kind": "error", "text": shown}
-    assert session["id"] not in loop.live_sessions
+    assert session["id"] not in loop.running
 
 
 def test_a_session_that_never_finishes_is_cut_off(client, claude, monkeypatch):

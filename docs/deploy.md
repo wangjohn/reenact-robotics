@@ -107,7 +107,7 @@ Run these on the server in `~/reenact/deploy`.
 
 ## Things to know
 
-- A deploy restarts the backend, which stops any run or teaching session in progress.
+- A deploy restarts the backend. A simulation run in progress stops. A teaching session carries on: the new backend picks it up from its last finished step.
 - Changes to the tables are applied when the backend starts (the migrations in
   `backend/reenact/migrations`), so a deploy needs no extra step and keeps the data.
 - Keep `BETTER_AUTH_SECRET` the same once people have signed in. If you change it, everyone is signed
