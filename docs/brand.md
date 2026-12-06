@@ -35,6 +35,7 @@ The wordmark is Instrument Sans, SemiBold for "reenact" and Regular for "robotic
 
 ## Rules
 
+- In the app, use the `Logo` component from `components/ui.tsx`. The tab icon and link preview are the copies in `app/`.
 - Prefer SVG. Use PNG only where SVG is not accepted.
 - Keep clear space around the logo equal to the side of the base square.
 - Do not show the mark smaller than 16 px. Below 32 px use the favicon files, which are drawn bolder.
