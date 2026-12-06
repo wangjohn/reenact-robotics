@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { EvidencePanel, LogPanel, RunsPanel, SkillPanel, StressPanel } from "@/components/ReviewPanels";
-import { Button, Card, inputClass, Logo, StatusPill } from "@/components/ui";
+import { Button, Card, CardHeader, ErrorNote, inputClass, Logo, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
 import { statusLine } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
@@ -90,8 +90,8 @@ function Review() {
         {(player.simulation?.scene_id ?? scene) && <BenchView sceneId={(player.simulation?.scene_id ?? scene)!} poses={player.poses} />}
       </div>
 
-      <header className="pointer-events-none relative flex items-start justify-between gap-4 p-4">
-        <Card className="pointer-events-auto flex items-center gap-4 px-4 py-2.5 shadow-float">
+      <header className="pointer-events-none relative flex p-4 pr-40">
+        <Card className="pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 shadow-float">
           <Link href="/">
             <Logo />
           </Link>
@@ -99,16 +99,14 @@ function Review() {
             {s.name} <span className="font-normal text-muted">v{s.version}</span>
           </span>
           <StatusPill tone={s.approved ? "approved" : "pending"}>{s.approved ? "Approved" : "Not approved"}</StatusPill>
+          <span className="border-l border-line pl-4 text-sm text-muted" data-testid="status-line">
+            {simId === null ? "Ready" : `Run ${simId} · ${statusLine(player.events)}`}
+          </span>
         </Card>
-        <Card className="pointer-events-auto px-4 py-2.5 text-sm shadow-float" data-testid="status-line">
-          {simId === null ? "Ready" : statusLine(player.events)}
-          {simId !== null && <span className="ml-2 text-muted">run {simId}</span>}
-        </Card>
-        <span className="w-40" />
       </header>
 
       {(error || player.error) && (
-        <p className="relative mx-auto rounded-control bg-fail-soft px-3 py-2 text-sm text-fail shadow-float">{error ?? player.error}</p>
+        <ErrorNote className="relative mx-auto shadow-float">{error ?? player.error}</ErrorNote>
       )}
 
       {s.session_id && s.evidence.video && (
@@ -117,29 +115,29 @@ function Review() {
 
       <nav className="absolute top-20 right-4 flex flex-col gap-2" aria-label="Panels">
         {PANELS.map(({ name, icon: Icon }) => (
-          <button
+          <Button
             key={name}
             title={name}
             aria-label={name}
             aria-pressed={panel === name}
+            variant={panel === name ? "primary" : "secondary"}
+            size="icon"
+            className="shadow-float"
             onClick={() => setPanel(panel === name ? null : name)}
-            className={`grid size-11 place-items-center rounded-control border shadow-float ${
-              panel === name ? "border-primary bg-primary text-white" : "border-line bg-white text-muted hover:text-ink"
-            }`}
           >
             <Icon className="size-5" />
-          </button>
+          </Button>
         ))}
       </nav>
 
       {panel && (
         <Card className="absolute top-20 right-20 bottom-24 flex w-[380px] max-w-[calc(100vw-7rem)] flex-col overflow-hidden shadow-float">
-          <div className="flex items-center justify-between border-b border-line px-4 py-3">
-            <h2 className="text-sm font-semibold">{panel}</h2>
-            <button aria-label="Close" onClick={() => setPanel(null)} className="text-muted hover:text-ink">
+          <CardHeader>
+            <h2>{panel}</h2>
+            <Button variant="ghost" size="icon" aria-label="Close" className="-mr-3" onClick={() => setPanel(null)}>
               <X className="size-4" />
-            </button>
-          </div>
+            </Button>
+          </CardHeader>
           <div className="flex-1 overflow-y-auto p-4">
             {panel === "Skill" && <SkillPanel skill={s} runningPath={runningPath} lastGoals={running ? undefined : player.simulation?.result?.goals} />}
             {panel === "Evidence" && <EvidencePanel skill={s} />}

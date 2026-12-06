@@ -6,7 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { AgentLog } from "@/components/AgentLog";
 import { BenchView } from "@/components/BenchView";
 import { QuestionCard } from "@/components/QuestionCard";
-import { Button, Card, inputClass, Logo } from "@/components/ui";
+import { Button, Card, CardHeader, ErrorNote, inputClass, Logo } from "@/components/ui";
 import { api, type LogEntry, type TeachingSession } from "@/lib/api";
 import { useSimulationPlayer } from "@/lib/player";
 
@@ -59,7 +59,7 @@ function Working() {
 
   const status = session?.status;
   return (
-    <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-6 px-6 py-8 lg:grid-cols-[1fr_320px]">
+    <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-6 px-6 py-10 lg:grid-cols-[1fr_320px]">
       <section className="flex min-w-0 flex-col gap-4">
         <div className="flex items-center justify-between">
           <Logo />
@@ -67,7 +67,7 @@ function Working() {
             Start over
           </Link>
         </div>
-        <h1 className="text-xl font-semibold">
+        <h1 className="text-2xl font-semibold">
           {!sessionId ? "Nothing in progress" : status === "ready" ? "Ready for you to review" : status === "stopped" ? "Stopped" : status === "declined" ? "Claude could not learn a task from this" : status === "error" ? "Something went wrong" : "Claude is working"}
         </h1>
         {!sessionId && (
@@ -75,12 +75,10 @@ function Working() {
             Go to <Link className="underline" href="/">Show</Link> to teach a task.
           </p>
         )}
-        {error && <p className="rounded-control bg-fail-soft px-3 py-2 text-sm text-fail">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
         {sessionId && (
           <Card className="overflow-hidden" data-testid="scene-card">
-            <p className="border-b border-line px-4 py-2.5 text-xs font-medium text-muted">
-              The scene Claude is working in{sceneId ? "" : " (it appears here as soon as Claude builds it)"}
-            </p>
+            <CardHeader>The scene Claude is working in{sceneId ? "" : " (it appears here as soon as Claude builds it)"}</CardHeader>
             <div className="h-72">{sceneId ? <BenchView sceneId={sceneId} poses={poses} /> : <div className="grid h-full place-items-center text-sm text-muted">No scene yet</div>}</div>
             {status === "working" && (
               <form
@@ -91,11 +89,11 @@ function Working() {
                   void api.note(sessionId, note).then(() => setNote(""), (err: Error) => setError(err.message));
                 }}
               >
-                <input className={`${inputClass} h-10`} placeholder="Something off? Tell Claude, e.g. the cup is further left" value={note} onChange={(e) => setNote(e.target.value)} />
-                <Button type="submit" className="h-10" disabled={!note.trim()}>
+                <input className={`${inputClass} h-11`} placeholder="Something off? Tell Claude, e.g. the cup is further left" value={note} onChange={(e) => setNote(e.target.value)} />
+                <Button type="submit" disabled={!note.trim()}>
                   Send
                 </Button>
-                <Button type="button" className="h-10" onClick={() => void api.stopSession(sessionId)}>
+                <Button type="button" onClick={() => void api.stopSession(sessionId)}>
                   Stop
                 </Button>
               </form>
@@ -116,7 +114,7 @@ function Working() {
 
       <aside className="flex flex-col gap-4">
         <Card>
-          <p className="border-b border-line px-4 py-2.5 text-xs font-medium text-muted">Keyframes Claude used</p>
+          <CardHeader>Keyframes Claude used</CardHeader>
           {!session?.keyframes.length ? (
             <p className="p-4 text-sm text-muted">None yet.</p>
           ) : (
@@ -125,7 +123,7 @@ function Working() {
                 <figure key={frame.image}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={api.sessionImage(session.id, frame.image)} alt={`Frame at ${frame.t.toFixed(1)} seconds`} className="rounded-md border border-line" />
-                  <figcaption className="mt-0.5 font-mono text-[11px] text-muted">{frame.t.toFixed(1)} s</figcaption>
+                  <figcaption className="mt-0.5 font-mono text-xs text-muted">{frame.t.toFixed(1)} s</figcaption>
                 </figure>
               ))}
             </div>
