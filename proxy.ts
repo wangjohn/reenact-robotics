@@ -12,7 +12,7 @@ export async function proxy(request: NextRequest) {
     if (signedIn || pathname === "/sign-in" || pathname.startsWith("/accept-invitation/")) return NextResponse.next();
     if (pathname === "/") return NextResponse.rewrite(new URL("/welcome", request.url)); // the public homepage, at the same address as the app's Home
     const signIn = new URL("/sign-in", request.url);
-    if (pathname !== "/") signIn.searchParams.set("next", pathname + search);
+    signIn.searchParams.set("next", pathname + search);
     return NextResponse.redirect(signIn);
   }
 
