@@ -1,14 +1,19 @@
+import io
+import json
 import time
+import zipfile
 from types import SimpleNamespace
 
 import jwt
 import numpy as np
 import pytest
+import yaml  # comes with uvicorn[standard]
 from conftest import Block, Reply
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from reenact import service
-from reenact.runtime.skill import SkillInput
+from reenact.runtime.reference import example
+from reenact.runtime.skill import SkillInput, import_files
 
 
 def wait_for(client, sim_id):
@@ -74,6 +79,22 @@ def test_editing_a_skill_makes_a_new_unapproved_version(client):
     body["program"] = {"steps": [{"op": "pick", "object": "the_floor"}]}
     with pytest.raises(service.Invalid):
         service.save_skill(SkillInput.model_validate(body), skill["scene_id"])
+
+
+def test_a_skill_downloads_as_an_agent_skills_folder_that_reads_back(client):
+    skill = skill_named(client, "sort-blocks")  # its description has a colon, which plain YAML would misread
+    response = client.get(f"/api/skills/{skill['id']}/download")
+    assert response.headers["content-disposition"] == f'attachment; filename="sort-blocks-v{skill["version"]}.zip"'
+    folder = zipfile.ZipFile(io.BytesIO(response.content))
+    assert folder.namelist() == [f"sort-blocks/{p}" for p in (
+        "SKILL.md", "checks.json", "evidence/evidence.json", "program.json", "references/FORMAT.md", "scene.json")]
+    read = lambda path: folder.read(f"sort-blocks/{path}").decode()
+    front = yaml.safe_load(read("SKILL.md").split("---\n")[1])
+    assert front["name"] == "sort-blocks" and front["description"] == skill["description"]
+    assert front["metadata"] == {"reenact-version": str(skill["version"])}
+    assert "`references/FORMAT.md`" in read("SKILL.md")
+    again = import_files(read("SKILL.md"), json.loads(read("program.json")), json.loads(read("checks.json")))
+    assert again == example("sort-blocks")[0] and json.loads(read("scene.json"))["things"]
 
 
 def test_stress_compares_checks_with_a_bare_policy(client):

@@ -130,7 +130,7 @@ TOOLS = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "name": {"type": "string", "description": "Lower-case letters, digits and hyphens."},
+                "name": {"type": "string", "description": "Lower-case letters and digits in words joined by single hyphens, at most 64 characters."},
                 "description": {"type": "string", "description": "One sentence."},
                 "intent": {"type": "string"},
                 "program": {"type": "object", "description": "program.json. See the system prompt."},

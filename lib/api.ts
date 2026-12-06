@@ -30,7 +30,6 @@ export type Skill = {
   };
   approved: boolean;
   session_id: number | null;
-  files: Record<string, string>;
 };
 
 export type Goal = { object: string; on: string; offset?: [number, number]; met?: boolean };
