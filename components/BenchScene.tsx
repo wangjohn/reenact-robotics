@@ -1,6 +1,6 @@
 "use client";
 
-import { OrbitControls } from "@react-three/drei";
+import { OrbitControls, PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Clapperboard } from "lucide-react";
 import { lazy, useEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -153,6 +153,9 @@ export default function BenchScene(props: { sceneId: number; poses: RefObject<Fl
   const loaded = state?.id === sceneId ? state.loaded : null; // never draw one scene with another's poses
   const [error, setError] = useState<string | null>(null);
   const [own, setCinematic] = useState(false);
+  // The safety net: a phone starts without the costly lens effects, and any device that drops frames gives them up.
+  const [lite, setLite] = useState(() => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
+  const watch = lite ? null : <PerformanceMonitor onDecline={() => setLite(true)} />;
   const cinematic = props.cinematic ?? own;
   useEffect(() => {
     let canceled = false;
@@ -167,12 +170,13 @@ export default function BenchScene(props: { sceneId: number; poses: RefObject<Fl
     // No words while loading or on failure: the page behind already shows a still.
     if (!loaded) return null;
     return (
-      <Canvas className="animate-fade" camera={{ position: stage.camera, fov: 30 }} dpr={[1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
+      <Canvas className="animate-fade" camera={{ position: stage.camera, fov: 30 }} dpr={lite ? [1, 1.5] : [1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
         <Lighting studio />
         <group rotation={[-Math.PI / 2, 0, 0]}>
           <Bodies loaded={loaded} poses={poses} />
         </group>
-        <Lens focus={TARGET} studio />
+        <Lens focus={TARGET} studio lite={lite} />
+        {watch}
         <Frame shift={stage.shift} />
         {onStill && <Still poses={poses} onStill={onStill} />}
         {/* Look around the table, not under it, behind it or away from it. */}
@@ -189,13 +193,14 @@ export default function BenchScene(props: { sceneId: number; poses: RefObject<Fl
 
   return (
     <div className="relative h-full">
-      <Canvas camera={{ position: [0.75, 0.8, -1.55], fov: 38 }} dpr={[1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
+      <Canvas camera={{ position: [0.75, 0.8, -1.55], fov: 38 }} dpr={lite ? [1, 1.5] : [1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
         <Lighting traced={cinematic} />
         {/* The simulator is z-up; three.js is y-up. */}
         <group rotation={[-Math.PI / 2, 0, 0]}>
           <Bodies loaded={loaded} poses={poses} />
         </group>
-        {cinematic ? <Cinematic poses={poses} /> : <Lens focus={TARGET} />}
+        {cinematic ? <Cinematic poses={poses} /> : <Lens focus={TARGET} lite={lite} />}
+        {!cinematic && watch}
         {onStill && <Still poses={poses} onStill={onStill} />}
         {interactive && <OrbitControls makeDefault target={TARGET} maxPolarAngle={Math.PI / 2.05} minDistance={0.5} maxDistance={2.5} />}
       </Canvas>

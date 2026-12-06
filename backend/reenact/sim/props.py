@@ -7,6 +7,7 @@ at the origin of its own frame with z up. sim/look.py places them on the table.
 from __future__ import annotations
 
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 Mesh = tuple[np.ndarray, np.ndarray]  # vertices (n, 3) and triangles (m, 3), wound counter-clockwise seen from outside
 
@@ -30,11 +31,11 @@ def _outline(w: float, d: float, r: float, n: int = 6) -> np.ndarray:
     return np.array(points)
 
 
-def _slab(w: float, d: float, h: float, r: float, bevel: float = 0.0004, at: tuple[float, float, float] = (0, 0, 0)) -> Mesh:
+def _slab(w: float, d: float, h: float, r: float, bevel: float = 0.0004, at: tuple[float, float, float] = (0, 0, 0), corner: int = 6) -> Mesh:
     """A rounded rectangle w by d, h thick, with softened top and bottom edges. `at` is the center of its underside."""
     bevel = min(bevel, h / 2.5, w / 4, d / 4)
-    n = 28  # points in an outline
-    rings = [np.c_[_outline(w - 2 * inset, d - 2 * inset, r - inset), np.full(n, z)] for inset, z in [(bevel, 0), (0, bevel), (0, h - bevel), (bevel, h)]]
+    n = 4 * (corner + 1)  # points in an outline
+    rings = [np.c_[_outline(w - 2 * inset, d - 2 * inset, r - inset, corner), np.full(n, z)] for inset, z in [(bevel, 0), (0, bevel), (0, h - bevel), (bevel, h)]]
     verts = np.vstack([*rings, [[0, 0, 0], [0, 0, h]]])
     faces = []
     for k in range(3):
@@ -46,7 +47,33 @@ def _slab(w: float, d: float, h: float, r: float, bevel: float = 0.0004, at: tup
     return verts + np.array(at), np.array(faces)
 
 
-def _lathe(profile: list[tuple[float, float]], n: int = 48) -> Mesh:
+_CUBE = np.array([[x, y, z] for z in (0, 1) for y in (-0.5, 0.5) for x in (-0.5, 0.5)])
+_CUBE_FACES = np.array([[0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4], [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5]])
+
+
+def _box(w: float, d: float, h: float, at: tuple[float, float, float]) -> Mesh:
+    """A plain box, for parts too small for their edges to show. `at` is the center of its underside."""
+    return _CUBE * [w, d, h] + np.array(at), _CUBE_FACES
+
+
+def _lettering(text: str, height: float, at: tuple[float, float, float]) -> list[Mesh]:
+    """A word as thin raised strips, one for each run of ink in each row of the drawn letters, centered on `at`."""
+    font = ImageFont.load_default(size=20)
+    left, top, right, bottom = font.getbbox(text)
+    image = Image.new("L", (right - left, bottom - top))
+    ImageDraw.Draw(image).text((-left, -top), text, fill=255, font=font)
+    ink = np.asarray(image) > 110
+    dot = height / 14  # a capital letter is about 14 rows tall at this font size
+    strips = []
+    for row, line in enumerate(ink):
+        edges = np.flatnonzero(np.diff(np.r_[0, line.astype(int), 0]))
+        for start, end in zip(edges[::2], edges[1::2]):
+            x = ((start + end) / 2 - ink.shape[1] / 2) * dot
+            strips.append(_box((end - start) * dot, dot, 0.00006, (at[0] + x, at[1] + (ink.shape[0] / 2 - row - 0.5) * dot, at[2])))
+    return strips
+
+
+def _lathe(profile: list[tuple[float, float]], n: int = 48, at: tuple[float, float, float] = (0, 0, 0)) -> Mesh:
     """Spins a profile of (radius, height) points about the z axis. The profile runs from the axis, up the outside, back to the axis."""
     angles = np.linspace(0, 2 * np.pi, n, endpoint=False)
     verts = np.array([[r * np.cos(a), r * np.sin(a), z] for r, z in profile for a in angles])
@@ -55,7 +82,7 @@ def _lathe(profile: list[tuple[float, float]], n: int = 48) -> Mesh:
         for i in range(n):
             a, b = k * n + i, k * n + (i + 1) % n
             faces += [[a, b, b + n], [a, b + n, a + n]]
-    return verts, np.array(faces)
+    return verts + np.array(at), np.array(faces)
 
 
 def _tube(path: np.ndarray, r: float, m: int = 12) -> Mesh:
@@ -90,13 +117,25 @@ def laptop(open_by: float = 1.92) -> dict[str, Mesh]:
     pitch, rows = 0.0188, [[1.0] * 14, [1.0] * 13 + [1.5], [1.5] + [1.0] * 13, [1.75] + [1.0] * 11 + [1.75], [2.25] + [1.0] * 10 + [2.25], [1, 1, 1, 1.25, 5, 1.25, 1, 1, 1, 1]]
     well_w, well_d = 0.275, len(rows) * pitch + 0.003
     well_y = -d / 2 + 0.019 + well_d / 2  # just in front of the hinge
-    keys = []
+    names = ["esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 .", "` 1 2 3 4 5 6 7 8 9 0 - = delete", "tab Q W E R T Y U I O P [ ] \\",
+             "caps A S D F G H J K L ; ' return", "shift Z X C V B N M , . / shift", "fn control option command . command option < ^ >"]
+    keys, legends = [], []
     for row, widths in enumerate(rows):
         x = -well_w / 2 + 0.0015
         unit = (well_w - 0.003) / sum(widths)
-        for width in widths:
-            keys.append(_slab(width * unit - 0.0022, pitch - 0.0022, 0.0009, 0.0018, 0.0003, (x + width * unit / 2, well_y + well_d / 2 - 0.0015 - (row + 0.5) * pitch, base + 0.0002)))
+        for width, name in zip(widths, names[row].split()):
+            center = (x + width * unit / 2, well_y + well_d / 2 - 0.0015 - (row + 0.5) * pitch, base + 0.0002)
+            keys.append(_slab(width * unit - 0.0022, pitch - 0.0022, 0.0009, 0.0018, 0.0003, center))
+            if name != ".":  # the power button and the space bar are blank
+                legends += _lettering(name, 0.0042 if len(name) == 1 else 0.0024, (center[0], center[1], base + 0.0011))
             x += width * unit
+    # Speaker holes in a strip on each side of the keyboard, ports on both sides, and four feet.
+    holes = [_box(0.0009, 0.0009, 0.0001, (sx * (well_w / 2 + 0.0035 + i * 0.0022), well_y + well_d / 2 - 0.004 - j * 0.0022, base - 0.00005))
+             for sx in (-1, 1) for i in range(5) for j in range(48)]
+    ports = [_box(0.0003, length, height, (sx * (w / 2 + 0.0001), -d / 2 + along, base / 2 - height / 2))
+             for sx, along, length, height in [(1, 0.03, 0.017, 0.0036), (1, 0.055, 0.0086, 0.0027), (1, 0.071, 0.0086, 0.0027), (1, 0.086, 0.0036, 0.0036),
+                                               (-1, 0.032, 0.0245, 0.0022), (-1, 0.064, 0.0086, 0.0027), (-1, 0.085, 0.0145, 0.0046)]]
+    feet = [_lathe([(0, -0.001), (0.007, -0.001), (0.008, 0), (0, 0)], 20, (sx * (w / 2 - 0.022), sy * (d / 2 - 0.02), 0)) for sx in (-1, 1) for sy in (-1, 1)]
 
     # The lid stands on the hinge line. Its own x runs to the viewer's right, y up the screen and z out of the screen.
     up, out = np.array([0, np.cos(open_by), np.sin(open_by)]), np.array([0, np.sin(open_by), -np.cos(open_by)])
@@ -114,8 +153,9 @@ def laptop(open_by: float = 1.92) -> dict[str, Mesh]:
     side = [_slab(0.036, 0.0034, 0.0002, 0.001, 0.00005, (-sw / 2 + 0.03, d - 0.03 - line * 0.011, 0.0006)) for line in range(0, 9, 2)]
     return {
         "aluminum": _join(_slab(w, d, base, 0.011), on_lid(_slab(w, d, lid, 0.011, at=(0, d / 2, -lid)))),
-        "well": _join(_slab(well_w, well_d, 0.0003, 0.003, 0.0001, (0, well_y, base - 0.0001)), _slab(0.25, 0.012, 0.007, 0.0035, at=(0, -d / 2 + 0.006, base - 0.0035))),
+        "well": _join(_slab(well_w, well_d, 0.0003, 0.003, 0.0001, (0, well_y, base - 0.0001)), _slab(0.25, 0.012, 0.007, 0.0035, at=(0, -d / 2 + 0.006, base - 0.0035)), *holes, *ports, *feet),
         "keys": _join(*keys),
+        "legend": _join(*legends),
         "trackpad": _slab(0.13, 0.08, 0.0002, 0.004, 0.00005, (0, d / 2 - 0.049, base - 0.0001)),
         "bezel": _join(on_lid(_slab(w - 0.004, d - 0.004, 0.0003, 0.009, 0.0001, (0, d / 2, 0))), on_lid(_slab(0.02, 0.0052, 0.0002, 0.0026, 0.00005, (0, d - 0.0125, 0.0006)))),
         "screen": on_lid(_slab(sw, sd, 0.0003, 0.006, 0.0001, (0, d / 2, 0.0003))),
@@ -124,13 +164,48 @@ def laptop(open_by: float = 1.92) -> dict[str, Mesh]:
     }
 
 
+def _fillet(corner: tuple[float, float], start: float, r: float) -> list[tuple[float, float]]:
+    """A quarter circle of a profile, turning counter-clockwise from the angle `start` about `corner`."""
+    return [(corner[0] + r * np.cos(a), corner[1] + r * np.sin(a)) for a in start + np.linspace(0, np.pi / 2, 6)]
+
+
 def mug() -> dict[str, Mesh]:
     """A ceramic mug with coffee in it. The handle points along +x."""
-    r, h, wall = 0.041, 0.095, 0.0035
-    body = _lathe([(0, 0), (r - 0.004, 0), (r, 0.004), (r, h - 0.002), (r - wall / 2, h), (r - wall, h - 0.002), (r - wall, 0.012), (0, 0.012)])
-    arc = np.linspace(-np.pi / 2, np.pi / 2, 16)
-    handle = _tube(np.c_[r - 0.004 + 0.027 * np.cos(arc), np.zeros(16), h * 0.52 + 0.027 * np.sin(arc)], 0.0055)
-    return {"ceramic": _join(body, handle), "coffee": _lathe([(0, 0.072), (r - wall, 0.072), (r - wall, 0.078), (0, 0.078)])}
+    r, h, wall = 0.041, 0.095, 0.004
+    outside = [(0, 0.0015), (r - 0.009, 0.0015), (r - 0.009, 0), *_fillet((r - 0.005, 0.005), -np.pi / 2, 0.005)]  # a foot ring, then the rounded base
+    lip = [*_fillet((r - wall / 2, h - wall / 2), 0, wall / 2), *_fillet((r - wall / 2, h - wall / 2), np.pi / 2, wall / 2)]
+    inside = [(r - wall, 0.02), *[(r - wall - 0.008 + 0.008 * np.cos(a), 0.02 - 0.008 * np.sin(a)) for a in np.linspace(0, np.pi / 2, 6)], (0, 0.012)]
+    arc = np.linspace(-np.pi / 2, np.pi / 2, 28)
+    grip = np.c_[r - 0.003 + 0.026 * np.cos(arc) ** 0.8, np.zeros(28), h * 0.5 + 0.03 * np.sin(arc)]  # a little squarer than a half circle
+    return {"ceramic": _join(_lathe(outside + lip + inside, 72), _tube(grip, 0.0058, 16)),
+            "coffee": _lathe([(0, 0.07), (r - wall, 0.07), (r - wall, 0.0775), (r - wall - 0.002, 0.077), (0, 0.077)], 72)}
+
+
+def table(hx: float, hy: float, thick: float, height: float) -> dict[str, Mesh]:
+    """What makes a board a table: a steel tube frame bolted together, leveling feet, a wood strip around the edge,
+    and the plate the arm is bolted to. The top's upper face is z = 0 and its center is the origin; hx and hy are its half sizes."""
+    leg, rail, inset, under = 0.05, 0.06, 0.04, -thick
+    lx, ly = hx - inset - leg / 2, hy - inset - leg / 2  # where the legs stand
+    steel = [_slab(leg, leg, height - thick - 0.03, 0.006, 0.001, (sx * lx, sy * ly, -height + 0.03)) for sx in (-1, 1) for sy in (-1, 1)]
+    steel += [_slab(2 * lx - leg, 0.025, rail, 0.003, 0.0008, (0, sy * (ly + leg / 2 - 0.0125), under - rail)) for sy in (-1, 1)]
+    steel += [_slab(0.025, 2 * ly - leg, rail, 0.003, 0.0008, (sx * (lx + leg / 2 - 0.0125), 0, under - rail)) for sx in (-1, 1)]
+    feet = [_lathe([(0, 0), (0.02, 0), (0.024, 0.004), (0.024, 0.008), (0.012, 0.012), (0, 0.012)], 32, (sx * lx, sy * ly, -height)) for sx in (-1, 1) for sy in (-1, 1)]
+    head = _join(_lathe([(0, 0), (0.0095, 0), (0.0095, 0.0012), (0, 0.0012)], 24), _lathe([(0, 0.0012), (0.0068, 0.0012), (0.0068, 0.0052), (0.006, 0.006), (0, 0.006)], 6))  # a washer and a hex head
+    bolts = [_lathe([(0, 0.012), (0.006, 0.012), (0.006, 0.03), (0, 0.03)], 16, (sx * lx, sy * ly, -height)) for sx in (-1, 1) for sy in (-1, 1)]  # the feet's threads
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for z in (under - 0.018, under - 0.042):  # two bolts through each face of each leg, into the rails
+                bolts.append(_moved(head, np.c_[[1, 0, 0], [0, 0, -sy], [0, sy, 0]], np.array([sx * lx, sy * (ly + leg / 2), z])))
+                bolts.append(_moved(head, np.c_[[0, 1, 0], [0, 0, sx], [sx, 0, 0]], np.array([sx * (lx + leg / 2), sy * ly, z])))
+    banding = [_slab(2 * hx + 0.005, 0.0025, thick, 0.0008, 0.0006, (0, sy * (hy + 0.00125), under)) for sy in (-1, 1)]
+    banding += [_slab(0.0025, 2 * hy, thick, 0.0008, 0.0006, (sx * (hx + 0.00125), 0, under)) for sx in (-1, 1)]
+    return {"steel": _join(*steel), "well": _join(*feet), "bolt": _join(*bolts), "banding": _join(*banding)}
+
+
+def mount() -> dict[str, Mesh]:
+    """The plate an arm is bolted to, with its four bolts. The arm stands at the origin."""
+    cap = [(0, 0.006), (0.0065, 0.006), (0.0065, 0.0125), (0.0058, 0.0135), (0, 0.0135)]
+    return {"aluminum": _slab(0.2, 0.2, 0.006, 0.014, 0.0008), "bolt": _join(*[_lathe(cap, 20, (sx * 0.08, sy * 0.08, 0)) for sx in (-1, 1) for sy in (-1, 1)])}
 
 
 def notebook() -> dict[str, Mesh]:

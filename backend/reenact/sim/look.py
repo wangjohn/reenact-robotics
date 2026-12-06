@@ -56,17 +56,17 @@ FINISHES = {
     "well": (0.03, 0.03, 0.032, 1), "keys": (0.075, 0.075, 0.08, 1), "bezel": (0.012, 0.012, 0.014, 1),
     "screen": (0.07, 0.08, 0.1, 1), "glyphs": (0.62, 0.66, 0.72, 1), "accent": (0.25, 0.75, 0.56, 1),
     "ceramic": (0.93, 0.92, 0.89, 1), "coffee": (0.16, 0.09, 0.05, 1), "cover": (0.1, 0.16, 0.28, 1),
-    "paper": (0.95, 0.94, 0.9, 1), "pen": (0.75, 0.1, 0.1, 1),
+    "paper": (0.95, 0.94, 0.9, 1), "pen": (0.75, 0.1, 0.1, 1), "legend": (0.8, 0.82, 0.85, 1),
+    "bolt": (0.7, 0.71, 0.72, 1), "banding": (0.6, 0.44, 0.27, 1),
 }
-LIT = {"screen": 0.3, "glyphs": 0.9, "accent": 0.9}  # what glows: a laptop's screen and what is on it
+LIT = {"screen": 0.3, "glyphs": 0.9, "accent": 0.9, "legend": 0.5}  # what glows: a laptop's screen and what is on it
 
 
 def _furnish(spec: mujoco.MjSpec, top: mujoco.MjsGeom) -> None:
-    """Gives the table a frame and legs and puts a few everyday things on it, beside the robot's base
+    """Gives the table a frame, legs and an edge, and puts a few everyday things on it, beside the robot's base
     and away from the work area. All of it is for looks only: group 2, and it collides with nothing."""
     for name, rgba in FINISHES.items():
         spec.add_material(name=name, rgba=rgba, specular=0.4, shininess=0.5, emission=LIT.get(name, 0))
-    box = mujoco.mjtGeom.mjGEOM_BOX
 
     def add(kind, material: str, size: list[float], pos: list[float], yaw: float = 0, **more) -> None:
         quat = np.zeros(4)
@@ -74,17 +74,12 @@ def _furnish(spec: mujoco.MjSpec, top: mujoco.MjsGeom) -> None:
         spec.worldbody.add_geom(type=kind, material=material, size=size, pos=pos, quat=quat, group=2, contype=0, conaffinity=0, **more)
 
     (cx, cy, top_z), (hx, hy, hz) = top.pos, top.size
-    under = top_z - hz
     spec.worldbody.add_geom(type=mujoco.mjtGeom.mjGEOM_PLANE, size=[4, 4, 0.1], pos=[cx, cy, FLOOR], rgba=[0.5, 0.48, 0.45, 1],
                             group=2, contype=0, conaffinity=0)
-    add(box, "steel", [hx - 0.04, hy - 0.04, 0.03], [cx, cy, under - 0.03])
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            add(box, "steel", [0.025, 0.025, (under - FLOOR) / 2], [cx + sx * (hx - 0.065), cy + sy * (hy - 0.065), (under + FLOOR) / 2])
-
     back = cy - hy  # the edge behind the robot
     # An open laptop facing the work area, a mug of coffee, and a notebook with a pen on it.
-    for thing, pos, yaw in [(props.laptop(), [cx - 0.36, back + 0.2, 0], -0.35), (props.mug(), [cx + 0.46, back + 0.24, 0], 0.6),
+    for thing, pos, yaw in [(props.table(hx, hy, 2 * hz, top_z + hz - FLOOR), [cx, cy, top_z + hz], 0), (props.mount(), [0, 0, 0], 0),
+                            (props.laptop(), [cx - 0.36, back + 0.2, 0.001], -0.35), (props.mug(), [cx + 0.46, back + 0.24, 0], 0.6),
                             (props.notebook(), [cx + 0.36, back + 0.1, 0], 0.25), (props.pen(), [cx + 0.375, back + 0.1, 0.014], 1.1)]:
         for finish, (verts, faces) in thing.items():
             name = f"prop{len(spec.meshes)}"

@@ -29,6 +29,9 @@ const FINISH: Record<string, THREE.MeshPhysicalMaterialParameters> = {
   paper: { roughness: 0.95 },
   cover: { roughness: 0.8 },
   pen: { roughness: 0.3, clearcoat: 0.6 },
+  legend: { emissive: "#c9d2de", emissiveIntensity: 0.5 }, // backlit letters on the keys
+  bolt: { metalness: 1, roughness: 0.3 }, // zinc-plated steel
+  banding: { roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.4 }, // the solid wood strip around the table's edge
 };
 const PLASTIC: THREE.MeshPhysicalMaterialParameters = { roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.4 };
 const NORMAL = new THREE.Vector2(0.6, 0.6);
@@ -146,14 +149,17 @@ export function Lighting({ traced = false, studio = false }: { traced?: boolean;
   );
 }
 
-/** What a camera adds: contact shading, a little glow and blur, and filmic color. In the studio the backdrop stays even and bright. */
-export function Lens({ focus, studio = false }: { focus: [number, number, number]; studio?: boolean }) {
+/**
+ * What a camera adds: contact shading, a little glow and blur, and filmic color. In the studio the backdrop stays even and bright.
+ * `lite` leaves out the blur and glow, which cost the most, for a device that cannot keep up.
+ */
+export function Lens({ focus, studio = false, lite = false }: { focus: [number, number, number]; studio?: boolean; lite?: boolean }) {
   return (
     <Safe fallback={null}>
       <EffectComposer multisampling={0}>
         <N8AO aoRadius={0.06} distanceFalloff={0.5} intensity={2.5} halfRes />
-        <DepthOfField target={focus} worldFocusRange={1.6} bokehScale={2} />
-        <Bloom intensity={0.15} luminanceThreshold={1.2} mipmapBlur />
+        {!lite && <DepthOfField target={focus} worldFocusRange={1.6} bokehScale={2} />}
+        {!lite && <Bloom intensity={0.15} luminanceThreshold={1.2} mipmapBlur />}
         <Vignette darkness={studio ? 0 : 0.35} offset={0.3} />
         <ToneMapping mode={studio ? ToneMappingMode.NEUTRAL : ToneMappingMode.ACES_FILMIC} />
         <SMAA />
