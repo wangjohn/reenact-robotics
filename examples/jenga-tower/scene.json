@@ -11,7 +11,7 @@
         0.08,
         0.34
       ],
-      "colour": "wood"
+      "color": "wood"
     },
     {
       "name": "block_2",
@@ -24,7 +24,7 @@
         0.185,
         0.34
       ],
-      "colour": "wood"
+      "color": "wood"
     },
     {
       "name": "block_3",
@@ -37,7 +37,7 @@
         0.29,
         0.34
       ],
-      "colour": "wood"
+      "color": "wood"
     },
     {
       "name": "block_4",
@@ -50,7 +50,7 @@
         0.08,
         0.42000000000000004
       ],
-      "colour": "wood"
+      "color": "wood"
     },
     {
       "name": "block_5",
@@ -63,7 +63,7 @@
         0.185,
         0.42000000000000004
       ],
-      "colour": "wood"
+      "color": "wood"
     },
     {
       "name": "block_6",
@@ -76,7 +76,7 @@
         0.29,
         0.42000000000000004
       ],
-      "colour": "wood"
+      "color": "wood"
     },
     {
       "name": "block_7",
@@ -89,7 +89,7 @@
         0.08,
         0.5
       ],
-      "colour": "wood"
+      "color": "wood"
     },
     {
       "name": "block_8",
@@ -102,7 +102,7 @@
         0.185,
         0.5
       ],
-      "colour": "wood"
+      "color": "wood"
     },
     {
       "name": "block_9",
@@ -115,7 +115,7 @@
         0.29,
         0.5
       ],
-      "colour": "wood"
+      "color": "wood"
     },
     {
       "name": "base",
@@ -128,7 +128,7 @@
         -0.2,
         0.47
       ],
-      "colour": "grey",
+      "color": "gray",
       "fixed": true
     }
   ]

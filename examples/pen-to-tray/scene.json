@@ -13,7 +13,7 @@
         0.42
       ],
       "yaw": 25,
-      "colour": "blue"
+      "color": "blue"
     },
     {
       "name": "eraser",
@@ -27,7 +27,7 @@
         0.56
       ],
       "yaw": -20,
-      "colour": "white"
+      "color": "white"
     },
     {
       "name": "tray",
@@ -41,7 +41,7 @@
         -0.18,
         0.5
       ],
-      "colour": "grey",
+      "color": "gray",
       "fixed": true
     }
   ]

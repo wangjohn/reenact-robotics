@@ -157,9 +157,9 @@ class Driver:
             raise DriverError("not_holding", "The gripper is not holding anything")
         bottom_to_tcp = self.position[2] - (w.position(name)[2] - w.half_height(name))
         surface = w.surface_height(xy, ignore=name) if drop_from is None else drop_from
-        centre_to_tcp = self.position[:2] - w.position(name)[:2]
+        center_to_tcp = self.position[:2] - w.position(name)[:2]
         gripper_yaw = None if yaw is None else self.yaw + (yaw - w.yaw(name))
-        self.travel_to([xy[0] + centre_to_tcp[0], xy[1] + centre_to_tcp[1], surface + RELEASE_GAP + bottom_to_tcp], gripper_yaw)
+        self.travel_to([xy[0] + center_to_tcp[0], xy[1] + center_to_tcp[1], surface + RELEASE_GAP + bottom_to_tcp], gripper_yaw)
         w.let_go()
         self.wait(0.5)
 

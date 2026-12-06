@@ -12,7 +12,7 @@
         -0.33,
         0.33
       ],
-      "colour": "grey"
+      "color": "gray"
     },
     {
       "name": "battery",
@@ -26,7 +26,7 @@
         -0.245,
         0.4
       ],
-      "colour": "green"
+      "color": "green"
     },
     {
       "name": "fuse",
@@ -40,7 +40,7 @@
         -0.16,
         0.33
       ],
-      "colour": "yellow"
+      "color": "yellow"
     },
     {
       "name": "chip",
@@ -54,7 +54,7 @@
         -0.07500000000000001,
         0.4
       ],
-      "colour": "black"
+      "color": "black"
     },
     {
       "name": "spacer",
@@ -68,7 +68,7 @@
         0.010000000000000009,
         0.33
       ],
-      "colour": "white"
+      "color": "white"
     },
     {
       "name": "clip",
@@ -82,7 +82,7 @@
         0.09500000000000003,
         0.4
       ],
-      "colour": "red"
+      "color": "red"
     },
     {
       "name": "sensor",
@@ -96,7 +96,7 @@
         0.18,
         0.33
       ],
-      "colour": "blue"
+      "color": "blue"
     },
     {
       "name": "cap",
@@ -110,7 +110,7 @@
         0.26500000000000007,
         0.4
       ],
-      "colour": "orange"
+      "color": "orange"
     },
     {
       "name": "kit_tray",
@@ -123,7 +123,7 @@
         0.0,
         0.57
       ],
-      "colour": "wood",
+      "color": "wood",
       "fixed": true,
       "spots": {
         "spot_1": [

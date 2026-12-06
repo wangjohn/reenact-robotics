@@ -72,7 +72,7 @@ def render(world: World, camera: str = "front", width: int = 960, height: int = 
     lookat, distance, azimuth, elevation = CAMERAS[camera]
     cam = mujoco.MjvCamera()
     cam.lookat[:], cam.distance, cam.azimuth, cam.elevation = lookat, distance, azimuth, elevation
-    cam.orthographic = camera == "top"  # a flat plan view: perspective makes a tower look off-centre
+    cam.orthographic = camera == "top"  # a flat plan view: perspective makes a tower look off-center
     with _render_lock:  # an OpenGL context belongs to one thread at a time
         try:
             renderer = mujoco.Renderer(world.model, height, width)

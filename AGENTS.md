@@ -21,7 +21,7 @@ Read [README.md](README.md) for the code layout and how to run both servers, and
 ## PR checks needed to be ready to review
 
 - `make check` passes.
-- New behaviour has a test.
+- New behavior has a test.
 - The pull request says what changed, what was run, and anything that was not tested.
 
 ## Rules that must hold

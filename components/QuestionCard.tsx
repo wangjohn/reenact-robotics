@@ -8,7 +8,7 @@ export function QuestionCard({ question, suggestions, onAnswer }: { question: st
   const [text, setText] = useState("");
   return (
     <Card className="flex flex-col gap-3 border-second p-4 shadow-float">
-      <p className="text-xs font-medium text-second-ink">Claude has a question</p>
+      <p className="text-xs font-medium text-second-ink">Reenact has a question</p>
       <p className="text-base font-medium">{question}</p>
       <div className="flex flex-wrap gap-2">
         {suggestions.map((suggestion) => (

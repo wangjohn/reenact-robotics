@@ -131,7 +131,7 @@ Answer: that is an argument for Labs building it, and the take-home asks for an 
 
 **Teach**
 1. Accept a phone video plus a prompt. Select keyframes; do not sample uniformly.
-2. Ask at least one clarifying question when the demonstration is ambiguous (by colour or by position?
+2. Ask at least one clarifying question when the demonstration is ambiguous (by color or by position?
    does order matter? what volume?).
 3. State what it cannot do and why, instead of producing a wrong program.
 
@@ -161,7 +161,7 @@ Answer: that is an argument for Labs building it, and the take-home asks for an 
 | Why not an action model | No robot data, an inspectable and deterministic artifact, available by public API today. Use an action model as one primitive where dexterity needs it. |
 | Isn't this just MHS plus a prompt? | The new parts are video as the specification and checking the result against the demonstration. MHS's own page names text and images as Claude's only window on the physical world. |
 | Where is revenue if skills run without the model? | A per-seat or per-cell teaching tool; value recurs with every task change. |
-| What if Google ships it first? | Likely on Gemini-partnered arms. The defence is a vendor-neutral standard and a readable output a site can approve and keep. |
+| What if Google ships it first? | Likely on Gemini-partnered arms. The defense is a vendor-neutral standard and a readable output a site can approve and keep. |
 
 ## 6. Prototype requirements (4–6 hours)
 
@@ -175,7 +175,7 @@ Answer: that is an argument for Labs building it, and the take-home asks for an 
 - The simulated UR5 is exposed to Claude as a small set of driver tools shaped like an MHS driver
   (capabilities and enforced limits in a reference file). The README says it stands in for one and does
   not use MHS.
-- Two or three bundled demo videos; 8–12 labelled keyframes sent to Claude with a scene description.
+- Two or three bundled demo videos; 8–12 labeled keyframes sent to Claude with a scene description.
 - Beat 1, teach: Claude asks one disambiguating question, then returns a program as structured output.
 - Beat 2, save: a readable skill (markdown plus JSON) shown on screen.
 - Beat 3, reuse: shuffle the scene and re-run the same skill successfully.

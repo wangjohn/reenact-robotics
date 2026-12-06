@@ -11,7 +11,7 @@ import { useSimulationPlayer } from "@/lib/player";
 
 const STEPS = [
   ["You show", "A short video of the task and a sentence about what matters."],
-  ["Claude works", "It asks about anything unclear, writes the skill and tests it in simulation."],
+  ["Reenact works", "It asks about anything unclear, writes the skill and tests it in simulation."],
   ["You review", "Watch it run, read the steps, then approve it or ask for a change."],
 ];
 
