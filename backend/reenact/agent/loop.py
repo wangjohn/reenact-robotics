@@ -3,6 +3,7 @@ here on the server, beside the simulator. The transcript is append-only."""
 
 from __future__ import annotations
 
+import contextvars
 import json
 import threading
 from dataclasses import dataclass, field
@@ -394,7 +395,9 @@ class AgentSession:
 
 def start_session(session_id: int) -> None:
     live_sessions[session_id] = LiveSession()
-    threading.Thread(target=AgentSession(session_id).run, daemon=True, name=f"session-{session_id}").start()
+    # The thread works for the same organization as the request that started it.
+    work = contextvars.copy_context()
+    threading.Thread(target=work.run, args=(AgentSession(session_id).run,), daemon=True, name=f"session-{session_id}").start()
 
 
 # --- the one call at run time --------------------------------------------------

@@ -1,8 +1,10 @@
 import time
 from types import SimpleNamespace
 
+import jwt
 import numpy as np
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
@@ -198,10 +200,49 @@ def test_a_session_without_credentials_fails_cleanly(client, monkeypatch):
     assert state["status"] == "error" and "credentials" in state["log"][-1]["text"].lower()
 
 
-def test_passcode_is_enforced_when_set(client, monkeypatch):
-    monkeypatch.setenv("APP_PASSCODE", "open-sesame")
+def test_every_call_needs_a_member_and_organizations_share_nothing(client, monkeypatch):
+    private = Ed25519PrivateKey.generate()
+    monkeypatch.delenv("AUTH_DISABLED")
+    monkeypatch.setattr(jwt.PyJWKClient, "get_signing_key_from_jwt", lambda *_: SimpleNamespace(key=private.public_key()))
+
+    def token(key=private, **claims):
+        return {"authorization": "Bearer " + jwt.encode({"sub": "user-1", "exp": time.time() + 60, **claims}, key, algorithm="EdDSA")}
+
+    one, two = token(org="org-1"), token(org="org-2")
+
+    # Who gets in at all.
+    assert client.get("/api/health").status_code == 200
     assert client.get("/api/skills").status_code == 401
-    assert client.get("/api/skills", headers={"x-passcode": "open-sesame"}).status_code == 200
+    assert client.get("/api/skills", headers=token(Ed25519PrivateKey.generate(), org="org-1")).status_code == 401
+    assert client.get("/api/skills", headers=token(org="org-1", exp=time.time() - 60)).status_code == 401
+    assert client.get("/api/skills", headers=token()).status_code == 403
+
+    # Each organization gets its own copy of the examples, and cannot see the other's.
+    mine, theirs = client.get("/api/skills", headers=one).json(), client.get("/api/skills", headers=two).json()
+    assert len(mine) == len(theirs) == 5 and not {s["id"] for s in mine} & {s["id"] for s in theirs}
+    skill = mine[0]
+    run = client.post("/api/simulations", json={"skill_id": skill["id"], "use_claude_recovery": False}, headers=one).json()
+    session = client.post("/api/sessions", data={"prompt": "Stack the blocks."}, headers=one).json()
+    reads = [f"/api/skills/{skill['id']}", f"/api/scenes/{skill['scene_id']}/geometry", f"/api/scenes/{skill['scene_id']}/pose",
+             f"/api/simulations/{run['id']}", f"/api/simulations/{run['id']}/frames", f"/api/simulations?skill_id={skill['id']}",
+             f"/api/sessions/{session['id']}", f"/api/sessions/{session['id']}/video", f"/api/sessions/{session['id']}/images/frame_0.jpg"]
+    writes = [(f"/api/skills/{skill['id']}/approve", None), (f"/api/scenes/{skill['scene_id']}/shuffle", None),
+              ("/api/simulations", {"skill_id": skill["id"]}), ("/api/stress", {"skill_id": skill["id"]}),
+              (f"/api/simulations/{run['id']}/stop", None), (f"/api/simulations/{run['id']}/rerun", None),
+              *((f"/api/sessions/{session['id']}/{action}", {"text": "hi"}) for action in ("stop", "note", "answer"))]
+    for path in reads:
+        assert client.get(path, headers=two).status_code == 404, path
+    for path, body in writes:
+        assert client.post(path, json=body, headers=two).status_code == 404, path
+    assert client.post("/api/sessions", data={"prompt": "Change it.", "skill_id": skill["id"]}, headers=two).status_code == 404
+    assert run["id"] not in {r["id"] for r in client.get("/api/simulations", headers=two).json()}
+    assert skill["scene_id"] not in {s["id"] for s in client.get("/api/scenes", headers=two).json()}
+
+    # The owner still can.
+    for path in reads[:7]:
+        assert client.get(path, headers=one).status_code == 200, path
+    client.post(f"/api/sessions/{session['id']}/stop", headers=one)
+    client.post(f"/api/simulations/{run['id']}/stop", headers=one)
 
 
 def test_stress_refuses_a_scene_the_skill_does_not_fit(client):
@@ -224,5 +265,5 @@ def test_runs_left_open_by_a_restart_are_closed(client):
         s.add(row)
         s.commit()
         sim_id = row.id
-    service.ensure_defaults()
+    service.close_open_runs()
     assert client.get(f"/api/simulations/{sim_id}").json()["status"] == "failed"

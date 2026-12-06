@@ -87,7 +87,7 @@ John chose these in order; each later choice refines the earlier one.
 | Role | Colour | Soft | Ink | Used for |
 |---|---|---|---|---|
 | Primary | `#0E7C5A` | `#E2F4EC` | `#0A5A41` | Logo mark, Approve, status pill, active tab, progress, fixed-motion step tags |
-| Second | `#FF7A1A` | `#FFEDDD` | `#99400A` | The running step, "Not approved", learned-step tags |
+| Second | `#FF7A1A` | `#FFEDDD` | `#99400A` | The running step, "Needs review", learned-step tags |
 | Third | `#2B6CB0` | `#E4EEF8` | `#1E4E80` | Sensing and logic step tags (read, branch) |
 | Ground | `#F4F6F3` | | | Page background |
 | Neutrals | `#111113` text, `#52525B` secondary, `#E4E4E7` borders, `#18181B` code blocks | | | |

@@ -23,7 +23,7 @@ is in two places only: your password manager and one GitHub secret.
 - A domain name, with two A records that point at the server's address: one for the name itself
   (`example.com`, which is what goes in `DOMAIN`) and one for `www`. The `www` address redirects.
 - An Anthropic API key made only for this server, with a spend limit.
-- Once the app has accounts: a [Resend](https://resend.com) key with your domain verified, and
+- A [Resend](https://resend.com) key with your domain verified, and
   GitHub and Google OAuth apps if you want those sign-in buttons.
 
 ## Set up the server, once
@@ -103,6 +103,9 @@ Run these on the server in `~/reenact/deploy`.
   you drop those four tables. This deletes skills and runs but keeps accounts:
   `docker compose exec db psql -U reenact -c 'drop table scenes, skills, simulations, sessions cascade'`,
   then `docker compose restart backend`.
+- Keep `BETTER_AUTH_SECRET` the same once people have signed in. If you change it, everyone is signed
+  out and backend calls fail until you empty the old signing keys:
+  `docker compose exec db psql -U reenact -c 'delete from jwks'`.
 - A video can be up to 200 MB. Caddy refuses anything bigger.
 - The backend keeps open scenes in memory, so it runs as one process. For more people at once, pick a
   bigger server before trying more copies.

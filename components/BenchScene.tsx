@@ -106,11 +106,14 @@ function Bodies({ loaded, poses }: { loaded: Loaded; poses: RefObject<Float32Arr
 }
 
 /** The 3D view. It draws whatever poses the backend's simulator produced; it simulates nothing. */
-export default function BenchScene({ sceneId, poses, interactive = true }: { sceneId: number; poses: RefObject<Float32Array | null>; interactive?: boolean }) {
+/** Pass `cinematic` to choose the view from outside. Without it, the scene shows its own Cinematic button. */
+export default function BenchScene(props: { sceneId: number; poses: RefObject<Float32Array | null>; interactive?: boolean; cinematic?: boolean }) {
+  const { sceneId, poses, interactive = true } = props;
   const [state, setState] = useState<{ id: number; loaded: Loaded } | null>(null);
   const loaded = state?.id === sceneId ? state.loaded : null; // never draw one scene with another's poses
   const [error, setError] = useState<string | null>(null);
-  const [cinematic, setCinematic] = useState(false);
+  const [own, setCinematic] = useState(false);
+  const cinematic = props.cinematic ?? own;
   useEffect(() => {
     let cancelled = false;
     loadScene(sceneId).then(
@@ -134,7 +137,7 @@ export default function BenchScene({ sceneId, poses, interactive = true }: { sce
         {cinematic ? <Cinematic poses={poses} /> : <Lens focus={TARGET} />}
         {interactive && <OrbitControls makeDefault target={TARGET} maxPolarAngle={Math.PI / 2.05} minDistance={0.5} maxDistance={2.5} />}
       </Canvas>
-      {interactive && (
+      {interactive && props.cinematic === undefined && (
         <Button size="sm" className="absolute top-5.5 right-4 shadow-float" aria-pressed={cinematic} onClick={() => setCinematic(!cinematic)}>
           <Clapperboard size={16} /> {cinematic ? "Back to live view" : "Cinematic"}
         </Button>
