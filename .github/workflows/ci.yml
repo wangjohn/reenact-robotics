@@ -67,6 +67,14 @@ jobs:
         id: newest
         run: |
           [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] && echo "yes=1" >> "$GITHUB_OUTPUT" || echo "main has moved on; skipping."
+      # The settings are kept encrypted in deploy/secrets.enc.env. Only this job and John hold the key.
+      - name: Decrypt the server's settings
+        if: steps.newest.outputs.yes
+        env:
+          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+        run: |
+          go install github.com/getsops/sops/v3/cmd/sops@v3.13.3
+          (umask 077; "$(go env GOPATH)/bin/sops" decrypt deploy/secrets.enc.env > deploy/.env)
       - name: Copy the code to the server and restart
         if: steps.newest.outputs.yes
         env:
@@ -77,6 +85,5 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519)
-          # The server keeps its own deploy/.env; rsync leaves it alone.
-          rsync -az --delete --exclude .git --exclude deploy/.env ./ "$HOST:reenact/"
+          rsync -az --delete --exclude .git ./ "$HOST:reenact/"
           ssh "$HOST" 'cd reenact/deploy && docker compose up -d --build --wait --remove-orphans && docker image prune -f'

@@ -1,0 +1,5 @@
+# Who can read deploy/secrets.enc.env: the holder of the private key that matches this public key.
+# docs/deploy.md says how to make the key.
+creation_rules:
+  - path_regex: deploy/secrets\.enc\.env$
+    age: age1ehz70eqynpzghgkhyhnj9u0c3nw6xsdg73sl9meg7mv9xtud8qsqjwfduh

@@ -70,6 +70,9 @@ describe("progress", () => {
     expect(progress(session(WHOLE.slice(0, 4))).live).toBe("Thinking about the next step.");
     const asked = progress(session(WHOLE.slice(0, 4), { question: { question: "Does the order matter?", suggestions: [] } }));
     expect([asked.headline, asked.stages[1].state]).toEqual(["Reenact has a question", "waiting"]);
+    // Unanswered for ten minutes: work goes on with a best guess, and the question can still be answered.
+    const assumed = progress(session(WHOLE.slice(0, 4), { question: { question: "Does the order matter?", suggestions: [], assumed: true } }));
+    expect([assumed.headline, assumed.live, assumed.stages[1].state]).toEqual(["Building the scene", "Thinking about the next step.", "running"]);
   });
 
   it("leaves out stages that never happen", () => {

@@ -8,3 +8,8 @@
 	}
 	reverse_proxy web:3000
 }
+
+# The www address sends people to the plain one, so there is one address for sign-in and links.
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}

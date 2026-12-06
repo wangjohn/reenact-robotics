@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import random
 import shutil
-import time
+import threading
 from contextlib import asynccontextmanager
 from functools import lru_cache
 
@@ -62,7 +62,9 @@ async def as_organization(request: Request) -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     service.close_open_runs()
+    threading.Thread(target=agent.keep_sessions_alive, daemon=True, name="sessions").start()
     yield
+    agent.release()  # so the next server picks our sessions up at once
 
 
 app = FastAPI(title="Reenact", lifespan=lifespan, dependencies=[Depends(as_organization)])
@@ -235,14 +237,13 @@ def stress(request: StressRequest) -> dict:
 
 
 def _session_json(row: db.Session, after: int = 0) -> dict:
-    live = agent.live_sessions.get(row.id)
     # Seconds of work so far. Once the session ends, the time of its last log line.
-    elapsed = time.monotonic() - live.started if live else row.log[-1].get("t", 0) if row.log else 0
+    elapsed = agent.since_start(row) if row.status == "working" else row.log[-1].get("t", 0) if row.log else 0
     return {
         "id": row.id, "status": row.status, "prompt": row.prompt, "correction": row.correction,
         "video_name": row.video_name, "has_video": bool(row.video_path), "has_protocol": bool(row.protocol),
         "scene_id": row.scene_id, "skill_id": row.skill_id, "keyframes": row.keyframes,
-        "log": row.log[after:], "n_log": len(row.log), "question": live.question if live else None,
+        "log": row.log[after:], "n_log": len(row.log), "question": row.question if row.status == "working" else None,
         "created_at": row.created_at.isoformat(), "elapsed": round(elapsed),
     }
 
@@ -270,6 +271,7 @@ def create_session(
     spend.check()
     with db.SessionLocal() as s:
         row = db.Session(prompt=prompt, correction=correction, scene_id=scene_id, base_skill_id=skill_id,
+                         worker=agent.WORKER, heartbeat_at=db._now(),
                          protocol=protocol.file.read().decode("utf-8", "replace") if protocol else None)
         if scene_id:
             service.get(s, db.Scene, scene_id, "scene")
@@ -306,31 +308,35 @@ class Answer(BaseModel):
 
 @app.post("/api/sessions/{session_id}/answer", dependencies=mine)
 def answer(session_id: int, body: Answer) -> dict:
-    live = agent.live_sessions.get(session_id)
-    if not live or not live.question:
-        raise HTTPException(409, "This session is not waiting for an answer.")
-    live.answer = body.text
-    live.answered.set()
+    with db.locked(session_id) as row:
+        if row.status != "working" or not row.question:
+            raise HTTPException(409, "This session is not waiting for an answer.")
+        if row.question.get("assumed"):  # Claude went ahead on a guess, so the answer reaches it as a note
+            text = f'My answer to "{row.question["question"]}": {body.text}'
+            row.inbox = {**row.inbox, "notes": [*row.inbox.get("notes", []), text]}
+        else:
+            row.inbox = {**row.inbox, "answer": body.text}
+        row.question = None
     return {"ok": True}
 
 
 @app.post("/api/sessions/{session_id}/note", dependencies=mine)
 def note(session_id: int, body: Answer) -> dict:
     """Something the teacher wants changed while Claude is still working. Claude reads it at its next step."""
-    live = agent.live_sessions.get(session_id)
-    if not live:
-        raise HTTPException(409, "This session has finished.")
-    live.notes.append(body.text)
+    with db.locked(session_id) as row:
+        if row.status != "working":
+            raise HTTPException(409, "This session has finished.")
+        row.inbox = {**row.inbox, "notes": [*row.inbox.get("notes", []), body.text]}
     return {"ok": True}
 
 
 @app.post("/api/sessions/{session_id}/stop", dependencies=mine)
 def stop_session(session_id: int) -> dict:
-    live = agent.live_sessions.get(session_id)
-    if live:
-        live.stop.set()
-        live.answered.set()  # in case it is waiting on a question
-    return {"stopping": live is not None}
+    with db.locked(session_id) as row:
+        working = row.status == "working"
+        if working:
+            row.inbox = {**row.inbox, "stop": True}
+    return {"stopping": working}
 
 
 @app.get("/api/sessions/{session_id}/images/{name}", dependencies=mine)

@@ -15,6 +15,8 @@ Build the scene early. The teacher sees it as soon as you build it and may send 
 
 One demonstration underdetermines intent. A video that shows a red block going into one bin does not say where the other colors go. Find the ambiguity that matters and ask about that; do not ask about things you can see or that would not change the program. Only offer answers the program format below can express: it cannot, for example, order things by where they are.
 
+The teacher may be away. If ask_teacher comes back without an answer, do not ask again: choose the most likely answer, finish and test the skill on it, and say plainly in the Clarifications section and in your final message what you assumed and what the open question was. If the answer arrives later as a note and differs from your guess, rewrite the skill and test it again.
+
 ## Videos that do not show a task
 
 Be generous about what counts. If a person handles a small thing in the video, try it, even when it is not at a table and even when the thing is only moved or turned in their hand: a pen waved about or a rock turned over is enough. Lay the thing out on the table yourself, and when the video shows no clear place it ends up, have the robot pick it up and set it down somewhere else, and tell the teacher that is how you read it. Only when no person's hands handle a small thing (a landscape, sport, people talking, or an animal, even one holding something) stop straight after sample_frames. Call no more tools; write the teacher two or three friendly sentences saying what you saw and what kind of video works.
@@ -96,7 +98,7 @@ TOOLS = [
     },
     {
         "name": "ask_teacher",
-        "description": "Pauses and asks the teacher one question. Use it when the demonstration leaves something open that changes the program, such as what decides a choice or what to do in the case the video does not show. Offer two to four suggested answers.",
+        "description": "Asks the teacher one question and waits up to ten minutes for the answer. If none comes it tells you to carry on with your best guess, and a later answer arrives as a note from the teacher. Use it when the demonstration leaves something open that changes the program, such as what decides a choice or what to do in the case the video does not show. Offer two to four suggested answers.",
         "input_schema": {
             "type": "object",
             "properties": {"question": {"type": "string"}, "suggested_answers": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 4}},

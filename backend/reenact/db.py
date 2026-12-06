@@ -9,6 +9,9 @@ sessions are all saved, so a run can be replayed or re-run later. So is what eac
 from __future__ import annotations
 
 import os
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
@@ -120,7 +123,13 @@ class Session(Base):
     status: Mapped[str] = mapped_column(String(20), default="working")  # working | ready | stopped | declined | error
     log: Mapped[list] = mapped_column(JSON, default=list)
     keyframes: Mapped[list] = mapped_column(JSON, default=list)  # times in seconds
-    transcript: Mapped[list] = mapped_column(JSON, default=list)  # messages, with image data removed
+    transcript: Mapped[list] = mapped_column(JSON, default=list)  # messages; each picture is a file in the session's folder
+    # The rest is what lets another server carry a session on after a restart. See agent/loop.py.
+    question: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # the open question: question, suggestions, asked_at, assumed
+    inbox: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")  # from the teacher, until Claude has read it: answer, notes, stop
+    state: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")  # what the loop knew at its last finished step
+    worker: Mapped[str | None] = mapped_column(String(32), nullable=True)  # the server running it
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when that server last said so
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -194,3 +203,13 @@ def new_migration(message: str) -> None:
 
 engine = make_engine()
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
+_one_at_a_time = threading.Lock()  # SQLite has no row locks, so this stands in for one
+
+
+@contextmanager
+def locked(session_id: int) -> Iterator[Session]:
+    """A teaching session's row, held so the teacher's requests and the server running the session
+    cannot overwrite each other. Changes are saved on the way out."""
+    with _one_at_a_time, SessionLocal() as s:
+        yield s.get(Session, session_id, with_for_update=True)
+        s.commit()

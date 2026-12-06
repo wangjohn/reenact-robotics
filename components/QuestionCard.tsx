@@ -4,8 +4,8 @@ import { ArrowUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, Input } from "./ui";
 
-/** Reenact's clarifying question. While it is open, this is the only place to type. */
-export function QuestionCard({ question, suggestions, onAnswer }: { question: string; suggestions: string[]; onAnswer: (text: string) => void }) {
+/** Reenact's clarifying question. It waits ten minutes for the answer, then carries on with its best guess (`assumed`). */
+export function QuestionCard({ question, suggestions, assumed, onAnswer }: { question: string; suggestions: string[]; assumed?: boolean; onAnswer: (text: string) => void }) {
   const [text, setText] = useState("");
   const card = useRef<HTMLDivElement>(null);
   // It may open below the fold, on a phone or in a long list of work.
@@ -14,7 +14,12 @@ export function QuestionCard({ question, suggestions, onAnswer }: { question: st
   }, []);
   return (
     <div ref={card} className="flex flex-col gap-2 rounded-control border border-second bg-white p-3" data-testid="question">
-      <p className="pb-1 text-base font-semibold">{question}</p>
+      <p className="text-base font-semibold">{question}</p>
+      <p className="pb-1 text-sm text-muted">
+        {assumed
+          ? "Reenact is carrying on with its best guess. Answer any time and it will adjust."
+          : "If you are away, Reenact carries on with its best guess after 10 minutes."}
+      </p>
       {suggestions.map((suggestion) => (
         <Button key={suggestion} className="h-auto min-h-11 justify-start py-2 text-left" onClick={() => onAnswer(suggestion)}>
           {suggestion}

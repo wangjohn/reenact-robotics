@@ -102,7 +102,7 @@ export type TeachingSession = {
   keyframes: { t: number; image: string }[];
   log: LogEntry[];
   n_log: number;
-  question: { question: string; suggestions: string[] } | null;
+  question: { question: string; suggestions: string[]; assumed?: boolean } | null;
   /** Seconds of work so far. */
   elapsed: number;
 };

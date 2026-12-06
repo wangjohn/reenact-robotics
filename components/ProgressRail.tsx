@@ -96,7 +96,7 @@ export function ProgressRail({ session, view, skill, runStatus, replaying, onRep
                           <StepRows program={skill.program} />
                         </div>
                       )}
-                      {stage.state === "waiting" && question}
+                      {(stage.state === "waiting" || stage.state === "running") && question}
                     </div>
                   )}
                 </div>

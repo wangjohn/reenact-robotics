@@ -126,6 +126,8 @@ export function progress(session: TeachingSession): Progress {
   const lastRun = runs.at(-1);
   const stale = lastRun ? later(lastRun, (e) => isTool(e, "build_scene") || isTool(e, "write_skill")) : true;
   const working = session.status === "working";
+  // After ten minutes without an answer Reenact carries on with its best guess, so the question no longer holds it up.
+  const waiting = !!session.question && !session.question.assumed;
   const checkState = (entry: LogEntry | undefined, tool: string): CheckState =>
     working && log.some((e) => isTool(e, tool, "running")) ? "checking" : entry?.check ? (entry.check.matches ? "matches" : "differs") : "waiting";
   const checks = { start: checkState(lastBuild, "build_scene"), end: checkState(stale ? undefined : lastRun, "run_simulation") };
@@ -139,7 +141,7 @@ export function progress(session: TeachingSession): Progress {
 
   const starts = groups.map((group, i) => (i === first ? 0 : (group[0]?.t ?? null)));
   const stages = STAGES.map((stage, i): StageView => {
-    const state = i < current || (i === current && session.status === "ready") ? "done" : i > current ? "todo" : working ? (session.question ? "waiting" : "running") : "stopped";
+    const state = i < current || (i === current && session.status === "ready") ? "done" : i > current ? "todo" : working ? (waiting ? "waiting" : "running") : "stopped";
     const end = starts.slice(i + 1).find((t) => t !== null) ?? session.elapsed;
     return {
       name: stage.name,
@@ -154,14 +156,14 @@ export function progress(session: TeachingSession): Progress {
   const running = log.findLast((e) => e.kind === "tool" && e.status === "running");
   const live = !working
     ? session.status === "ready" ? (lastRun?.passed ? `It passed its last test run: ${lastRun.detail}.` : "Look it over before you approve it.") : ""
-    : session.question
+    : waiting
       ? "One answer needed before it goes on."
       : running
         ? `${runs.includes(running) ? `Run ${runs.indexOf(running) + 1}` : (TOOLS[running.tool ?? ""]?.now ?? running.text)}.`
         : "Thinking about the next step.";
 
   return {
-    headline: working ? (session.question ? "Reenact has a question" : STAGES[current].headline) : ENDED[session.status as keyof typeof ENDED],
+    headline: working ? (waiting ? "Reenact has a question" : STAGES[current].headline) : ENDED[session.status as keyof typeof ENDED],
     live,
     stages,
     checks,
