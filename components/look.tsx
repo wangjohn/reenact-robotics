@@ -16,15 +16,29 @@ const FINISH: Record<string, THREE.MeshPhysicalMaterialParameters> = {
   black: { roughness: 0.6 },
   urblue: { roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.3 },
   steel: { metalness: 0.6, roughness: 0.55 }, // the table's powder-coated frame
-  aluminum: { metalness: 1, roughness: 0.4 },
+  aluminum: { metalness: 1, roughness: 0.38 }, // a laptop's bead-blasted shell
+  trackpad: { metalness: 0.6, roughness: 0.22 }, // glass over the same metal
+  well: { roughness: 0.9 },
+  keys: { roughness: 0.65 },
+  bezel: { roughness: 0.08, clearcoat: 1 }, // black glass
+  screen: { roughness: 0.08, clearcoat: 1, emissive: "#1b2230", emissiveIntensity: 0.6 }, // a lit laptop screen, showing an editor
+  glyphs: { emissive: "#aeb9c9", emissiveIntensity: 0.9 },
+  accent: { emissive: "#3fc08f", emissiveIntensity: 0.9 },
   ceramic: { roughness: 0.15, clearcoat: 1 },
   coffee: { roughness: 0.05 },
   paper: { roughness: 0.95 },
   cover: { roughness: 0.8 },
-  screen: { roughness: 0.1, emissive: "#6f8fd0", emissiveIntensity: 0.45 }, // a lit laptop screen
+  pen: { roughness: 0.3, clearcoat: 0.6 },
+  legend: { emissive: "#c9d2de", emissiveIntensity: 0.5 }, // backlit letters on the keys
+  bolt: { metalness: 1, roughness: 0.3 }, // zinc-plated steel
+  anodized: { metalness: 0.9, roughness: 0.45 }, // the gripper's housing
+  cabinet: { metalness: 0.3, roughness: 0.5 }, // the control box's painted sheet steel
+  stop: { roughness: 0.25, clearcoat: 0.6 },
+  banding: { roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.4 }, // the solid wood strip around the table's edge
 };
 const PLASTIC: THREE.MeshPhysicalMaterialParameters = { roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.4 };
-const GRAIN_PER_METER = 1.5; // how many times the wood texture repeats per meter; sim/look.py uses the same number
+const NORMAL = new THREE.Vector2(0.6, 0.6);
+const GRAIN_PER_METER = 1; // how many times the wood texture repeats per meter; sim/look.py uses the same number
 
 /** Shows the fallback if anything inside fails, such as a texture that will not load, so the page keeps working. */
 class Safe extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
@@ -40,14 +54,15 @@ function Wood() {
     for (const key of Object.keys(maps) as (keyof typeof maps)[]) {
       const texture = maps[key].clone();
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.rotation = Math.PI / 2; // the grain runs along the table's long side
       texture.repeat.set(GRAIN_PER_METER, GRAIN_PER_METER); // the box's texture coordinates are already in meters
-      texture.anisotropy = 8;
+      texture.anisotropy = 16;
       out[key] = texture;
     }
     out.map.colorSpace = THREE.SRGBColorSpace;
     return out;
   }, [maps]);
-  return <meshPhysicalMaterial {...tiled} clearcoat={0.3} clearcoatRoughness={0.45} />;
+  return <meshPhysicalMaterial {...tiled} normalScale={NORMAL} clearcoat={0.35} clearcoatRoughness={0.35} />; // oiled oak: the grain shows through a thin sheen
 }
 
 /** The material for one geom: wood for the table, a finish by name for the arm, colored plastic otherwise. */
@@ -102,32 +117,54 @@ function Room({ traced }: { traced: boolean }) {
   );
 }
 
-/** A photographed room to stand in and be lit by, plus one window-like light that casts the shadows. */
-export function Lighting({ traced = false }: { traced?: boolean }) {
+const STUDIO = "#ffffff"; // the studio's backdrop; the lens turns it into the page's ground color
+
+/** A plain backdrop and a floor that shows only shadows, so the table stands on the page itself. */
+function Studio() {
+  return (
+    <>
+      <color attach="background" args={[STUDIO]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR + 0.001, 0]} receiveShadow>
+        <planeGeometry args={[12, 12]} />
+        <shadowMaterial transparent opacity={0.16} />
+      </mesh>
+    </>
+  );
+}
+
+/**
+ * A photographed room to stand in and be lit by, plus one window-like light that casts the shadows.
+ * With `studio` the room still lights the scene but is not shown: the backdrop is plain.
+ */
+export function Lighting({ traced = false, studio = false }: { traced?: boolean; studio?: boolean }) {
   return (
     <>
       <Safe fallback={<><ambientLight intensity={1.5} /><color attach="background" args={["#F4F6F3"]} /></>}>
         <Environment files="/look/room_1k.hdr" environmentIntensity={0.9} environmentRotation={[0, ROOM_TURN, 0]} />
-        <Room traced={traced} />
+        {studio ? <Studio /> : <Room traced={traced} />}
       </Safe>
       <directionalLight position={[-1.6, 2.4, -0.6]} intensity={3.5} color="#fff3e2" castShadow
-        shadow-mapSize={[2048, 2048]} shadow-bias={-0.0002} shadow-normalBias={0.01} shadow-radius={6}>
-        <orthographicCamera attach="shadow-camera" args={[-1.6, 1.6, 1.6, -1.6, 0.5, 7]} />
+        shadow-mapSize={studio ? [4096, 4096] : [2048, 2048]} shadow-bias={-0.0002} shadow-normalBias={0.01} shadow-radius={6}>
+        {/* The studio's bare floor shows the whole table's shadow, so the light has to cover more ground. */}
+        <orthographicCamera attach="shadow-camera" args={studio ? [-2.6, 2.6, 2.6, -2.6, 0.5, 8] : [-1.6, 1.6, 1.6, -1.6, 0.5, 7]} />
       </directionalLight>
     </>
   );
 }
 
-/** What a camera adds: contact shading, a little glow and blur, and filmic color. */
-export function Lens({ focus }: { focus: [number, number, number] }) {
+/**
+ * What a camera adds: contact shading, a little glow and blur, and filmic color. In the studio the backdrop stays even and bright.
+ * `lite` leaves out the blur and glow, which cost the most, for a device that cannot keep up.
+ */
+export function Lens({ focus, studio = false, lite = false }: { focus: [number, number, number]; studio?: boolean; lite?: boolean }) {
   return (
     <Safe fallback={null}>
       <EffectComposer multisampling={0}>
         <N8AO aoRadius={0.06} distanceFalloff={0.5} intensity={2.5} halfRes />
-        <DepthOfField target={focus} worldFocusRange={1.6} bokehScale={2} />
-        <Bloom intensity={0.15} luminanceThreshold={1.2} mipmapBlur />
-        <Vignette darkness={0.35} offset={0.3} />
-        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        {!lite && <DepthOfField target={focus} worldFocusRange={1.6} bokehScale={2} />}
+        {!lite && <Bloom intensity={0.15} luminanceThreshold={1.2} mipmapBlur />}
+        <Vignette darkness={studio ? 0 : 0.35} offset={0.3} />
+        <ToneMapping mode={studio ? ToneMappingMode.NEUTRAL : ToneMappingMode.ACES_FILMIC} />
         <SMAA />
       </EffectComposer>
     </Safe>

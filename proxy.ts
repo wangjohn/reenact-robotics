@@ -1,4 +1,4 @@
-/** Runs before every page and backend call. Nothing here is public except signing in. */
+/** Runs before every page and backend call. Only the homepage and signing in are public. */
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 import { auth } from "@/lib/auth";
@@ -10,8 +10,9 @@ export async function proxy(request: NextRequest) {
   // Pages: send a visitor who is not signed in to the sign-in page, and bring them back afterwards.
   if (!pathname.startsWith("/api/")) {
     if (signedIn || pathname === "/sign-in" || pathname.startsWith("/accept-invitation/")) return NextResponse.next();
+    if (pathname === "/") return NextResponse.rewrite(new URL("/welcome", request.url)); // the public homepage, at the same address as the app's Home
     const signIn = new URL("/sign-in", request.url);
-    if (pathname !== "/") signIn.searchParams.set("next", pathname + search);
+    signIn.searchParams.set("next", pathname + search);
     return NextResponse.redirect(signIn);
   }
 
@@ -32,4 +33,4 @@ export async function proxy(request: NextRequest) {
 }
 
 // Everything except sign-in's own routes (/api/auth) and static files, which include the logo and icons.
-export const config = { matcher: ["/((?!api/auth/|_next/|look/|brand/|favicon.ico|icon.svg|apple-icon.png|opengraph-image.png).*)"] };
+export const config = { matcher: ["/((?!api/auth/|_next/|look/|brand/|welcome/|favicon.ico|icon.svg|apple-icon.png|opengraph-image.png).*)"] };

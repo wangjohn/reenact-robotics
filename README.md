@@ -48,7 +48,8 @@ nothing else is needed: accounts go in a SQLite file, GitHub and Google buttons 
 their credentials are set, and emails (confirm, invite, reset) are printed to the `make dev` log.
 For a deployment set `AUTH_DATABASE_URL` to Postgres and `RESEND_API_KEY` to send real email.
 
-Nothing is public except signing in. `proxy.ts` sends a signed-out visitor to `/sign-in`, and turns
+Only the homepage (`app/welcome`, shown at `/` to a signed-out visitor) and signing in are public.
+`proxy.ts` sends a signed-out visitor to `/sign-in` from every other page, and turns
 the sign-in cookie into a 15-minute signed token on each backend call. The Python backend verifies
 that token against the public keys at `/api/auth/jwks` on every route except `/api/health`.
 `AUTH_JWKS_URL` says where it fetches the keys (default `http://127.0.0.1:3000/api/auth/jwks`);
