@@ -65,7 +65,7 @@ function Working() {
         <div className="flex items-center justify-between">
           <Logo />
           {sessionId && (
-            <Link href="/" className="text-sm text-muted hover:text-ink">
+            <Link href="/teach" className="text-sm text-muted hover:text-ink">
               Teach a different skill
             </Link>
           )}
@@ -75,7 +75,7 @@ function Working() {
         </h1>
         {!sessionId && (
           <p className="text-sm text-muted">
-            <Link className="underline" href="/">Teach a skill</Link> to start.
+            <Link className="underline" href="/teach">Teach a skill</Link> to start.
           </p>
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
