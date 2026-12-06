@@ -123,12 +123,13 @@ export default function SettingsPage() {
                 aria-valuemax={spend.limit}
                 aria-valuenow={Math.min(spend.spent, spend.limit)}
               >
-                <div className={`h-full rounded-full ${spend.spent >= spend.limit ? "bg-fail" : "bg-primary"}`} style={{ width: `${Math.min(100, (spend.spent / spend.limit) * 100)}%` }} />
+                <div
+                  className={`h-full rounded-full ${spend.spent >= spend.limit ? "bg-fail" : "bg-primary"}`}
+                  style={{ width: `${spend.limit > 0 ? Math.min(100, (spend.spent / spend.limit) * 100) : 100}%` }}
+                />
               </div>
               <p className="text-muted">
-                {spend.spent >= spend.limit
-                  ? "Your organization has reached its limit, so teaching is paused until the 1st. Skills you already have still run."
-                  : "Teaching a skill costs about 20 cents. Running a skill you already have is free. The limit starts again on the 1st of each month."}
+                {spend.paused ?? "Teaching a skill costs about 20 cents. Running a skill you already have is free. The limit starts again on the 1st of each month."}
               </p>
             </Card>
           )}

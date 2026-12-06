@@ -22,27 +22,39 @@ from . import db
 # Dollars per million tokens: input, output, cache read. Writing to the cache costs 1.25 times input.
 PRICES = {"claude-opus-5-5": (4, 20, 0.2)}
 OTHER = (5, 25, 0.5)  # any other model (a fallback), priced as the dearer older Opus so nothing is undercounted
+# Teaching that has started may go this many dollars over, so a session is not cut off part way for a few cents.
+GRACE = 1.0
 
 
 class OverBudget(Exception):
     pass
 
 
-def cost(model: str, usage) -> float:
-    """Dollars for one reply from Claude."""
-    price_in, price_out, price_read = PRICES.get(model, OTHER)
+def cost(response) -> float:
+    """Dollars for one reply from Claude. When another model had to step in, every attempt is counted."""
+    total = 0.0
+    for part in getattr(response.usage, "iterations", None) or [response.usage]:
+        price_in, price_out, price_read = PRICES.get(getattr(part, "model", None) or response.model, OTHER)
 
-    def tokens(name: str) -> int:
-        return getattr(usage, name, None) or 0
+        def tokens(name: str, part=part) -> int:
+            return getattr(part, name, None) or 0
 
-    return (tokens("input_tokens") * price_in + tokens("cache_creation_input_tokens") * price_in * 1.25
-            + tokens("cache_read_input_tokens") * price_read + tokens("output_tokens") * price_out) / 1e6
+        total += (tokens("input_tokens") * price_in + tokens("cache_creation_input_tokens") * price_in * 1.25
+                  + tokens("cache_read_input_tokens") * price_read + tokens("output_tokens") * price_out) / 1e6
+    return total
 
 
 def record(response) -> None:
     with db.SessionLocal() as s:
-        s.add(db.Usage(model=response.model, tokens=response.usage.model_dump(exclude_none=True), dollars=cost(response.model, response.usage)))
+        s.add(db.Usage(model=response.model, tokens=response.usage.model_dump(exclude_none=True), dollars=cost(response)))
         s.commit()
+
+
+def _setting(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name) or default)
+    except ValueError:
+        return default
 
 
 def _spent(s, *where) -> float:
@@ -52,29 +64,38 @@ def _spent(s, *where) -> float:
 
 def _limit(s, org: str | None) -> float:
     own = s.get(db.Budget, org) if org else None
-    return own.dollars if own else float(os.environ.get("ORG_BUDGET_USD") or 10)
+    return own.dollars if own else _setting("ORG_BUDGET_USD", 10)
+
+
+def _paused(s, org: str | None, grace: float = 0) -> str | None:
+    """Why teaching is paused, in words for the teacher, or None when there is money left."""
+    limit = _limit(s, org)
+    if _spent(s, db.Usage.org == org) >= limit + grace:
+        return f"Your organization has used its ${limit:.2f} for this month, so teaching is paused until the 1st. Skills you already have still run."
+    if _spent(s) >= _setting("SITE_BUDGET_USD", 150) + grace:
+        return "Reenact has reached its limit for this month, so teaching is paused until the 1st. Skills you already have still run."
+    return None
 
 
 def summary() -> dict:
-    """This month, for the current organization: dollars spent and the most it may spend."""
+    """This month, for the current organization: dollars spent, the most it may spend, and why teaching is paused if it is."""
     org = db.current_org.get()
     with db.SessionLocal() as s:
-        return {"spent": _spent(s, db.Usage.org == org), "limit": _limit(s, org)}
+        return {"spent": _spent(s, db.Usage.org == org), "limit": _limit(s, org), "paused": _paused(s, org)}
 
 
-def check() -> None:
+def check(grace: float = 0) -> None:
     """Raises OverBudget when the organization or the whole site has no money left this month."""
-    mine = summary()
-    if mine["spent"] >= mine["limit"]:
-        raise OverBudget(f"Your organization has used its ${mine['limit']:.2f} of teaching for this month. "
-                         "It starts again on the 1st. Skills you already have still run.")
     with db.SessionLocal() as s:
-        if _spent(s) >= float(os.environ.get("SITE_BUDGET_USD") or 150):
-            raise OverBudget("Reenact has reached its limit for this month, so teaching is paused until the 1st. Skills you already have still run.")
+        paused = _paused(s, db.current_org.get(), grace)
+    if paused:
+        raise OverBudget(paused)
 
 
 def main(args: list[str]) -> None:
     with db.SessionLocal() as s:
+        if len(args) not in (0, 2):
+            sys.exit(__doc__)
         if args:
             s.merge(db.Budget(org=args[0], dollars=float(args[1])))
             s.commit()
@@ -83,7 +104,7 @@ def main(args: list[str]) -> None:
         orgs = {*s.scalars(select(db.Usage.org).distinct()), *s.scalars(select(db.Budget.org)), *names}
         for org in sorted(orgs, key=str):
             print(f"{org}  {names.get(org, '')}  ${_spent(s, db.Usage.org == org):.2f} of ${_limit(s, org):.2f} this month")
-        print(f"Everyone: ${_spent(s):.2f} of ${float(os.environ.get('SITE_BUDGET_USD') or 150):.2f} this month")
+        print(f"Everyone: ${_spent(s):.2f} of ${_setting('SITE_BUDGET_USD', 150):.2f} this month")
 
 
 if __name__ == "__main__":

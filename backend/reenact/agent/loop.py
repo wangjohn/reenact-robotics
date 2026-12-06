@@ -142,7 +142,7 @@ class AgentSession:
         try:
             _, frame = frames.frame_at(self.video, 0 if moment == "start" else float("inf"))
             pictures = [_text(f"The {which} frame of the video:"), _image(frame)]
-            spend.check()
+            spend.check(spend.GRACE)
             response = client().messages.parse(
                 model=MODEL,
                 max_tokens=4000,
@@ -279,6 +279,9 @@ class AgentSession:
         except Stopped:
             self.log("done", "Stopped")
             self._update(status="stopped")
+        except spend.OverBudget as error:
+            self.log("error", str(error))
+            self._update(status="stopped")
         except anthropic.AuthenticationError:
             self._fail("The server has no valid Anthropic credentials.")
         except anthropic.RateLimitError:
@@ -305,7 +308,7 @@ class AgentSession:
         for _ in range(MAX_TURNS):
             if self.live.stop.is_set():
                 raise Stopped
-            spend.check()  # ends the session with the reason when the month's money is used up
+            spend.check(spend.GRACE)  # a session that has started may finish, unless it goes far over
             response = api.beta.messages.create(
                 model=MODEL,
                 max_tokens=16000,
@@ -429,6 +432,7 @@ def claude_recover(request: RecoverRequest) -> dict:
         if response.stop_reason == "refusal" or response.parsed_output is None:
             raise RuntimeError("no usable recovery")
         return {**response.parsed_output.model_dump(), "source": "claude"}
-    except Exception:  # noqa: BLE001 - a run must never die because Claude was unreachable
+    except Exception as error:  # noqa: BLE001 - a run must never die because Claude was unreachable
         fallback = policy_recover(request)
-        return {**fallback, "reason": f"{fallback['reason']} (Claude could not be asked; used the fixed policy.)"}
+        why = "This month's limit is reached" if isinstance(error, spend.OverBudget) else "Reenact could not be reached"
+        return {**fallback, "reason": f"{fallback['reason']} ({why}; used the fixed policy.)"}

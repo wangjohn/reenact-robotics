@@ -59,7 +59,8 @@ gets its own copy of the five examples on its first visit.
 
 Each call to Claude is priced and saved (`backend/reenact/spend.py`). An organization may spend
 `ORG_BUDGET_USD` a month (default 10) and everyone together `SITE_BUDGET_USD` (default 150); past either,
-teaching is refused until the 1st and runs fall back to the fixed recovery policy. Settings shows an
+new teaching is refused until the 1st and runs fall back to the fixed recovery policy. A session that
+has already started may finish, up to $1 over (`spend.GRACE`). Settings shows an
 organization its usage. `cd backend && uv run python -m reenact.spend` lists what each organization
 spent, and `uv run python -m reenact.spend ORGANIZATION_ID DOLLARS` gives one its own limit.
 
