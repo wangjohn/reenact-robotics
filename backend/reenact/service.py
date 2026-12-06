@@ -58,11 +58,10 @@ def ensure_examples() -> None:
 
 
 def close_open_runs() -> None:
-    """Runs and teaching sessions live in threads, so none survive a restart. Close the ones left open."""
+    """Runs live in threads, so none survive a restart. Close the ones left open. (Teaching sessions are picked up again.)"""
     with db.SessionLocal() as s:
         s.execute(update(db.Simulation).where(db.Simulation.status == "running")
                   .values(status="failed", result={"status": "failed", "reason": "The server restarted during this run."}))
-        s.execute(update(db.Session).where(db.Session.status == "working").values(status="error"))
         s.commit()
 
 

@@ -1,15 +1,28 @@
 """The authoring loop. Claude gets tools and decides the order; every tool runs
-here on the server, beside the simulator. The transcript is append-only."""
+here on the server, beside the simulator. The transcript is append-only.
+
+A session lives in its database row, not in this process. After every step the loop saves
+what it would need to carry on (a checkpoint), and the teacher's answers, notes and Stop are
+written to the row for the loop to read. The server running a session holds a lease on it:
+its name and a heartbeat. When the heartbeat stops, any server takes the session over and
+redoes the step that was cut short."""
 
 from __future__ import annotations
 
+import base64
+import contextlib
 import contextvars
+import hashlib
 import json
 import threading
-from dataclasses import dataclass, field
+import time
+import uuid
+from collections.abc import Iterator
+from datetime import timedelta
 
 import anthropic
 from pydantic import BaseModel, ValidationError
+from sqlalchemy import or_, select, update
 
 from .. import db, service, spend
 from ..runtime.executor import RecoverRequest, policy_recover
@@ -23,6 +36,12 @@ from .prompt import AGENT_SYSTEM, MATCH_SYSTEM, MODEL, RECOVER_SYSTEM, TOOLS
 
 MAX_TURNS = 40
 ANSWER_WAIT = 600  # seconds Claude waits for an answer before carrying on with its best guess
+POLL = 1.0  # seconds between looks at the row while waiting for that answer
+
+WORKER = uuid.uuid4().hex  # this server, as written on the sessions it is running
+HEARTBEAT = 15  # seconds between this server's signs of life
+STALE = 60  # a session whose server has been silent this long is taken over
+running: set[int] = set()  # the sessions with a thread in this process
 
 TOOL_LABELS = {
     "sample_frames": "Picking keyframes from the video",
@@ -64,59 +83,64 @@ class Stopped(Exception):
     """The teacher pressed Stop."""
 
 
-@dataclass
-class LiveSession:
-    """The parts of a teaching session that only exist while it runs."""
-
-    question: dict | None = None
-    answer: str | None = None
-    answered: threading.Event = field(default_factory=threading.Event)
-    lock: threading.Lock = field(default_factory=threading.Lock)  # so an answer and the end of the wait cannot cross
-    notes: list[str] = field(default_factory=list)  # corrections the teacher sent while Claude works
-    stop: threading.Event = field(default_factory=threading.Event)
-
-
-live_sessions: dict[int, LiveSession] = {}
+class Lost(Exception):
+    """Another server has taken this session over, so this one must leave it alone."""
 
 
 class AgentSession:
     def __init__(self, session_id: int):
         self.id = session_id
-        self.live = live_sessions.setdefault(session_id, LiveSession())
         with db.SessionLocal() as s:
             row = s.get(db.Session, session_id)
             self.prompt, self.correction = row.prompt, row.correction
             self.video, self.video_name, self.protocol = row.video_path, row.video_name, row.protocol
-            self.scene_id, self.skill_id = row.scene_id, row.base_skill_id
+            self.scene_id, self.skill_id = row.scene_id, row.skill_id or row.base_skill_id
+            state = row.state  # empty for a new session, the last checkpoint for one picked up after a restart
+            self.keyframes: list[float] = [k["t"] for k in row.keyframes]
         self.dir = db.DATA_DIR / "sessions" / str(session_id)
         self.dir.mkdir(parents=True, exist_ok=True)
-        self.skill_scene: int | None = None  # the scene the current skill was saved for
-        self.keyframes: list[float] = []
-        self.video_checks: dict[str, dict] = {}  # "start" and "end": whether the simulation matched the video there
-        self.images = 0
+        self.skill_scene: int | None = state.get("skill_scene")  # the scene the current skill was saved for
+        self.video_checks: dict[str, dict] = state.get("video_checks", {})  # "start" and "end": whether the simulation matched the video there
+        self.images = state.get("images", 0)
+        self.notes_read = 0  # how much of the inbox this step has used; the checkpoint clears that much
+        self.answer_read = False
 
-    # --- the log the teacher watches ---------------------------------------------
+    # --- the row: the log the teacher watches, and what the teacher sends -------------
+
+    @contextlib.contextmanager
+    def row(self) -> Iterator[db.Session]:
+        """The session's row, for reading and changing. Only the server that holds the lease may touch it."""
+        with db.locked(self.id) as row:
+            if row.worker != WORKER:
+                raise Lost
+            yield row
 
     def _update(self, **fields) -> None:
-        with db.SessionLocal() as s:
-            row = s.get(db.Session, self.id)
+        with self.row() as row:
             for key, value in fields.items():
                 setattr(row, key, value)
-            s.commit()
 
     def log(self, kind: str, text: str, **extra) -> int:
-        with db.SessionLocal() as s:
-            row = s.get(db.Session, self.id)
+        with self.row() as row:
             entry = {"id": len(row.log) + 1, "kind": kind, "text": text, **extra}
             row.log = [*row.log, entry]
-            s.commit()
             return entry["id"]
 
     def update_log(self, entry_id: int, **patch) -> None:
-        with db.SessionLocal() as s:
-            row = s.get(db.Session, self.id)
+        with self.row() as row:
             row.log = [{**e, **patch} if e["id"] == entry_id else e for e in row.log]
-            s.commit()
+
+    def stop_if_asked(self) -> None:
+        with self.row() as row:
+            if row.inbox.get("stop"):
+                raise Stopped
+
+    def new_notes(self) -> list[str]:
+        """Corrections the teacher sent since the last look."""
+        with self.row() as row:
+            notes = row.inbox.get("notes", [])[self.notes_read:]
+        self.notes_read += len(notes)
+        return notes
 
     def save_image(self, image) -> str:
         self.images += 1
@@ -211,21 +235,26 @@ class AgentSession:
         return [_text({"things": world.describe(), "driver": REFERENCE}), *map(_image, self.views(world))], f"{len(world.scene.things)} things", None
 
     def tool_ask_teacher(self, args: dict) -> ToolResult:
-        question = {"question": str(args["question"]), "suggestions": [str(a) for a in args.get("suggested_answers", [])]}
-        self.live.answered.clear()
-        self.live.question = question
-        self.live.answered.wait(ANSWER_WAIT)
-        with self.live.lock:
-            if not self.live.answered.is_set():
-                # The question stays open. A later answer reaches Claude the way a note does.
-                self.live.question = {**question, "assumed": True}
-                return [_text(f"No answer after {ANSWER_WAIT // 60} minutes. Carry on with your best guess and say in the skill's Clarifications that it is an assumption. "
-                              "If the teacher answers later it arrives as a note from the teacher.")], "No answer yet, carrying on with a best guess", None
-            self.live.question = None
-        if self.live.stop.is_set():
-            raise Stopped
-        self.log("question", question["question"], detail=self.live.answer)
-        return [_text(f"The teacher answered: {self.live.answer}")], self.live.answer or "", None
+        asking = {"question": str(args["question"]), "suggestions": [str(a) for a in args.get("suggested_answers", [])]}
+        with self.row() as row:
+            # After a restart this step runs again: the same question keeps its clock, and an answer may already be in.
+            if (row.question or {}).get("question") != asking["question"] and "answer" not in row.inbox:
+                row.question = {**asking, "asked_at": time.time()}
+        while True:
+            with self.row() as row:
+                if row.inbox.get("stop"):
+                    raise Stopped
+                if "answer" in row.inbox:
+                    answer, self.answer_read = row.inbox["answer"], True
+                    break
+                if row.question.get("assumed") or time.time() - row.question["asked_at"] >= ANSWER_WAIT:
+                    # The question stays open. A later answer reaches Claude the way a note does.
+                    row.question = {**row.question, "assumed": True}
+                    return [_text(f"No answer after {ANSWER_WAIT // 60} minutes. Carry on with your best guess and say in the skill's Clarifications that it is an assumption. "
+                                  "If the teacher answers later it arrives as a note from the teacher.")], "No answer yet, carrying on with a best guess", None
+            time.sleep(POLL)
+        self.log("question", asking["question"], detail=answer)
+        return [_text(f"The teacher answered: {answer}")], answer, None
 
     def tool_write_skill(self, args: dict) -> ToolResult:
         try:
@@ -282,6 +311,11 @@ class AgentSession:
         return "\n\n".join(p for p in parts if p)
 
     def run(self) -> None:
+        with contextlib.suppress(Lost):  # another server has the session now, so leave without a word
+            self._run()
+        running.discard(self.id)
+
+    def _run(self) -> None:
         try:
             self._loop()
         except Stopped:
@@ -303,8 +337,6 @@ class AgentSession:
             if "api_key" in message or "auth_token" in message or "credentials" in message.lower():
                 message = "The server has no Anthropic credentials. Set ANTHROPIC_API_KEY."
             self._fail(message)
-        finally:
-            live_sessions.pop(self.id, None)
 
     def _fail(self, message: str) -> None:
         self.log("error", message)
@@ -312,10 +344,9 @@ class AgentSession:
 
     def _loop(self) -> None:
         api = client()
-        messages: list[dict] = [{"role": "user", "content": self.kickoff()}]
+        messages: list[dict] = self._restore() or [{"role": "user", "content": self.kickoff()}]
         for _ in range(MAX_TURNS):
-            if self.live.stop.is_set():
-                raise Stopped
+            self.stop_if_asked()
             spend.check(spend.GRACE)  # a session that has started may finish, unless it goes far over
             response = api.beta.messages.create(
                 model=MODEL,
@@ -345,20 +376,19 @@ class AgentSession:
                 raise RuntimeError("Claude's reply was cut off. Try again.")
 
             calls = [b for b in response.content if b.type == "tool_use"]
-            notes, self.live.notes = self.live.notes, []  # a swap, so a note sent right now is not lost
+            notes = self.new_notes()
             for text in notes:
                 self.log("note", f"You: {text}")
             if not calls and notes:  # Claude was finishing, but the teacher has more to say
                 messages.append({"role": "user", "content": [_text(f"Note from the teacher: {text}") for text in notes]})
                 continue
             if not calls:
+                self._checkpoint(messages)
                 self._finish(last_note)
-                self._save_transcript(messages)
                 return
             results = []
             for call in calls:
-                if self.live.stop.is_set():
-                    raise Stopped
+                self.stop_if_asked()
                 entry = self.log("tool", TOOL_LABELS.get(call.name, call.name), detail=call.name, status="running")
                 try:
                     content, summary, image = self.run_tool(call.name, dict(call.input))
@@ -369,7 +399,7 @@ class AgentSession:
                     results.append({"type": "tool_result", "tool_use_id": call.id, "content": [_text(str(error))], "is_error": True})
             results += [_text(f"Note from the teacher: {text}") for text in notes]
             messages.append({"role": "user", "content": results})
-            self._save_transcript(messages)
+            self._checkpoint(messages)
         raise RuntimeError(f"Stopped after {MAX_TURNS} turns without finishing.")
 
     def _finish(self, verdict: str | None) -> None:
@@ -384,28 +414,93 @@ class AgentSession:
         self.log("done", "Ready for you to review")
         self._update(status="ready")
 
-    def _save_transcript(self, messages: list[dict]) -> None:
-        """Keep the conversation for the record, without the image data."""
+    # --- carrying on after a restart -------------------------------------------------
 
-        def strip(value):
+    def _checkpoint(self, messages: list[dict]) -> None:
+        """A step is finished: save everything the loop needs to carry on from here, on this server or another.
+        Each picture goes in the session's folder and the conversation keeps its file name."""
+
+        def keep(value):
             if isinstance(value, BaseModel):
                 value = value.model_dump(exclude_none=True)
             if isinstance(value, dict):
                 if value.get("type") == "image":
-                    return {"type": "image", "omitted": True}
-                return {k: strip(v) for k, v in value.items()}
+                    data = value["source"]["data"]
+                    name = f"sent-{hashlib.sha256(data.encode()).hexdigest()[:16]}.jpg"
+                    if not (self.dir / name).exists():
+                        (self.dir / name).write_bytes(base64.b64decode(data))
+                    return {"type": "image", "file": name}
+                return {k: keep(v) for k, v in value.items()}
             if isinstance(value, list):
-                return [strip(v) for v in value]
+                return [keep(v) for v in value]
             return value
 
-        self._update(transcript=strip(messages))
+        transcript = keep(messages)
+        with self.row() as row:
+            row.transcript = transcript
+            row.state = {"skill_scene": self.skill_scene, "video_checks": self.video_checks, "images": self.images, "n_log": len(row.log)}
+            # What this step read from the teacher is now part of the conversation, so it can leave the inbox.
+            inbox = {**row.inbox, "notes": row.inbox.get("notes", [])[self.notes_read:]}
+            if self.answer_read:
+                inbox.pop("answer", None)
+            row.inbox = inbox
+        self.notes_read, self.answer_read = 0, False
+
+    def _restore(self) -> list[dict]:
+        """The conversation as of the last checkpoint, pictures put back. Empty for a new session.
+        Log lines written after that checkpoint belong to the step that was cut short, which runs again."""
+
+        def load(value):
+            if isinstance(value, dict):
+                if value.get("type") == "image":
+                    data = base64.b64encode((self.dir / value["file"]).read_bytes()).decode()
+                    return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}}
+                return {k: load(v) for k, v in value.items()}
+            if isinstance(value, list):
+                return [load(v) for v in value]
+            return value
+
+        with self.row() as row:
+            row.log = row.log[: row.state.get("n_log", 0)]
+            return load(row.transcript)
 
 
 def start_session(session_id: int) -> None:
-    live_sessions[session_id] = LiveSession()
-    # The thread works for the same organization as the request that started it.
+    running.add(session_id)
+    # The thread works for the same organization as whoever started it.
     work = contextvars.copy_context()
     threading.Thread(target=work.run, args=(AgentSession(session_id).run,), daemon=True, name=f"session-{session_id}").start()
+
+
+def tend() -> None:
+    """One round of the lease: say this server's sessions are alive, and take over any whose server has gone quiet."""
+    now = db._now()
+    table = db.Session
+    abandoned = (table.status == "working") & or_(table.heartbeat_at.is_(None), table.heartbeat_at < now - timedelta(seconds=STALE))
+    with db.SessionLocal() as s:
+        s.execute(update(table).where(table.worker == WORKER, table.status == "working").values(heartbeat_at=now))
+        # The update only lands for one server, so two that see the same abandoned session cannot both take it.
+        taken = [(id, org) for id, org in s.execute(select(table.id, table.org).where(abandoned)).all() if id not in running
+                 and s.execute(update(table).where(table.id == id, abandoned).values(worker=WORKER, heartbeat_at=now)).rowcount]
+        s.commit()
+    for session_id, org in taken:
+        db.current_org.set(org)
+        start_session(session_id)
+
+
+def keep_sessions_alive() -> None:
+    """Runs in its own thread for as long as the server does."""
+    while True:
+        with contextlib.suppress(Exception):  # a database hiccup must not end the heartbeat; the next round tries again
+            tend()
+        time.sleep(HEARTBEAT)
+
+
+def release() -> None:
+    """On the way down: give up this server's sessions, so the next server takes them over without waiting."""
+    with db.SessionLocal() as s:
+        s.execute(update(db.Session).where(db.Session.worker == WORKER, db.Session.status == "working").values(worker=None, heartbeat_at=None))
+        s.commit()
 
 
 # --- the one call at run time --------------------------------------------------
