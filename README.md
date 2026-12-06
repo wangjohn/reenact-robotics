@@ -31,8 +31,9 @@ Teaching needs `ANTHROPIC_API_KEY` in your shell (`REENACT_ROBOTICS_CLAUDE_API_K
 Without an API key, everything except teaching works. Open any of the five skills, run it, shuffle
 the scene, replay saved runs, or run the stress test.
 
-If you have an older `backend/data/reenact.db`, delete it. The schema changed, and the next start
-rebuilds it with the examples.
+Changes to the tables are applied when the backend starts (the migrations in
+`backend/reenact/migrations`). If your `backend/data/reenact.db` is from before migrations were
+added and the backend fails on it, delete it once. The next start rebuilds it with the examples.
 
 To put it on a server with Docker Compose, see [docs/deploy.md](docs/deploy.md).
 
@@ -55,7 +56,14 @@ that token against the public keys at `/api/auth/jwks` on every route except `/a
 
 Every scene, skill, run and teaching session belongs to the organization that made it, and another
 organization gets "not found" for it (`db.current_org`, checked in `service.get`). Each organization
-gets its own copy of the five examples on its first visit. There are no spend limits yet.
+gets its own copy of the five examples on its first visit.
+
+Each call to Claude is priced and saved (`backend/reenact/spend.py`). An organization may spend
+`ORG_BUDGET_USD` a month (default 10) and everyone together `SITE_BUDGET_USD` (default 150); past either,
+new teaching is refused until the 1st and runs fall back to the fixed recovery policy. A session that
+has already started may finish, up to $1 over (`spend.GRACE`). Settings shows an
+organization its usage. `cd backend && uv run python -m reenact.spend` lists what each organization
+spent, and `uv run python -m reenact.spend ORGANIZATION_ID DOLLARS` gives one its own limit.
 
 ## Check it
 
@@ -76,6 +84,7 @@ backend/reenact/
   agent/        the teaching loop, its tools, and the recovery call
   service.py    scenes, skills, runs
   db.py         storage (SQLite or Postgres)
+  migrations/   one file per change to the tables, applied on start
   api.py        HTTP API
   viewer.py     scene data for the browser
 backend/tests/  tests

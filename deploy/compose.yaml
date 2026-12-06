@@ -40,6 +40,8 @@ services:
       - DATABASE_URL=postgresql+psycopg://reenact:${POSTGRES_PASSWORD}@db/reenact
       - AUTH_JWKS_URL=http://web:3000/api/auth/jwks
       - ANTHROPIC_API_KEY
+      - ORG_BUDGET_USD
+      - SITE_BUDGET_USD
     volumes:
       - data:/data # uploaded videos and keyframes
     depends_on:

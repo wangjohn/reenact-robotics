@@ -1,7 +1,9 @@
 """Storage. SQLite by default; set DATABASE_URL for Postgres.
 
+After changing a table here, run `make migration m="what changed"` and commit the file it writes.
+
 Scenes, skill versions, simulation runs (with their recordings) and teaching
-sessions are all saved, so a run can be replayed or re-run later.
+sessions are all saved, so a run can be replayed or re-run later. So is what each call to Claude cost.
 """
 
 from __future__ import annotations
@@ -11,6 +13,8 @@ from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import (
     JSON,
     Boolean,
@@ -22,6 +26,7 @@ from sqlalchemy import (
     String,
     Text,
     create_engine,
+    inspect,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
@@ -119,14 +124,72 @@ class Session(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class Usage(Base):
+    """One reply from Claude: what it cost and who it was for. See spend.py."""
+
+    __tablename__ = "usage"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org: Mapped[str | None] = _org()
+    model: Mapped[str] = mapped_column(String(100))
+    tokens: Mapped[dict] = mapped_column(JSON)
+    dollars: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+
+
+class Budget(Base):
+    """An organization whose monthly limit is not the usual one."""
+
+    __tablename__ = "budgets"
+    org: Mapped[str] = mapped_column(String(64), primary_key=True)
+    dollars: Mapped[float] = mapped_column(Float)
+
+
 def make_engine(url: str | None = None):
     url = url or os.environ.get("DATABASE_URL")
     if not url:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         url = f"sqlite:///{DATA_DIR / 'reenact.db'}"
     engine = create_engine(url, connect_args={"check_same_thread": False} if url.startswith("sqlite") else {})
-    Base.metadata.create_all(engine)
+    migrate(engine)
     return engine
+
+
+FIRST_MIGRATION = "0001"
+
+
+def _alembic(connection) -> Config:
+    config = Config()
+    config.set_main_option("script_location", str(Path(__file__).parent / "migrations"))
+    config.attributes["connection"] = connection
+    return config
+
+
+def migrate(engine) -> None:
+    """Bring the tables up to date by running the migrations in reenact/migrations that have not run yet.
+
+    This runs every time the backend starts, so a deploy needs no separate step.
+    """
+    with engine.begin() as connection:
+        tables = inspect(connection).get_table_names()
+        if "skills" in tables and "alembic_version" not in tables:
+            # A database from before migrations existed already has the first migration's tables.
+            command.stamp(_alembic(connection), FIRST_MIGRATION)
+        command.upgrade(_alembic(connection), "head")
+
+
+def new_migration(message: str) -> None:
+    """Write a migration for whatever changed in the tables above. `make migration m="..."` calls this."""
+
+    def skip_when_nothing_changed(_context, _revision, directives) -> None:
+        if directives[0].upgrade_ops.is_empty():
+            directives.clear()
+            print("The tables match the migrations. Nothing to write.")
+
+    versions = Path(__file__).parent / "migrations" / "versions"
+    number = f"{len(list(versions.glob('*.py'))) + 1:04d}"  # 0003 comes after 0002
+    with engine.begin() as connection:
+        command.revision(_alembic(connection), message, autogenerate=True, rev_id=number,
+                         process_revision_directives=skip_when_nothing_changed)
 
 
 engine = make_engine()
