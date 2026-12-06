@@ -6,7 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { AgentLog } from "@/components/AgentLog";
 import { BenchView } from "@/components/BenchView";
 import { QuestionCard } from "@/components/QuestionCard";
-import { Button, Card, CardHeader, ErrorNote, inputClass, Logo } from "@/components/ui";
+import { Button, Card, CardHeader, Input, Logo, Note } from "@/components/ui";
 import { api, type LogEntry, type TeachingSession } from "@/lib/api";
 import { useSimulationPlayer } from "@/lib/player";
 
@@ -78,7 +78,7 @@ function Working() {
             <Link className="underline" href="/teach">Teach a skill</Link> to start.
           </p>
         )}
-        {error && <ErrorNote>{error}</ErrorNote>}
+        {error && <Note>{error}</Note>}
         {sessionId && (
           <Card className="overflow-hidden" data-testid="scene-card">
             <CardHeader>Scene</CardHeader>
@@ -92,7 +92,7 @@ function Working() {
                   void api.note(sessionId, note).then(() => setNote(""), (err: Error) => setError(err.message));
                 }}
               >
-                <input className={`${inputClass} h-11`} placeholder="Tell Claude what is wrong. Example: the cup is further left." value={note} onChange={(e) => setNote(e.target.value)} />
+                <Input placeholder="Tell Claude what is wrong. Example: the cup is further left." value={note} onChange={(e) => setNote(e.target.value)} />
                 <Button type="submit" disabled={!note.trim()}>
                   Send
                 </Button>

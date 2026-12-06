@@ -36,3 +36,10 @@ Read [README.md](README.md) for the code layout and how to run both servers, and
 - Keep it simple enough to understand in one read.
 - Keep pull requests small.
 - Add a dependency or a new abstraction only with a stated reason.
+
+## Testing best practices
+
+- Test what a user would notice, not how the code is arranged.
+- Prefer one test through the real path over many small ones. Fake only Claude's replies.
+- Never write a test to reach a number. Lower the coverage minimum in the pull request and say why.
+- Test performance is important, so try to keep `make check` fast.
