@@ -70,6 +70,9 @@ Run these on the server in `~/reenact/deploy`.
   of your own outside `~/reenact`: a deploy deletes anything there that is not in the repository,
   except `deploy/.env`.
 - Roll back: revert the commit on `main`. The deploy runs again.
+- A new major version of Postgres (the number in `image: postgres:19`) cannot read the old one's
+  files. Back up first, then `docker compose down`, `docker volume rm reenact_db`, deploy, and load
+  the backup: `docker compose exec -T db psql -U reenact reenact < ~/backup.sql`.
 
 ## Things to know
 
