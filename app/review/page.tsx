@@ -37,7 +37,8 @@ function Review() {
   const skill = useLoad(() => (skillId ? api.skill(skillId) : Promise.reject(new Error("No skill chosen."))), [skillId]);
   const [sceneId, setSceneId] = useState<number | null>(Number(params.get("scene")) || null);
   const [simId, setSimId] = useState<number | null>(null);
-  const [panel, setPanel] = useState<Panel | null>("Skill");
+  // Open on a wide screen. On a phone the panel would cover the robot, so it starts closed.
+  const [panel, setPanel] = useState<Panel | null>(() => (typeof window !== "undefined" && window.matchMedia("(min-width: 640px)").matches ? "Skill" : null));
   const [noise, setNoise] = useState(0.5);
   const [correction, setCorrection] = useState("");
   const { busy, error, act } = useAction();
@@ -99,7 +100,7 @@ function Review() {
             {title(s.name)} <span className="font-normal text-muted">Version {s.version}</span>
           </span>
           <StatusPill tone={s.approved ? "approved" : "pending"}>{s.approved ? "Approved" : "Needs review"}</StatusPill>
-          <span className="border-l border-line pl-4 text-sm text-muted" data-testid="status-line">
+          <span className="border-line text-sm text-muted sm:border-l sm:pl-4" data-testid="status-line">
             {simId === null ? "Ready" : `Run ${simId} · ${statusLine(player.events)}`}
           </span>
         </Card>
@@ -117,21 +118,21 @@ function Review() {
         {PANELS.map(({ name, icon: Icon }) => (
           <Button
             key={name}
-            title={name}
             aria-label={name}
             aria-pressed={panel === name}
             variant={panel === name ? "primary" : "secondary"}
             size="icon"
-            className="shadow-float"
+            className="shadow-float sm:w-36 sm:justify-start sm:px-3"
             onClick={() => setPanel(panel === name ? null : name)}
           >
             <Icon className="size-5" />
+            <span className="hidden sm:inline">{name}</span>
           </Button>
         ))}
       </nav>
 
       {panel && (
-        <Card className="absolute top-20 right-20 bottom-24 flex w-[380px] max-w-[calc(100vw-7rem)] flex-col overflow-hidden shadow-float">
+        <Card className="absolute top-20 right-20 bottom-24 flex w-[380px] sm:right-44 max-w-[calc(100vw-7rem)] flex-col overflow-hidden shadow-float">
           <CardHeader>
             <h2>{panel}</h2>
             <Button variant="ghost" size="icon" aria-label="Close" className="-mr-3" onClick={() => setPanel(null)}>
