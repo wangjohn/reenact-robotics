@@ -1,5 +1,5 @@
 # The Next.js app. Build from the repository root: docker build -t reenact-web .
-FROM node:22-slim
+FROM node:26-slim
 
 WORKDIR /app
 COPY package.json package-lock.json ./

@@ -1,11 +1,11 @@
-# `make dev` runs the app. `make check` runs the checks CI runs. Both need uv and Node 22.
+# `make dev` runs the app. `make check` runs the checks CI runs. Both need uv and Node 26.
 .PHONY: dev check check-backend check-frontend
 
 # Installs whatever is missing, then starts the backend (port 8000) and the frontend
 # (http://localhost:3000) together. Ctrl-C stops both.
 dev:
 	@command -v uv >/dev/null || { echo "uv is missing. Install it: curl -LsSf https://astral.sh/uv/install.sh | sh"; exit 1; }
-	@command -v npm >/dev/null || { echo "Node is missing. Install Node 22: https://nodejs.org (or: brew install node@22)"; exit 1; }
+	@command -v npm >/dev/null || { echo "Node is missing. Install Node 26: https://nodejs.org (or: brew install node)"; exit 1; }
 	@[ "$$(uname)" != Linux ] || ldconfig -p | grep -q libEGL.so.1 || { echo "MuJoCo needs GL libraries: sudo apt-get install libegl1 libgl1 libosmesa6"; exit 1; }
 	@cd backend && uv sync --quiet && ./scripts/fetch_models.sh
 	@npm install --no-audit --no-fund --loglevel=error

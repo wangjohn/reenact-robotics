@@ -50,14 +50,14 @@ services:
       retries: 20
 
   db:
-    image: postgres:17
+    image: postgres:19
     restart: unless-stopped
     environment:
       POSTGRES_USER: reenact
       POSTGRES_DB: reenact
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
     volumes:
-      - db:/var/lib/postgresql/data
+      - db:/var/lib/postgresql # Postgres 18 and later keep data in a folder per major version here
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "reenact"]
       interval: 5s

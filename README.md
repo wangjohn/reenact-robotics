@@ -15,7 +15,7 @@ color, pack an eight-part kit, stack four blocks, and build a Jenga tower.
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/) and Node 22. Then, from the repository root:
+You need [uv](https://docs.astral.sh/uv/) and Node 26. Then, from the repository root:
 
 ```bash
 make dev                           # http://localhost:3000
