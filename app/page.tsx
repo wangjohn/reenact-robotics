@@ -3,8 +3,10 @@
 import { FileText, Film, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AccountMenu } from "@/components/AccountMenu";
 import { Button, Card, ErrorNote, inputClass, Logo, StatusPill } from "@/components/ui";
-import { api, getPasscode, setPasscode } from "@/lib/api";
+import { api } from "@/lib/api";
+import { title } from "@/lib/describe";
 import { useLoad } from "@/lib/hooks";
 
 /** Ready-made scenes, for trying it without a video. Each fills in the scene and a prompt. */
@@ -23,11 +25,10 @@ export default function ShowPage() {
   const [protocol, setProtocol] = useState<File | null>(null);
   const [prompt, setPrompt] = useState("");
   const [sceneId, setSceneId] = useState<number | null>(null);
-  const [passcode, setPass] = useState(getPasscode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const skills = useLoad(api.skills, [passcode]);
-  const scenes = useLoad(api.scenes, [passcode]);
+  const skills = useLoad(api.skills, []);
+  const scenes = useLoad(api.scenes, []);
 
   const onFiles = (files: FileList | null) => {
     for (const file of Array.from(files ?? [])) {
@@ -55,10 +56,13 @@ export default function ShowPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-10">
-      <Logo />
+      <div className="flex items-center justify-between">
+        <Logo />
+        <AccountMenu />
+      </div>
       <div>
-        <h1 className="text-2xl font-semibold">Show the robot what to do</h1>
-        <p className="mt-1 text-sm text-muted">Give it a video of someone doing a task on a table and say what you want. Claude builds the scene, asks if something is unclear, and tests its work in simulation.</p>
+        <h1 className="text-2xl font-semibold">Teach a skill</h1>
+        <p className="mt-1 text-sm text-muted">Give the robot a video of a task on a table and say what you want. Claude builds the scene, asks about anything unclear, and tests the skill in simulation.</p>
       </div>
 
       <Card className="flex flex-col gap-4 p-5">
@@ -71,7 +75,7 @@ export default function ShowPage() {
           className="flex cursor-pointer flex-col items-center gap-2 rounded-control border border-dashed border-line bg-ground px-4 py-8 text-center text-sm text-muted hover:border-primary"
         >
           <Upload className="size-5" />
-          Drop a video and, if you have one, the written protocol
+          Drop a video here. You can add written steps too.
           <input type="file" multiple accept="video/*,.txt,.md,text/*" className="sr-only" onChange={(e) => onFiles(e.target.files)} />
         </label>
         {(video || protocol) && (
@@ -89,48 +93,12 @@ export default function ShowPage() {
           </ul>
         )}
 
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Scene
-          <select className={`${inputClass} h-11`} value={sceneId ?? ""} onChange={(e) => setSceneId(Number(e.target.value) || null)}>
-            <option value="">Build it from my video</option>
-            {(scenes.data ?? []).map((scene) => (
-              <option key={scene.id} value={scene.id}>
-                {scene.name} · {scene.spec.things.length} things
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          What should it do?
-          <textarea className={`${inputClass} min-h-24 py-2.5`} placeholder="Pick up the pen and put it in the tray." value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-        </label>
-
-        <div className="flex items-center gap-3">
-          <input
-            type="password"
-            className={`${inputClass} h-11 max-w-40`}
-            placeholder="Passcode"
-            aria-label="Passcode"
-            value={passcode}
-            onChange={(e) => {
-              setPasscode(e.target.value);
-              setPass(e.target.value);
-            }}
-          />
-          <Button variant="primary" className="ml-auto" disabled={busy || (!prompt.trim() && !video)} onClick={() => void teach()}>
-            {busy ? "Starting…" : "Teach"}
-          </Button>
-        </div>
-        {error && <ErrorNote>{error}</ErrorNote>}
-      </Card>
-
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-muted">No video? Try one of these</h2>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+          No video? Try an example:
           {EXAMPLES.map((example) => (
             <Button
               key={example.scene}
+              size="sm"
               onClick={() => {
                 setPrompt(example.prompt);
                 setSceneId(scenes.data?.find((scene) => scene.name === example.scene)?.id ?? null);
@@ -140,7 +108,31 @@ export default function ShowPage() {
             </Button>
           ))}
         </div>
-      </section>
+
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          What should it do?
+          <textarea className={`${inputClass} min-h-24 py-2.5`} placeholder="Pick up the pen and put it in the tray." value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+        </label>
+
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          Scene
+          <select className={`${inputClass} h-11`} value={sceneId ?? ""} onChange={(e) => setSceneId(Number(e.target.value) || null)}>
+            <option value="">Build it from my video</option>
+            {(scenes.data ?? []).map((scene) => (
+              <option key={scene.id} value={scene.id}>
+                {scene.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="flex items-center gap-3">
+          <Button variant="primary" className="ml-auto" disabled={busy || (!prompt.trim() && !video)} onClick={() => void teach()}>
+            {busy ? "Starting…" : "Teach"}
+          </Button>
+        </div>
+        {error && <ErrorNote>{error}</ErrorNote>}
+      </Card>
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium text-muted">Skills</h2>
@@ -154,11 +146,11 @@ export default function ShowPage() {
               <button key={skill.id} onClick={() => router.push(`/review?skill=${skill.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-ground">
                 <span className="flex-1">
                   <span className="block text-sm font-medium">
-                    {skill.name} <span className="font-normal text-muted">v{skill.version}</span>
+                    {title(skill.name)} <span className="font-normal text-muted">Version {skill.version}</span>
                   </span>
                   <span className="block text-xs text-muted">{skill.description}</span>
                 </span>
-                <StatusPill tone={skill.approved ? "approved" : "pending"}>{skill.approved ? "Approved" : "Not approved"}</StatusPill>
+                <StatusPill tone={skill.approved ? "approved" : "pending"}>{skill.approved ? "Approved" : "Needs review"}</StatusPill>
               </button>
             ))}
           </Card>

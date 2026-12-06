@@ -17,7 +17,7 @@ the checks, copies the code to the server and runs `docker compose up -d --build
 - A server: Ubuntu 24.04, 4 to 8 vCPUs, 8 to 16 GB of memory, 80 GB of disk. No GPU.
 - A domain name, with an A record that points at the server's address.
 - An Anthropic API key made only for this server, with a spend limit.
-- Once the app has accounts: a [Resend](https://resend.com) key with your domain verified, and
+- A [Resend](https://resend.com) key with your domain verified, and
   GitHub and Google OAuth apps if you want those sign-in buttons.
 
 ## Set up the server, once
@@ -73,6 +73,9 @@ Run these on the server in `~/reenact/deploy`.
 - A deploy restarts the backend, which stops any run or teaching session in progress.
 - Changes to the tables are applied when the backend starts (the migrations in
   `backend/reenact/migrations`), so a deploy needs no extra step and keeps the data.
+- Keep `BETTER_AUTH_SECRET` the same once people have signed in. If you change it, everyone is signed
+  out and backend calls fail until you empty the old signing keys:
+  `docker compose exec db psql -U reenact -c 'delete from jwks'`.
 - A video can be up to 200 MB. Caddy refuses anything bigger.
 - The backend keeps open scenes in memory, so it runs as one process. For more people at once, pick a
   bigger server before trying more copies.

@@ -50,7 +50,7 @@ function render(entry: LogEntry, sessionId: number) {
     case "done":
       return (
         <p className="flex items-center gap-2 px-1 text-sm font-medium">
-          <Tag kind="motion">done</Tag> {entry.text}
+          <Tag kind="motion">Done</Tag> {entry.text}
         </p>
       );
   }

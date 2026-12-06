@@ -3,11 +3,12 @@ import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
-export function Logo() {
+/** `compact` shows only the mark on a phone, where the name does not fit. */
+export function Logo({ compact }: { compact?: boolean }) {
   return (
     <span className="flex items-center gap-2 font-semibold">
       <span className="grid size-7 place-items-center rounded-md bg-primary text-white">R</span>
-      Reenact
+      <span className={compact ? "max-sm:hidden" : undefined}>Reenact</span>
     </span>
   );
 }
@@ -47,7 +48,7 @@ const TAG = {
 } as const;
 
 export function Tag({ kind = "neutral", children }: { kind?: keyof typeof TAG; children: ReactNode }) {
-  return <span className={cx("rounded-md px-1.5 py-0.5 font-mono text-xs", TAG[kind])}>{children}</span>;
+  return <span className={cx("rounded-md px-1.5 py-0.5 text-xs font-medium", TAG[kind])}>{children}</span>;
 }
 
 export function StatusPill({ tone, children }: { tone: "approved" | "pending"; children: ReactNode }) {
@@ -107,5 +108,6 @@ export function Tabs<T extends string>({ value, options, onChange }: { value: T;
   );
 }
 
-export const inputClass =
-  "w-full rounded-control border border-line bg-white px-3 text-sm placeholder:text-muted/70 focus:border-primary focus:outline-none";
+/** A control as wide as its content, such as a short dropdown beside other things. */
+export const controlClass = "rounded-control border border-line bg-white px-3 text-sm placeholder:text-muted/70 focus:border-primary focus:outline-none";
+export const inputClass = `w-full ${controlClass}`;

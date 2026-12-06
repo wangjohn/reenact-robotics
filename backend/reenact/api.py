@@ -6,8 +6,11 @@ import os
 import random
 import shutil
 from contextlib import asynccontextmanager
+from functools import lru_cache
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, Response, UploadFile
+import jwt
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -20,20 +23,48 @@ from .sim.driver import REFERENCE
 from .sim.world import World
 
 
-def require_passcode(x_passcode: str | None = Header(default=None), passcode: str | None = None) -> None:
-    """When APP_PASSCODE is set, every route requires it: as a header, or in the query for <img> and <video>."""
-    expected = os.environ.get("APP_PASSCODE")
-    if expected and expected not in (x_passcode, passcode):
-        raise HTTPException(401, "Wrong or missing passcode.")
+@lru_cache
+def _signing_keys(url: str) -> jwt.PyJWKClient:
+    return jwt.PyJWKClient(url)  # fetches the sign-in service's public keys and keeps them
+
+
+def require_member(request: Request) -> str | None:
+    """Everything belongs to an organization, so every call needs a signed-in member of one. Returns its id.
+
+    The Next.js app adds the token (see proxy.ts). AUTH_JWKS_URL says where the sign-in service's public keys
+    are. AUTH_DISABLED=1 turns the check off, for tests and for running the backend alone on your own machine.
+    """
+    if os.environ.get("AUTH_DISABLED") == "1" or request.url.path == "/api/health":
+        return None
+    url = os.environ.get("AUTH_JWKS_URL", "http://127.0.0.1:3000/api/auth/jwks")
+    token = request.headers.get("authorization", "").removeprefix("Bearer ")
+    try:
+        key = _signing_keys(url).get_signing_key_from_jwt(token).key
+        claims = jwt.decode(token, key, algorithms=["EdDSA"], options={"verify_aud": False, "require": ["exp", "sub"]})
+    except jwt.PyJWTError as error:
+        raise HTTPException(401, "Sign in to do this.") from error
+    if not claims.get("org"):
+        raise HTTPException(403, "Choose an organization first.")
+    return claims["org"]
+
+
+async def as_organization(request: Request) -> None:
+    """Check the caller, then make their organization the one this request reads and writes.
+
+    This part is async so the setting reaches the route: a value set inside a worker thread would be lost.
+    """
+    db.current_org.set(await run_in_threadpool(require_member, request))
+    if request.url.path != "/api/health":
+        await run_in_threadpool(service.ensure_examples)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    service.ensure_defaults()
+    service.close_open_runs()
     yield
 
 
-app = FastAPI(title="Reenact", lifespan=lifespan, dependencies=[Depends(require_passcode)])
+app = FastAPI(title="Reenact", lifespan=lifespan, dependencies=[Depends(as_organization)])
 
 
 @app.exception_handler(service.NotFound)
@@ -65,7 +96,7 @@ def _world(scene_id: int) -> World:
 @app.get("/api/scenes")
 def list_scenes() -> list[dict]:
     with db.SessionLocal() as s:
-        return [_scene_json(row) for row in s.scalars(select(db.Scene).order_by(db.Scene.id))]
+        return [_scene_json(row) for row in s.scalars(select(db.Scene).where(db.Scene.org == db.current_org.get()).order_by(db.Scene.id))]
 
 
 @app.post("/api/scenes/{scene_id}/shuffle")
@@ -139,7 +170,7 @@ def create_simulation(request: SimulationRequest) -> dict:
 @app.get("/api/simulations")
 def list_simulations(skill_id: int | None = None, limit: int = 50) -> list[dict]:
     with db.SessionLocal() as s:
-        query = select(db.Simulation).order_by(db.Simulation.id.desc()).limit(limit)
+        query = select(db.Simulation).where(db.Simulation.org == db.current_org.get()).order_by(db.Simulation.id.desc()).limit(limit)
         if skill_id is not None:
             name = service.get(s, db.Skill, skill_id, "skill").name
             query = query.join(db.Skill, db.Skill.id == db.Simulation.skill_id).where(db.Skill.name == name)
@@ -163,6 +194,7 @@ def get_frames(sim_id: int, start: int = 0) -> Response:
 
 @app.post("/api/simulations/{sim_id}/stop")
 def stop_simulation(sim_id: int) -> dict:
+    service.simulation_status(sim_id)  # not found unless it is this organization's run
     live = service.live_runs.get(sim_id)
     if live:
         live.stop.set()
@@ -201,6 +233,15 @@ def _session_json(row: db.Session, after: int = 0) -> dict:
     }
 
 
+def own_session(session_id: int) -> None:
+    """Not found unless the session is this organization's. For the routes that do not read the row themselves."""
+    with db.SessionLocal() as s:
+        service.get(s, db.Session, session_id, "session")
+
+
+mine = [Depends(own_session)]
+
+
 @app.post("/api/sessions")
 def create_session(
     prompt: str = Form(""),
@@ -221,7 +262,7 @@ def create_session(
             skill = service.get(s, db.Skill, skill_id, "skill")
             row.scene_id = row.scene_id or skill.scene_id
             earlier = s.get(db.Session, skill.session_id or 0)
-            if earlier:
+            if earlier and earlier.org == db.current_org.get():
                 row.video_path, row.video_name, row.protocol = earlier.video_path, earlier.video_name, row.protocol or earlier.protocol
                 row.prompt = row.prompt or earlier.prompt
         s.add(row)
@@ -248,7 +289,7 @@ class Answer(BaseModel):
     text: str = Field(min_length=1)
 
 
-@app.post("/api/sessions/{session_id}/answer")
+@app.post("/api/sessions/{session_id}/answer", dependencies=mine)
 def answer(session_id: int, body: Answer) -> dict:
     live = agent.live_sessions.get(session_id)
     if not live or not live.question:
@@ -258,7 +299,7 @@ def answer(session_id: int, body: Answer) -> dict:
     return {"ok": True}
 
 
-@app.post("/api/sessions/{session_id}/note")
+@app.post("/api/sessions/{session_id}/note", dependencies=mine)
 def note(session_id: int, body: Answer) -> dict:
     """Something the teacher wants changed while Claude is still working. Claude reads it at its next step."""
     live = agent.live_sessions.get(session_id)
@@ -268,7 +309,7 @@ def note(session_id: int, body: Answer) -> dict:
     return {"ok": True}
 
 
-@app.post("/api/sessions/{session_id}/stop")
+@app.post("/api/sessions/{session_id}/stop", dependencies=mine)
 def stop_session(session_id: int) -> dict:
     live = agent.live_sessions.get(session_id)
     if live:
@@ -277,7 +318,7 @@ def stop_session(session_id: int) -> dict:
     return {"stopping": live is not None}
 
 
-@app.get("/api/sessions/{session_id}/images/{name}")
+@app.get("/api/sessions/{session_id}/images/{name}", dependencies=mine)
 def session_image(session_id: int, name: str) -> FileResponse:
     path = db.DATA_DIR / "sessions" / str(session_id) / os.path.basename(name)
     if not path.is_file() or path.suffix != ".jpg":

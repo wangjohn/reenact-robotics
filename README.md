@@ -22,6 +22,9 @@ make dev                           # http://localhost:3000
 It installs the Python and Node packages, fetches the UR5e arm model (about 30 MB, once), and
 starts the backend (port 8000) and the frontend together. Ctrl-C stops both.
 
+The first run also writes `.env.local` and creates the account tables. Create an account on the
+sign-in page; the confirmation link is printed in this terminal instead of emailed.
+
 Teaching needs `ANTHROPIC_API_KEY` in your shell (`REENACT_ROBOTICS_CLAUDE_API_KEY` also works).
 Without an API key, everything except teaching works. Open any of the five skills, run it, shuffle
 the scene, replay saved runs, or run the stress test.
@@ -31,6 +34,27 @@ Changes to the tables are applied when the backend starts (the migrations in
 added and the backend fails on it, delete it once. The next start rebuilds it with the examples.
 
 To put it on a server with Docker Compose, see [docs/deploy.md](docs/deploy.md).
+
+## Accounts and organizations
+
+Sign-in is [Better Auth](https://better-auth.com), configured in `lib/auth.ts` and served by this app
+at `/api/auth`. People sign up with GitHub, Google or email, get a personal organization, and can
+create others and invite people from `/organization`. Accounts are by invitation: an address can
+sign up only if it has a pending invitation or is listed in `SIGNUP_ALLOWED` (put your own address
+there to create the first account, or `*` locally). `.env.example` lists every setting. Locally
+nothing else is needed: accounts go in a SQLite file, GitHub and Google buttons stay hidden until
+their credentials are set, and emails (confirm, invite, reset) are printed to the `make dev` log.
+For a deployment set `AUTH_DATABASE_URL` to Postgres and `RESEND_API_KEY` to send real email.
+
+Nothing is public except signing in. `proxy.ts` sends a signed-out visitor to `/sign-in`, and turns
+the sign-in cookie into a 15-minute signed token on each backend call. The Python backend verifies
+that token against the public keys at `/api/auth/jwks` on every route except `/api/health`.
+`AUTH_JWKS_URL` says where it fetches the keys (default `http://127.0.0.1:3000/api/auth/jwks`);
+`AUTH_DISABLED=1` turns the check off for using the backend alone on your own machine.
+
+Every scene, skill, run and teaching session belongs to the organization that made it, and another
+organization gets "not found" for it (`db.current_org`, checked in `service.get`). Each organization
+gets its own copy of the five examples on its first visit. There are no spend limits yet.
 
 ## Check it
 

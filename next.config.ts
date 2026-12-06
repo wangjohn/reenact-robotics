@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
-/** The Python backend. Everything under /api is proxied to it. */
-const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
+/** The Python backend. Everything under /api except /api/auth is proxied to it. */
+const BACKEND_URL = process.env.BACKEND_URL || "http://127.0.0.1:8000";
 
 const nextConfig: NextConfig = {
   // Stop `next dev` from writing its own blocks into AGENTS.md.
@@ -21,7 +21,8 @@ const nextConfig: NextConfig = {
     },
   },
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${BACKEND_URL}/api/:path*` }];
+    // Sign-in (/api/auth) is served by this app; see lib/auth.ts.
+    return [{ source: "/api/:path((?!auth/).*)", destination: `${BACKEND_URL}/api/:path` }];
   },
 };
 

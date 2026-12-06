@@ -9,6 +9,9 @@ dev:
 	@[ "$$(uname)" != Linux ] || ldconfig -p | grep -q libEGL.so.1 || { echo "MuJoCo needs GL libraries: sudo apt-get install libegl1 libgl1 libosmesa6"; exit 1; }
 	@cd backend && uv sync --quiet && ./scripts/fetch_models.sh
 	@npm install --no-audit --no-fund --loglevel=error
+	@[ -f .env.local ] || { sed -e "s|^BETTER_AUTH_SECRET=.*|BETTER_AUTH_SECRET=$$(openssl rand -hex 32)|" -e 's|^SIGNUP_ALLOWED=.*|SIGNUP_ALLOWED=*|' .env.example > .env.local; \
+		echo "Wrote .env.local. On this machine anyone can create an account, and emails are printed here instead of sent."; }
+	@npm run --silent auth:migrate
 	@[ -n "$$ANTHROPIC_API_KEY" ] || [ -z "$$REENACT_ROBOTICS_CLAUDE_API_KEY" ] || export ANTHROPIC_API_KEY="$$REENACT_ROBOTICS_CLAUDE_API_KEY"; \
 	[ -n "$$ANTHROPIC_API_KEY" ] || echo "No ANTHROPIC_API_KEY set: everything works except teaching."; \
 	(cd backend && exec uv run uvicorn reenact.api:app --reload --port 8000) & \

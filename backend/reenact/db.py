@@ -9,6 +9,7 @@ sessions are all saved, so a run can be replayed or re-run later.
 from __future__ import annotations
 
 import os
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -40,11 +41,22 @@ class Base(DeclarativeBase):
     pass
 
 
+# The organization the current request (or teaching thread) is working for. Every scene, skill, run and
+# session belongs to one organization, and nothing is shared between them. None only when AUTH_DISABLED=1.
+current_org: ContextVar[str | None] = ContextVar("current_org", default=None)
+
+
+def _org() -> Mapped[str | None]:
+    """The owning organization: filled in from current_org when a row is saved."""
+    return mapped_column(String(64), nullable=True, index=True, default=current_org.get)
+
+
 class Scene(Base):
     """The things on a table. A shuffled scene is a new row."""
 
     __tablename__ = "scenes"
     id: Mapped[int] = mapped_column(primary_key=True)
+    org: Mapped[str | None] = _org()
     name: Mapped[str] = mapped_column(String(200))
     spec: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
@@ -55,6 +67,7 @@ class Skill(Base):
 
     __tablename__ = "skills"
     id: Mapped[int] = mapped_column(primary_key=True)
+    org: Mapped[str | None] = _org()
     name: Mapped[str] = mapped_column(String(200), index=True)
     version: Mapped[int] = mapped_column(Integer)
     description: Mapped[str] = mapped_column(Text)
@@ -73,6 +86,7 @@ class Simulation(Base):
 
     __tablename__ = "simulations"
     id: Mapped[int] = mapped_column(primary_key=True)
+    org: Mapped[str | None] = _org()
     skill_id: Mapped[int] = mapped_column(ForeignKey("skills.id"), index=True)
     scene_id: Mapped[int] = mapped_column(ForeignKey("scenes.id"))
     kind: Mapped[str] = mapped_column(String(20), default="run")  # run | verification
@@ -94,6 +108,7 @@ class Session(Base):
 
     __tablename__ = "sessions"
     id: Mapped[int] = mapped_column(primary_key=True)
+    org: Mapped[str | None] = _org()
     prompt: Mapped[str] = mapped_column(Text, default="")
     correction: Mapped[str | None] = mapped_column(Text, nullable=True)
     video_path: Mapped[str | None] = mapped_column(Text, nullable=True)
