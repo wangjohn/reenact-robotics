@@ -1,6 +1,6 @@
 "use client";
 
-import { Clapperboard, FileSearch, FlaskConical, History, ListChecks, Menu, ScrollText, X, type LucideIcon } from "lucide-react";
+import { ArrowUp, Clapperboard, FileSearch, FlaskConical, History, ListChecks, Menu, Shuffle, ScrollText, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -101,7 +101,13 @@ function Review() {
           <span className="text-sm font-medium">
             {title(s.name)} <span className="font-normal text-muted max-sm:hidden">Version {s.version}</span>
           </span>
-          <StatusPill tone={s.approved ? "approved" : "pending"}>{s.approved ? "Approved" : "Needs review"}</StatusPill>
+          {s.approved ? (
+            <StatusPill tone="approved">Approved</StatusPill>
+          ) : (
+            <Button variant="primary" size="sm" disabled={running || busy} onClick={() => void approve()}>
+              Approve
+            </Button>
+          )}
           <span className={`border-line text-sm text-muted sm:border-l sm:pl-4 ${simId === null ? "max-sm:hidden" : "max-sm:basis-full max-sm:px-1"}`} data-testid="status-line">
             {simId === null ? "Ready" : `Run ${simId} · ${statusLine(player.events)}`}
           </span>
@@ -148,10 +154,21 @@ function Review() {
           <Clapperboard className="size-5" />
           Cinematic
         </Button>
+        <Button
+          className={`w-36 justify-start shadow-float ${menuOpen ? "" : "max-sm:hidden"}`}
+          disabled={running || busy}
+          onClick={() => {
+            setMenuOpen(false);
+            void shuffle();
+          }}
+        >
+          <Shuffle className="size-5" />
+          Shuffle
+        </Button>
       </nav>
 
       {panel && (
-        <Card className="absolute top-4 right-20 bottom-24 flex w-[380px] max-sm:inset-x-4 max-sm:top-26 max-sm:bottom-36 max-sm:w-auto max-sm:max-w-none sm:right-44 max-w-[calc(100vw-7rem)] flex-col overflow-hidden shadow-float">
+        <Card className="absolute top-4 right-20 bottom-24 flex w-[380px] max-sm:inset-x-4 max-sm:top-26 max-sm:bottom-24 max-sm:w-auto max-sm:max-w-none sm:right-44 max-w-[calc(100vw-7rem)] flex-col overflow-hidden shadow-float">
           <CardHeader>
             <h2>{panel}</h2>
             <Button variant="ghost" size="icon" aria-label="Close" className="-mr-3" onClick={() => setPanel(null)}>
@@ -178,34 +195,26 @@ function Review() {
       )}
 
       <footer className="relative mt-auto p-4">
-        <Card className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 p-2 shadow-float">
+        <Card className="mx-auto flex w-full max-w-2xl items-center gap-2 p-2 shadow-float">
           {running && simId !== null ? (
-            <Button className="max-sm:flex-1" onClick={() => void api.stop(simId)}>
-              Stop
-            </Button>
+            <Button onClick={() => void api.stop(simId)}>Stop</Button>
           ) : (
-            <Button className="max-sm:flex-1" disabled={busy} onClick={() => void run()}>
+            <Button disabled={busy} onClick={() => void run()}>
               {simId === null ? "Run" : "Run again"}
             </Button>
           )}
-          <Button className="max-sm:hidden" disabled={running || busy} onClick={() => void shuffle()}>
-            Shuffle scene
-          </Button>
           <form
-            className="flex min-w-56 flex-1 gap-2 border-line max-sm:order-first max-sm:basis-full sm:border-x sm:px-2"
+            className="flex min-w-0 flex-1 gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (correction.trim()) void requestChange();
             }}
           >
             <input className={`${inputClass} h-11`} placeholder="Tell Claude what to change" value={correction} onChange={(e) => setCorrection(e.target.value)} />
-            <Button type="submit" disabled={!correction.trim() || running || busy}>
-              Change
+            <Button type="submit" variant="primary" size="icon" aria-label="Send the change to Claude" disabled={!correction.trim() || running || busy}>
+              <ArrowUp className="size-5" />
             </Button>
           </form>
-          <Button variant="primary" className="max-sm:flex-1" disabled={s.approved || running || busy} onClick={() => void approve()}>
-            {s.approved ? "Approved" : "Approve"}
-          </Button>
         </Card>
       </footer>
     </main>
