@@ -28,9 +28,10 @@ beforeEach(() => {
 const signUp = (email: string, name = "Ada") => auth.api.signUpEmail({ body: { name, email, password } });
 const linkIn = (email: string) => /https?:\/\/\S+/.exec(email)![0];
 
-/** Confirms the address from the emailed link, signs in, and returns the headers of a signed-in browser. */
+/** Confirms the address with the emailed code, signs in, and returns the headers of a signed-in browser. */
 async function signIn(email: string) {
-  await auth.handler(new Request(linkIn(emails.find((text) => text.includes(`To: ${email}`) && text.includes("Confirm"))!)));
+  const otp = /Your code is (\S+)/.exec(emails.findLast((text) => text.includes(`To: ${email}`) && text.includes("Your code is"))!)![1]; // a refused sign-in sends a newer code
+  await auth.api.verifyEmailOTP({ body: { email, otp } });
   const { headers } = await auth.api.signInEmail({ body: { email, password }, returnHeaders: true });
   return new Headers({ cookie: headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ") });
 }
