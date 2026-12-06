@@ -218,9 +218,10 @@ class AgentSession:
         if end <= start:
             raise ToolError("end_s must be after time_s.")
         moments = frames.frames_between(self.video, start, end, min(max(int(args.get("count") or 8), 2), 8))
-        grid = frames.sheet(moments, frames.GRID_EDGE, 4)
         span = f"{moments[0][0]:.1f} s to {moments[-1][0]:.1f} s"
-        return [_text(f"{len(moments)} moments from {span}, each with its time in the corner:"), _image(grid)], span, self.save_image(grid)
+        grid = frames.sheet(moments, frames.GRID_EDGE, 4)
+        said = f"{len(moments)} moments from {span}, each with its time in the corner" if len(moments) > 1 else f"Only one frame there, at {moments[0][0]:.1f} s"
+        return [_text(f"{said}:"), _image(grid)], span, self.save_image(grid)
 
     def tool_read_document(self, args: dict) -> ToolResult:
         if not self.protocol:

@@ -173,7 +173,7 @@ def test_claude_reads_the_video_the_protocol_and_a_chosen_scene(client, claude, 
     protocol, scene, frame = (r["content"] for r in seen[1]["content"])
     assert protocol[0]["text"] == "Stack A on B." and "block_a" in scene[0]["text"] and frame[1]["type"] == "image"
     closer = seen[2]["content"][0]["content"]  # a time range comes back as one labeled grid
-    assert closer[0]["text"].startswith("3 moments from 1.0 s to 3.0 s") and closer[1]["type"] == "image"
+    assert closer[0]["text"].startswith("3 moments from 1.0 s to 3.0 s, each with its time") and closer[1]["type"] == "image"
     assert [e["kind"] for e in state["log"]] == ["tool", "tool", "tool", "tool", "thinking", "note", "done"]
 
     # The picture Claude looked at and the video are served; nothing else in the folder is.
