@@ -12,6 +12,7 @@ See evals/README.md for what is graded and how.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -75,12 +76,17 @@ def grade(skill, scene, goals: list[dict], interchangeable: bool = False) -> dic
 def video_for(case: dict) -> Path | None:
     """The case's video: a file in its folder, or a demonstration filmed in the simulator (kept in evals/.cache)."""
     if "render" in case:
-        out = EVALS / ".cache" / f"{case['name']}.mp4"
-        if not out.exists():
-            from render import EXAMPLES_DIR, film
+        from render import EXAMPLES_DIR, film
 
-            render = case["render"]
-            film(EXAMPLES_DIR / render["example"], out, case["folder"] / render["program"] if "program" in render else None)
+        example, program = EXAMPLES_DIR / case["render"]["example"], case["render"].get("program")
+        program = case["folder"] / program if program else None
+        # Named by what goes into the film, so a changed example, program or camera films it again.
+        inputs = [*sorted(example.iterdir()), *([program] if program else []), EVALS / "render.py"]
+        out = EVALS / ".cache" / f"{case['name']}-{hashlib.sha256(b''.join(f.read_bytes() for f in inputs)).hexdigest()[:12]}.mp4"
+        if not out.exists():
+            partial = out.with_suffix(".partial.mp4")
+            film(example, partial, program)
+            partial.rename(out)  # only a finished film is kept
         return out
     path = case["folder"] / case.get("video", "video.mp4")
     return path if path.exists() else None
@@ -92,7 +98,9 @@ def teach(client, case: dict) -> dict:
 
     from reenact import db
 
-    scenes = {s["name"]: s["id"] for s in client.get("/api/scenes").json()}  # the example scenes, with their hand-written skills
+    scenes: dict[str, int] = {}
+    for scene in client.get("/api/scenes").json():  # oldest first: the examples, before any scene Reenact built and named the same
+        scenes.setdefault(scene["name"], scene["id"])
     form: dict = {"prompt": case.get("prompt", "")}
     if "scene" in case:  # the teacher picked an example scene instead of having one built from the video
         form["scene_id"] = scenes[case["scene"]]
@@ -101,9 +109,9 @@ def teach(client, case: dict) -> dict:
             form["skill_id"] = s.scalar(select(func.min(db.Skill.id)).where(db.Skill.scene_id == scenes[case["correct"]["scene"]]))
         form["correction"] = case["correct"]["correction"]
     video = video_for(case)
-    files = {"video": (video.name, video.open("rb"), "video/mp4")} if video else {}
+    files = {"video": (video.name, video.read_bytes(), "video/mp4")} if video else {}
     if "protocol" in case:
-        files["protocol"] = ("protocol.md", (case["folder"] / case["protocol"]).open("rb"), "text/markdown")
+        files["protocol"] = ("protocol.md", (case["folder"] / case["protocol"]).read_bytes(), "text/markdown")
     session = client.post("/api/sessions", data=form, files=files or None).json()
 
     started, answered = time.time(), set()
@@ -112,8 +120,8 @@ def teach(client, case: dict) -> dict:
         if state["status"] != "working":
             break
         question = state.get("question")
-        if question and question["question"] not in answered:
-            answered.add(question["question"])
+        if question and not question.get("assumed") and question["asked_at"] not in answered:  # asking again gets a new time
+            answered.add(question["asked_at"])
             client.post(f"/api/sessions/{session['id']}/answer", json={"text": case.get("answer") or "Use your best judgment."})
         if time.time() - started > SESSION_LIMIT:
             client.post(f"/api/sessions/{session['id']}/stop")
@@ -124,11 +132,12 @@ def teach(client, case: dict) -> dict:
         calls = [b["name"] for m in row.transcript if m["role"] == "assistant" for b in m["content"]
                  if isinstance(b, dict) and b.get("type") == "tool_use"]
         turns = sum(m["role"] == "assistant" for m in row.transcript)
-        skill = s.get(db.Skill, row.skill_id) if row.skill_id else None
+        skill_id = row.skill_id or row.base_skill_id  # a correction may end by keeping the skill it started from
+        skill = s.get(db.Skill, skill_id) if skill_id else None
         verdict = (skill.evidence or {}).get("verdict") if skill else None
         images = [e["image"] for e in row.log if e.get("image") and e.get("detail", "").split(":")[0] in ("completed", "stopped", "failed")]
         errors = [e["text"] for e in row.log if e["kind"] == "error"]
-    return {"session": session["id"], "status": state["status"], "skill_id": state["skill_id"], "turns": turns,
+    return {"session": session["id"], "status": state["status"], "skill_id": skill_id, "turns": turns,
             "questions": calls.count("ask_teacher"), "builds": calls.count("build_scene"), "sims": calls.count("run_simulation"),
             "minutes": round((time.time() - started) / 60, 1), "verdict": verdict, "errors": errors,
             "final_picture": f"data/sessions/{session['id']}/{images[-1]}" if images else None}
@@ -157,7 +166,7 @@ def score(case: dict, run: dict) -> dict:
             graded["rule_ok"] = grade(skill, SceneSpec.model_validate(check["scene"]), check["goals"])["ok"]
     must_ask = case.get("must_ask")
     graded["asked_right"] = None if must_ask is None else (run["questions"] > 0) == must_ask
-    graded["strict"] = bool(graded["ok"]) and run["questions"] <= 1 and run["sims"] <= 2
+    graded["strict"] = None if graded["ok"] is None else graded["ok"] and run["questions"] <= 1 and run["sims"] <= 2
     return graded
 
 
@@ -171,7 +180,7 @@ def report(folder: Path) -> str:
     hand = json.loads(hand_file.read_text()) if hand_file.exists() else {}
     for r in runs:
         key = f"{r['case']}#{r['repeat']}"
-        if r["ok"] is None and hand.get(key) is not None:
+        if r["ok"] is None and hand.get(key) is not None:  # only cases with no code grade: phone videos
             r["ok"] = bool(hand[key])
             r["strict"] = r["ok"] and r["questions"] <= 1 and r["sims"] <= 2
 
@@ -205,6 +214,10 @@ def report(folder: Path) -> str:
     if waiting:
         lines += ["", f"Waiting for a person to grade (put true or false in hand-grades.json): {', '.join(waiting)}"]
     lines += ["", f"Total cost ${sum(r['dollars'] for r in runs):.2f} over {len(runs)} sessions."]
+    from reenact.spend import PRICES
+
+    if meta["model"] not in PRICES:
+        lines.append(f"The app has no prices for {meta['model']}, so it counts it at older Opus prices: these dollars are too high.")
     text = "\n".join(lines) + "\n"
     (folder / "scorecard.md").write_text(text)
     return text
@@ -255,23 +268,23 @@ def main() -> None:
             return s.scalar(select(func.coalesce(func.sum(db.Usage.dollars), 0.0)))
 
     with TestClient(app) as client, (folder / "results.jsonl").open("a") as out:
-        for name in names:
+        for name, repeat in [(name, repeat) for name in names for repeat in range(1, args.repeats + 1)]:
+            if spent() >= args.cap:
+                print(f"Stopping: ${spent():.2f} spent, the cap is ${args.cap:.2f}")
+                break
             case = load_case(name)
             if "correct" not in case and video_for(case) is None:
-                print(f"{name}: skipped, it has no video yet ({case['folder'] / 'video.mp4'})")
+                if repeat == 1:
+                    print(f"{name}: skipped, it has no video yet ({case['folder'] / 'video.mp4'})")
                 continue
-            for repeat in range(1, args.repeats + 1):
-                if spent() >= args.cap:
-                    print(f"Stopping: ${spent():.2f} spent, the cap is ${args.cap:.2f}")
-                    break
-                before = spent()
-                run = teach(client, case)
-                run["dollars"] = round(spent() - before, 2)
-                run.update(case=name, repeat=repeat, kind=case["kind"], steps=case.get("steps", 0), **score(case, run))
-                out.write(json.dumps(run) + "\n")
-                out.flush()
-                print(f"{name}#{repeat}: {run['status']}, success {run['ok']}, {run['questions']} questions, "
-                      f"{run['sims']} sims, ${run['dollars']:.2f}, {run['minutes']} min")
+            before = spent()
+            run = teach(client, case)
+            run["dollars"] = round(spent() - before, 2)
+            run.update(case=name, repeat=repeat, kind=case["kind"], steps=case.get("steps", 0), **score(case, run))
+            out.write(json.dumps(run) + "\n")
+            out.flush()
+            print(f"{name}#{repeat}: {run['status']}, success {run['ok']}, {run['questions']} questions, "
+                  f"{run['sims']} sims, ${run['dollars']:.2f}, {run['minutes']} min")
     print(report(folder))
 
 

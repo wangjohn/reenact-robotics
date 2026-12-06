@@ -47,8 +47,8 @@ One folder per case in `cases/`, with `case.json`:
 - `expect: "declined"` for videos Reenact should turn down. `protocol`: a written protocol to upload.
 
 Phone and decline cases have `expected.md`, which says what to film and what passes. They are skipped
-until `video.mp4` is in the folder, and a person grades them: put `{"CASE#REPEAT": true}` in the run's
-`hand-grades.json` and run `report`.
+until `video.mp4` is in the folder. A decline case passes when the session ends declined. A person grades
+phone cases: put `{"CASE#REPEAT": true}` in the run's `hand-grades.json` and run `report`.
 
 `render.py` films an example running in the simulator, from a camera Reenact never sees, so the video's
 first frame is not the same picture as Reenact's own view of the scene. Videos are cached in `.cache/`.

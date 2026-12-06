@@ -27,7 +27,9 @@ def test_every_case_is_well_formed(name):
         names = {t.name for t in scene.things}
         assert all(g["object"] in names and g["on"].partition(".")[0] in names for g in case["goals"])
     if case["kind"] in ("phone", "decline"):
-        assert (case["folder"] / "expected.md").exists()  # what a person grades the run against
+        assert (case["folder"] / "expected.md").exists()  # what to film, and what a person grades the run against
+    for file in (case.get("protocol"), case.get("rule_check"), case.get("render", {}).get("program")):
+        assert file is None or (case["folder"] / file).exists()
 
 
 def test_a_skill_that_follows_the_rule_passes_and_one_that_lists_names_is_caught():
@@ -72,7 +74,7 @@ def test_a_case_is_taught_answered_graded_and_scored(client, claude, monkeypatch
     assert graded["asked_right"] is False  # the correction was plain, so the question was not needed
 
     (tmp_path / "run.json").write_text(json.dumps({"commit": "abc", "model": "m", "effort": "high", "repeats": 1, "started": "now"}))
-    phone = {**run, **graded, "case": "pen-into-cup", "kind": "phone", "steps": 1, "ok": None, "strict": False, "dollars": 1.0, "repeat": 1}
+    phone = {**run, **graded, "case": "pen-into-cup", "kind": "phone", "steps": 1, "ok": None, "strict": None, "dollars": 1.0, "repeat": 1}
     rows = [{**run, **graded, "case": case["name"], "kind": "correction", "steps": 6, "dollars": 2.5, "repeat": 1}, phone]
     (tmp_path / "results.jsonl").write_text("\n".join(json.dumps(r, default=str) for r in rows))
     assert "Waiting for a person to grade" in evals.report(tmp_path)
@@ -80,3 +82,13 @@ def test_a_case_is_taught_answered_graded_and_scored(client, claude, monkeypatch
     card = evals.report(tmp_path)
     assert "| fix-sorted-bins | correction | 6 | 1 of 1 |" in card and "**phone**: success 1 of 1" in card
     assert "Total cost $3.50 over 2 sessions." in card and (tmp_path / "scorecard.md").exists()
+
+
+def test_a_correction_that_keeps_the_old_skill_is_graded_not_a_crash(client, claude, monkeypatch):
+    monkeypatch.setattr(evals, "POLL", 0.02)
+    case = evals.load_case("fix-sorted-bins")
+    claude(say("The skill already does this."))
+    run = evals.teach(client, case)
+    assert run["status"] == "ready" and run["skill_id"] and run["verdict"] == "The skill already does this."
+    graded = evals.score(case, run)
+    assert graded["ok"] is False and graded["false_pass"] is True  # the unchanged skill passes its own goals, not the reference
