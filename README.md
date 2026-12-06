@@ -1,3 +1,5 @@
+<img src="public/brand/logo-full.svg" alt="Reenact Robotics" height="48">
+
 # Reenact Robotics
 
 Show a robot arm a video of a tabletop task. Claude watches it, builds a simulated scene to match
@@ -9,7 +11,7 @@ An approved skill runs without a model. It calls Claude only when a step keeps f
 Claude can only pick a recovery from a fixed list.
 
 Five example scenes come with a hand-written skill each: put a pen in a tray, sort blocks by
-colour, pack an eight-part kit, stack four blocks, and build a Jenga tower.
+color, pack an eight-part kit, stack four blocks, and build a Jenga tower.
 
 ## Run it
 

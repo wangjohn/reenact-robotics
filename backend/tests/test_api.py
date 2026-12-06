@@ -90,7 +90,7 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
     from reenact.agent import loop
 
     scene = {"name": "Two cubes", "things": [
-        {"name": "cube", "size": [0.03, 0.03, 0.03], "pos": [0.1, 0.4], "colour": "red"},
+        {"name": "cube", "size": [0.03, 0.03, 0.03], "pos": [0.1, 0.4], "color": "red"},
         {"name": "plate", "shape": "cylinder", "size": [0.12, 0.12, 0.006], "pos": [-0.15, 0.45], "fixed": True}]}
     skill = {"name": "cube-to-plate", "description": "Put the cube on the plate.", "intent": "## Goal\nCube on plate.",
              "program": {"steps": [{"op": "pick", "object": "cube"}, {"op": "place", "on": "plate"}]}, "goals": [{"object": "cube", "on": "plate"}]}

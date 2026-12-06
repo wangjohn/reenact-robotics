@@ -132,7 +132,7 @@ def test_programs_and_scenes_with_unknown_fields_are_rejected():
 
 
 def test_conditions_are_simple_comparisons_only():
-    assert evaluate("item.colour == red", SORT_SCENE, "block_1")
+    assert evaluate("item.color == red", SORT_SCENE, "block_1")
     assert evaluate("block_4.width >= 0.02", SORT_SCENE, None)
     with pytest.raises(ValueError):
         evaluate("__import__('os').system('true')", SORT_SCENE, None)
@@ -197,10 +197,16 @@ PUT = {"op": "place", "on": "red_bin"}
     ({"steps": [{"op": "pick", "object": "item"}]}, [], 'pick "item" needs a for_each'),
     ({"steps": [{"op": "pick", "object": "red_bin"}]}, [], '"red_bin" is not a movable thing'),
     ({"steps": [{"op": "branch", "if": "item.weight > 1", "then": []}]}, [], 'Unsupported condition "item.weight > 1"'),
-    ({"steps": [{"op": "branch", "if": "ghost.colour == red", "then": []}]}, [], "names a thing that is not in the scene"),
+    ({"steps": [{"op": "branch", "if": "ghost.color == red", "then": []}]}, [], "names a thing that is not in the scene"),
     ({"steps": [PUT]}, [{"object": "block_1", "on": "moon"}], 'goal: "block_1" on "moon"'),
 ])
 def test_a_skill_that_does_not_fit_its_scene_is_caught_before_it_runs(program, goals, problem):
     skill = SORT.model_copy(update={"program": Program.model_validate(program), "goals": [type(SORT.goals[0]).model_validate(g) for g in goals]})
     problems = validate_skill(skill, SORT_SCENE)
     assert len(problems) == 1 and problem in problems[0]
+
+
+def test_scenes_and_skills_saved_with_the_old_spelling_still_work():
+    old = Thing.model_validate({"name": "a", "size": [0.03, 0.03, 0.03], "pos": [0, 0.4], "colour": "grey"})
+    assert old.color == "gray"
+    assert evaluate("item.colour == red", SORT_SCENE, "block_1")

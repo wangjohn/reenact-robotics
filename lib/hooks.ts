@@ -8,12 +8,12 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T |
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     load().then(
-      (value) => !cancelled && (setData(value), setError(null)),
-      (e: Error) => !cancelled && setError(e.message),
+      (value) => !canceled && (setData(value), setError(null)),
+      (e: Error) => !canceled && setError(e.message),
     );
-    return () => void (cancelled = true);
+    return () => void (canceled = true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, version]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);

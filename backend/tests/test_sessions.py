@@ -109,7 +109,7 @@ def test_a_tool_that_cannot_run_tells_claude_why(client, claude):
 
 def test_claude_reads_the_video_the_protocol_and_a_chosen_scene(client, claude, tmp_path):
     seen = claude(use("read_document", "look_at_scene", "look_at_frame", look_at_frame={"time_s": 3}),
-                  Reply(content=[Block(type="thinking", thinking="Grey, then white."), Block(type="text", text="Nothing to do.")], stop_reason="end_turn"))
+                  Reply(content=[Block(type="thinking", thinking="Gray, then white."), Block(type="text", text="Nothing to do.")], stop_reason="end_turn"))
     make_video(tmp_path / "demo.MP4")
     with open(tmp_path / "demo.MP4", "rb") as video:
         session = client.post("/api/sessions", data={"prompt": "Stack them.", "scene_id": scene_id(client)},

@@ -1,15 +1,16 @@
 /** The component kit: the small pieces every screen is built from. */
+import Image from "next/image";
 import Link from "next/link";
-import type { ButtonHTMLAttributes, ComponentProps, HTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ComponentProps, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
-/** `compact` shows only the mark on a phone, where the name does not fit. */
+/** The logo from `public/brand`. `compact` shows only the mark on a phone, where the name does not fit. */
 export function Logo({ compact }: { compact?: boolean }) {
   return (
-    <span className="flex items-center gap-2 font-semibold">
-      <span className="grid size-7 place-items-center rounded-md bg-primary text-white">R</span>
-      <span className={compact ? "max-sm:hidden" : undefined}>Reenact</span>
+    <span className="flex items-center">
+      {compact && <Image className="h-7 w-auto sm:hidden" src="/brand/mark.svg" alt="Reenact Robotics" width={64} height={64} unoptimized />}
+      <Image className={cx("h-6 w-auto", compact && "max-sm:hidden")} src="/brand/logo-full.svg" alt="Reenact Robotics" width={375} height={64} unoptimized priority />
     </span>
   );
 }
@@ -82,10 +83,10 @@ export function CardHeader({ children }: { children: ReactNode }) {
   return <div className="flex min-h-12 items-center justify-between gap-2 border-b border-line px-4 text-sm font-semibold">{children}</div>;
 }
 
-/** Something went wrong, said in one line. */
-export function ErrorNote({ className, children }: { className?: string; children: ReactNode }) {
+/** One line that reports a result. The red one says something went wrong. */
+export function Note({ tone = "fail", className, children }: { tone?: "fail" | "ok"; className?: string; children: ReactNode }) {
   return (
-    <p role="alert" className={cx("rounded-control bg-fail-soft px-3 py-2 text-sm text-fail", className)}>
+    <p role={tone === "fail" ? "alert" : "status"} className={cx("rounded-control px-3 py-2 text-sm", tone === "fail" ? "bg-fail-soft text-fail" : "bg-primary-soft text-primary-ink", className)}>
       {children}
     </p>
   );
@@ -112,6 +113,15 @@ export function Tabs<T extends string>({ value, options, onChange }: { value: T;
   );
 }
 
-/** A control as wide as its content, such as a short dropdown beside other things. */
-export const controlClass = "rounded-control border border-line bg-white px-3 text-sm placeholder:text-muted/70 focus:border-primary focus:outline-none";
+const controlClass = "rounded-control border border-line bg-white px-3 text-sm placeholder:text-muted/70 focus:border-primary focus:outline-none";
+/** For a textarea. Use `Input` and `Select` for the rest. */
 export const inputClass = `w-full ${controlClass}`;
+
+export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={cx(inputClass, "h-11", className)} />;
+}
+
+/** A dropdown as wide as its content. Pass `w-full` to fill the row, `small` to sit beside small buttons. */
+export function Select({ small, className, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { small?: boolean }) {
+  return <select {...props} className={cx(controlClass, small ? "h-9" : "h-11", className)} />;
+}
