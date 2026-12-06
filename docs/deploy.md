@@ -12,6 +12,11 @@ Videos and the database live in Docker volumes (`reenact_data`, `reenact_db`), s
 Every merge to `main` deploys: the `deploy` job in [ci.yml](../.github/workflows/ci.yml) waits for
 the checks, copies the code to the server and runs `docker compose up -d --build --wait`.
 
+The server's settings and secrets are in `deploy/secrets.enc.env`, encrypted with
+[sops](https://getsops.io) and [age](https://age-encryption.org). The names are readable and the
+values are not. The deploy job decrypts the file and puts it on the server as `deploy/.env`. The key
+is in two places only: your password manager and one GitHub secret.
+
 ## What you need
 
 - A server: Ubuntu 24.04, 4 to 8 vCPUs, 8 to 16 GB of memory, 80 GB of disk. No GPU.
@@ -38,20 +43,39 @@ the checks, copies the code to the server and runs `docker compose up -d --build
    mkdir -p ~/reenact/deploy
    ```
 
-3. On the server, write `~/reenact/deploy/.env`. Copy [deploy/.env.example](../deploy/.env.example)
-   and fill it in. Then `chmod 600 ~/reenact/deploy/.env`.
+3. On your own machine, make the key that locks the settings. Install the two tools, make the key,
+   and put its public half in [.sops.yaml](../.sops.yaml):
 
-4. In the GitHub repository, under Settings, Secrets and variables, Actions, add:
+   ```bash
+   brew install sops age
+   mkdir -p ~/.config/sops/age
+   age-keygen -o ~/.config/sops/age/keys.txt    # prints "Public key: age1..."
+   ```
 
-   | Kind     | Name                 | Value                                         |
-   | -------- | -------------------- | --------------------------------------------- |
-   | Secret   | `DEPLOY_SSH_KEY`     | the contents of the `reenact-deploy` file     |
-   | Variable | `DEPLOY_HOST`        | `ubuntu@SERVER`                               |
-   | Variable | `DEPLOY_KNOWN_HOSTS` | the output of `ssh-keyscan -t ed25519 SERVER` |
+   Replace the `age1...` line in `.sops.yaml` with that public key. Save a copy of `keys.txt` in your
+   password manager. Without it nobody can read the settings again.
+
+4. Write the settings. This opens your editor on a new file. Replace what is there with
+   [deploy/.env.example](../deploy/.env.example), fill in the values, save and close:
+
+   ```bash
+   EDITOR="code --wait" sops deploy/secrets.enc.env    # or leave EDITOR unset to use vim
+   ```
+
+   sops encrypts every value as it saves. Commit `deploy/secrets.enc.env` and `.sops.yaml`.
+
+5. In the GitHub repository, under Settings, Secrets and variables, Actions, add:
+
+   | Kind     | Name                 | Value                                              |
+   | -------- | -------------------- | -------------------------------------------------- |
+   | Secret   | `DEPLOY_SSH_KEY`     | the contents of the `reenact-deploy` file          |
+   | Secret   | `SOPS_AGE_KEY`       | the `AGE-SECRET-KEY-...` line from `keys.txt`      |
+   | Variable | `DEPLOY_HOST`        | `ubuntu@SERVER`                                    |
+   | Variable | `DEPLOY_KNOWN_HOSTS` | the output of `ssh-keyscan -t ed25519 SERVER`      |
 
    Write `SERVER` the same way in both variables: the IP address in both, or the name in both.
 
-5. Merge something to `main`, or run the CI workflow by hand from the Actions tab. The first deploy
+6. Merge something to `main`, or run the CI workflow by hand from the Actions tab. The first deploy
    builds both images and takes about five minutes. Then open `https://DOMAIN`.
 
 For GitHub and Google sign-in, set each OAuth app's callback to
@@ -62,10 +86,12 @@ For GitHub and Google sign-in, set each OAuth app's callback to
 Run these on the server in `~/reenact/deploy`.
 
 - Logs: `docker compose logs -f backend` (or `web`, `caddy`, `db`).
-- After changing `.env`: `docker compose up -d`.
+- Change a setting: run `sops deploy/secrets.enc.env` on your own machine, edit, save, commit and merge.
+  The deploy writes the new values to the server. Do not edit `deploy/.env` on the server; the next
+  deploy replaces it.
+- Read the settings: `sops decrypt deploy/secrets.enc.env`.
 - Back up the database: `docker compose exec -T db pg_dump -U reenact reenact > ~/backup.sql`. Keep files
-  of your own outside `~/reenact`: a deploy deletes anything there that is not in the repository,
-  except `deploy/.env`.
+  of your own outside `~/reenact`: a deploy deletes anything there that is not in the repository.
 - Roll back: revert the commit on `main`. The deploy runs again.
 
 ## Things to know
