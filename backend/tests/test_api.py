@@ -4,19 +4,11 @@ from types import SimpleNamespace
 import jwt
 import numpy as np
 import pytest
+from conftest import Block, Reply
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from fastapi.testclient import TestClient
-from pydantic import BaseModel
 
 from reenact import service
-from reenact.api import app
 from reenact.runtime.skill import SkillInput
-
-
-@pytest.fixture(scope="module")
-def client():
-    with TestClient(app) as c:
-        yield c
 
 
 def wait_for(client, sim_id):
@@ -89,21 +81,6 @@ def test_stress_compares_checks_with_a_bare_policy(client):
     stats = client.post("/api/stress", json={"skill_id": skill["id"], "policy_noise": 1.0, "runs": 6}).json()
     assert stats["with_checks"]["total"] == 24
     assert stats["with_checks"]["met"] > stats["without_checks"]["met"]
-
-
-class Block(BaseModel):
-    type: str
-    text: str = ""
-    id: str = ""
-    name: str = ""
-    input: dict = {}
-
-
-class Reply(BaseModel):
-    content: list[Block]
-    stop_reason: str = "tool_use"
-    model: str = "scripted"
-    usage: Block = Block(type="usage")
 
 
 def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatch, tmp_path):

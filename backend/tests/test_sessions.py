@@ -1,0 +1,230 @@
+"""Teaching sessions: what the teacher can do while Claude works, and how a session ends when something goes wrong.
+Claude's replies are scripted, so every tool and route runs for real."""
+
+import time
+from types import SimpleNamespace
+
+import anthropic
+import httpx
+import pytest
+from conftest import Block, Reply
+from test_frames import make_video
+
+from reenact.agent import loop
+from reenact.runtime.executor import RecoverRequest
+from reenact.runtime.reference import example
+from reenact.runtime.skill import RECOVERIES
+
+SCENE = {"things": [{"name": "cube", "size": [0.03, 0.03, 0.03], "pos": [0.1, 0.4]},
+                    {"name": "plate", "shape": "cylinder", "size": [0.12, 0.12, 0.006], "pos": [-0.15, 0.45], "fixed": True}]}
+SKILL = {"name": "cube-on-plate", "description": "Put the cube on the plate.", "intent": "## Goal\nCube on plate.",
+         "program": {"steps": [{"op": "pick", "object": "cube"}, {"op": "place", "on": "plate"}]}, "goals": [{"object": "cube", "on": "plate"}]}
+
+
+def use(*names, **inputs):
+    return Reply(content=[Block(type="tool_use", id=f"{name}-{i}", name=name, input=inputs.get(name, {})) for i, name in enumerate(names)])
+
+
+def say(text):
+    return Reply(content=[Block(type="text", text=text)], stop_reason="end_turn")
+
+
+@pytest.fixture
+def claude(monkeypatch):
+    """Scripts Claude. Call it with the replies (or exceptions) to give in order; it returns the messages Claude was sent."""
+
+    def install(*script):
+        seen, replies = [], iter(script)
+
+        def create(**request):
+            seen.append(request["messages"][-1])
+            reply = next(replies)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply(request) if callable(reply) else reply
+
+        monkeypatch.setattr(loop, "client", lambda: SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create))))
+        return seen
+
+    return install
+
+
+def wait_until(client, session_id, done=lambda state: state["status"] != "working"):
+    for _ in range(400):
+        state = client.get(f"/api/sessions/{session_id}").json()
+        if done(state):
+            return state
+        time.sleep(0.02)
+    raise AssertionError(f"still {state['status']}: {state['log']}")
+
+
+def scene_id(client, name="Stack blocks"):
+    return next(s["id"] for s in client.get("/api/scenes").json() if s["name"] == name)
+
+
+def test_claude_asks_a_question_and_carries_on_with_the_answer(client, claude):
+    seen = claude(use("ask_teacher", ask_teacher={"question": "Which block goes first?", "suggested_answers": ["Red", "Blue"]}), say("Not enough to go on."))
+    session = client.post("/api/sessions", data={"prompt": "Stack them."}).json()
+    assert client.post(f"/api/sessions/{session['id']}/answer", json={"text": ""}).status_code == 422
+    asked = wait_until(client, session["id"], lambda state: state["question"])
+    assert asked["question"] == {"question": "Which block goes first?", "suggestions": ["Red", "Blue"]}
+    assert client.post(f"/api/sessions/{session['id']}/answer", json={"text": "Red"}).json() == {"ok": True}
+    state = wait_until(client, session["id"])
+    assert state["status"] == "declined" and state["question"] is None
+    assert "The teacher answered: Red" in str(seen[1])
+    assert {"kind": "question", "text": "Which block goes first?", "detail": "Red"}.items() <= state["log"][1].items()
+    # Once it is over there is nothing to answer, add to or stop.
+    assert client.post(f"/api/sessions/{session['id']}/answer", json={"text": "Blue"}).status_code == 409
+    assert client.post(f"/api/sessions/{session['id']}/note", json={"text": "Wait"}).status_code == 409
+    assert client.post(f"/api/sessions/{session['id']}/stop").json() == {"stopping": False}
+    assert client.get(f"/api/sessions/{session['id']}?after={state['n_log']}").json()["log"] == []
+
+
+def test_stop_ends_a_session_that_is_waiting_on_a_question(client, claude):
+    claude(use("ask_teacher", ask_teacher={"question": "Ready?"}))
+    session = client.post("/api/sessions", data={"prompt": "Stack them."}).json()
+    wait_until(client, session["id"], lambda state: state["question"])
+    assert client.post(f"/api/sessions/{session['id']}/stop").json() == {"stopping": True}
+    state = wait_until(client, session["id"])
+    assert state["status"] == "stopped" and state["log"][-1]["text"] == "Stopped"
+    assert session["id"] not in loop.live_sessions
+
+
+def test_a_tool_that_cannot_run_tells_claude_why(client, claude):
+    """Nothing here crashes the session: each problem goes back to Claude as an error it can act on."""
+    seen = claude(
+        use("sample_frames", "look_at_frame", "read_document", "look_at_scene", "write_skill", "run_simulation", "fly",
+            look_at_frame={"time_s": 1}, write_skill=SKILL),
+        say("I need a video."),
+    )
+    session = client.post("/api/sessions", data={"prompt": "Do it."}).json()
+    state = wait_until(client, session["id"])
+    results = seen[1]["content"]
+    assert all(r["is_error"] for r in results) and len(results) == 7
+    assert [r["content"][0]["text"].split(".")[0] for r in results] == [
+        "No video was provided", "No video was provided", "No written protocol was uploaded", "There is no scene yet",
+        "There is no scene yet", "There is no skill yet", 'Unknown tool "fly"']
+    assert [e["status"] for e in state["log"] if e["kind"] == "tool"] == ["failed"] * 7
+
+
+def test_claude_reads_the_video_the_protocol_and_a_chosen_scene(client, claude, tmp_path):
+    seen = claude(use("read_document", "look_at_scene", "look_at_frame", look_at_frame={"time_s": 3}),
+                  Reply(content=[Block(type="thinking", thinking="Grey, then white."), Block(type="text", text="Nothing to do.")], stop_reason="end_turn"))
+    make_video(tmp_path / "demo.MP4")
+    with open(tmp_path / "demo.MP4", "rb") as video:
+        session = client.post("/api/sessions", data={"prompt": "Stack them.", "scene_id": scene_id(client)},
+                              files={"video": video, "protocol": ("protocol.txt", b"Stack A on B.")}).json()
+    assert session["has_video"] and session["has_protocol"] and session["video_name"] == "demo.MP4"
+    state = wait_until(client, session["id"])
+    assert "Call look_at_scene" in seen[0]["content"] and "written protocol" in seen[0]["content"]
+    protocol, scene, frame = (r["content"] for r in seen[1]["content"])
+    assert protocol[0]["text"] == "Stack A on B." and "block_a" in scene[0]["text"] and frame[1]["type"] == "image"
+    assert [e["kind"] for e in state["log"]] == ["tool", "tool", "tool", "thinking", "note", "done"]
+
+    # The picture Claude looked at and the video are served; nothing else in the folder is.
+    image = state["log"][2]["image"]
+    assert client.get(f"/api/sessions/{session['id']}/images/{image}").headers["content-type"] == "image/jpeg"
+    assert client.get(f"/api/sessions/{session['id']}/video").status_code == 200
+    for name in ("usage.jsonl", "video.mp4", "missing.jpg", "..%2F..%2Freenact.db"):
+        assert client.get(f"/api/sessions/{session['id']}/images/{name}").status_code == 404, name
+    transcript = str(loop.db.SessionLocal().get(loop.db.Session, session["id"]).transcript)
+    assert "'omitted': True" in transcript and "base64" not in transcript  # kept for the record, without the pictures
+
+
+def test_a_session_with_no_video_has_none_to_serve(client, claude):
+    claude(say("Nothing to do."))
+    session = client.post("/api/sessions", data={"prompt": "Do it."}).json()
+    wait_until(client, session["id"])
+    assert client.get(f"/api/sessions/{session['id']}/video").status_code == 404
+    assert client.post("/api/sessions", data={"scene_id": 9999}).status_code == 404
+
+
+def test_a_correction_reopens_the_skill_with_its_video_and_the_teachers_words(client, claude, tmp_path):
+    claude(use("build_scene", build_scene=SCENE), use("write_skill", write_skill=SKILL), say("Written."))
+    make_video(tmp_path / "demo.mp4")
+    with open(tmp_path / "demo.mp4", "rb") as video:
+        first = client.post("/api/sessions", data={"prompt": "Cube on the plate."}, files={"video": video}).json()
+    first = wait_until(client, first["id"])
+    assert first["status"] == "ready"
+
+    seen = claude(say("Changed nothing."))
+    second = client.post("/api/sessions", data={"skill_id": first["skill_id"], "correction": "Place it more gently."}).json()
+    assert second["has_video"] and second["prompt"] == "Cube on the plate." and second["scene_id"] == first["scene_id"]
+    assert second["correction"] == "Place it more gently."
+    assert wait_until(client, second["id"])["status"] == "ready"
+    kickoff = seen[0]["content"]
+    assert "A skill already exists" in kickoff and '"object": "cube"' in kickoff and "wants this changed:\nPlace it more gently." in kickoff
+
+
+def test_a_note_sent_as_claude_finishes_is_still_read(client, claude):
+    def finishing(request):
+        session_id = max(loop.live_sessions)
+        client.post(f"/api/sessions/{session_id}/note", json={"text": "One more thing."})
+        return say("Done.")
+
+    seen = claude(finishing, say("Understood."))
+    session = client.post("/api/sessions", data={"prompt": "Do it."}).json()
+    state = wait_until(client, session["id"])
+    assert seen[1]["content"][0]["text"] == "Note from the teacher: One more thing."
+    assert [e["text"] for e in state["log"]][:3] == ["Done.", "You: One more thing.", "Understood."]
+
+
+def api_error(kind, status):
+    response = httpx.Response(status, request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"))
+    return kind("overloaded", response=response, body=None)
+
+
+@pytest.mark.parametrize(("reply", "shown"), [
+    (api_error(anthropic.AuthenticationError, 401), "The server has no valid Anthropic credentials."),
+    (api_error(anthropic.RateLimitError, 429), "Rate limited by the Claude API. Wait a moment and try again."),
+    (api_error(anthropic.InternalServerError, 529), "Claude API error: overloaded"),
+    (anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com")), "Could not reach the Claude API."),
+    (Reply(content=[], stop_reason="refusal"), "Claude declined this request."),
+    (Reply(content=[], stop_reason="max_tokens"), "Claude's reply was cut off. Try again."),
+    (KeyError("content"), "'content'"),
+])
+def test_a_failed_call_to_claude_ends_the_session_with_a_reason(client, claude, reply, shown):
+    claude(reply)
+    session = client.post("/api/sessions", data={"prompt": "Do it."}).json()
+    state = wait_until(client, session["id"])
+    assert state["status"] == "error" and state["log"][-1] == {"id": state["n_log"], "kind": "error", "text": shown}
+    assert session["id"] not in loop.live_sessions
+
+
+def test_a_session_that_never_finishes_is_cut_off(client, claude, monkeypatch):
+    monkeypatch.setattr(loop, "MAX_TURNS", 3)
+    claude(*[use("look_at_scene")] * 3)
+    session = client.post("/api/sessions", data={"prompt": "Do it.", "scene_id": scene_id(client)}).json()
+    state = wait_until(client, session["id"])
+    assert state["status"] == "error" and state["log"][-1]["text"] == "Stopped after 3 turns without finishing."
+
+
+def recover_request(item="block_a"):
+    skill, _ = example("stack-blocks")
+    return RecoverRequest(skill=skill, step={"op": "place", "on": "mat"}, reason="block_a did not end up on mat", item=item, allowed=RECOVERIES, state={})
+
+
+def test_claude_chooses_a_recovery_from_the_fixed_list(monkeypatch):
+    asked = []
+
+    def parse(**request):
+        asked.append(request)
+        return SimpleNamespace(stop_reason="end_turn", parsed_output=loop._Decision(recovery="retry", reason="It only slipped."))
+
+    monkeypatch.setattr(loop, "client", lambda: SimpleNamespace(messages=SimpleNamespace(parse=parse)))
+    assert loop.claude_recover(recover_request()) == {"recovery": "retry", "reason": "It only slipped.", "source": "claude"}
+    prompt = asked[0]["messages"][0]["content"]
+    assert "block_a did not end up on mat" in prompt and all(f"- {r}:" in prompt for r in RECOVERIES)
+
+
+@pytest.mark.parametrize("reply", [ConnectionError(), SimpleNamespace(stop_reason="refusal", parsed_output=None)])
+def test_a_run_falls_back_to_the_fixed_policy_when_claude_cannot_choose(monkeypatch, reply):
+    def parse(**_):
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(loop, "client", lambda: SimpleNamespace(messages=SimpleNamespace(parse=parse)))
+    decision = loop.claude_recover(recover_request())
+    assert decision["recovery"] == "return_and_skip" and decision["source"] == "policy" and "used the fixed policy" in decision["reason"]
+    assert loop.claude_recover(recover_request(item=None))["recovery"] == "stop"
