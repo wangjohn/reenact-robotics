@@ -53,7 +53,7 @@ backend/reenact/
   api.py        HTTP API
   viewer.py     scene data for the browser
 backend/tests/  tests
-app/, components/, lib/   the three screens, the 3D viewer, the API client
+app/, components/, lib/   Home, Skills and the three teaching screens; the 3D viewer; the API client
 public/look/    room photo and textures (CC0, from Poly Haven)
 examples/<name>/          five example skills, each with its scene.json. Loaded into an empty
                           database on first start

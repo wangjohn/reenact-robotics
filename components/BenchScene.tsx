@@ -105,8 +105,20 @@ function Bodies({ loaded, poses }: { loaded: Loaded; poses: RefObject<Float32Arr
   );
 }
 
+/** Hands back one picture of the view, taken once the scene has been drawn in place. */
+function Still({ poses, onStill }: { poses: RefObject<Float32Array | null>; onStill: (url: string) => void }) {
+  const frames = useRef(0);
+  // After the lens effects (priority 1) have drawn this frame, so the canvas holds the finished picture.
+  useFrame(({ gl, size }) => {
+    const canvas = gl.domElement;
+    if (!poses.current || canvas.width < Math.floor(size.width)) return; // not placed yet, or not yet sized to its box
+    if (++frames.current === 30) onStill(canvas.toDataURL("image/jpeg", 0.9));
+  }, 2);
+  return null;
+}
+
 /** The 3D view. It draws whatever poses the backend's simulator produced; it simulates nothing. */
-export default function BenchScene({ sceneId, poses, interactive = true }: { sceneId: number; poses: RefObject<Float32Array | null>; interactive?: boolean }) {
+export default function BenchScene({ sceneId, poses, interactive = true, onStill }: { sceneId: number; poses: RefObject<Float32Array | null>; interactive?: boolean; onStill?: (url: string) => void }) {
   const [state, setState] = useState<{ id: number; loaded: Loaded } | null>(null);
   const loaded = state?.id === sceneId ? state.loaded : null; // never draw one scene with another's poses
   const [error, setError] = useState<string | null>(null);
@@ -132,6 +144,7 @@ export default function BenchScene({ sceneId, poses, interactive = true }: { sce
           <Bodies loaded={loaded} poses={poses} />
         </group>
         {cinematic ? <Cinematic poses={poses} /> : <Lens focus={TARGET} />}
+        {onStill && <Still poses={poses} onStill={onStill} />}
         {interactive && <OrbitControls makeDefault target={TARGET} maxPolarAngle={Math.PI / 2.05} minDistance={0.5} maxDistance={2.5} />}
       </Canvas>
       {interactive && (

@@ -3,9 +3,8 @@
 import { FileText, Film, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Card, ErrorNote, inputClass, Logo, StatusPill } from "@/components/ui";
+import { Button, Card, ErrorNote, inputClass } from "@/components/ui";
 import { api, getPasscode, setPasscode } from "@/lib/api";
-import { title } from "@/lib/describe";
 import { useLoad } from "@/lib/hooks";
 
 /** Ready-made scenes, for trying it without a video. Each fills in the scene and a prompt. */
@@ -27,7 +26,6 @@ export default function ShowPage() {
   const [passcode, setPass] = useState(getPasscode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const skills = useLoad(api.skills, [passcode]);
   const scenes = useLoad(api.scenes, [passcode]);
 
   const onFiles = (files: FileList | null) => {
@@ -56,7 +54,6 @@ export default function ShowPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-10">
-      <Logo />
       <div>
         <h1 className="text-2xl font-semibold">Teach a skill</h1>
         <p className="mt-1 text-sm text-muted">Give the robot a video of a task on a table and say what you want. Claude builds the scene, asks about anything unclear, and tests the skill in simulation.</p>
@@ -141,29 +138,6 @@ export default function ShowPage() {
             </Button>
           ))}
         </div>
-      </section>
-
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-muted">Skills</h2>
-        {skills.error ? (
-          <ErrorNote>{skills.error}</ErrorNote>
-        ) : !skills.data ? (
-          <p className="text-sm text-muted">Loading…</p>
-        ) : (
-          <Card className="divide-y divide-line">
-            {skills.data.map((skill) => (
-              <button key={skill.id} onClick={() => router.push(`/review?skill=${skill.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-ground">
-                <span className="flex-1">
-                  <span className="block text-sm font-medium">
-                    {title(skill.name)} <span className="font-normal text-muted">Version {skill.version}</span>
-                  </span>
-                  <span className="block text-xs text-muted">{skill.description}</span>
-                </span>
-                <StatusPill tone={skill.approved ? "approved" : "pending"}>{skill.approved ? "Approved" : "Needs review"}</StatusPill>
-              </button>
-            ))}
-          </Card>
-        )}
       </section>
     </main>
   );
