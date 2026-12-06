@@ -18,10 +18,17 @@ services:
   web:
     build: ..
     restart: unless-stopped
-    env_file: .env
-    environment:
-      BETTER_AUTH_URL: https://${DOMAIN}
-      AUTH_DATABASE_URL: postgres://reenact:${POSTGRES_PASSWORD}@db/reenact
+    environment: # a bare name takes its value from deploy/.env; each service gets only what it uses
+      - BETTER_AUTH_URL=https://${DOMAIN}
+      - AUTH_DATABASE_URL=postgres://reenact:${POSTGRES_PASSWORD}@db/reenact
+      - BETTER_AUTH_SECRET
+      - SIGNUP_ALLOWED
+      - GITHUB_CLIENT_ID
+      - GITHUB_CLIENT_SECRET
+      - GOOGLE_CLIENT_ID
+      - GOOGLE_CLIENT_SECRET
+      - RESEND_API_KEY
+      - EMAIL_FROM
     depends_on:
       db: { condition: service_healthy }
       backend: { condition: service_healthy }
@@ -29,16 +36,18 @@ services:
   backend:
     build: { context: .., dockerfile: backend/Dockerfile }
     restart: unless-stopped
-    env_file: .env
     environment:
-      DATABASE_URL: postgresql+psycopg://reenact:${POSTGRES_PASSWORD}@db/reenact
-      AUTH_JWKS_URL: http://web:3000/api/auth/jwks
+      - DATABASE_URL=postgresql+psycopg://reenact:${POSTGRES_PASSWORD}@db/reenact
+      - AUTH_JWKS_URL=http://web:3000/api/auth/jwks
+      - ANTHROPIC_API_KEY
+      # Until accounts are merged the passcode is the only lock, so the site will not start without one.
+      - APP_PASSCODE=${APP_PASSCODE:?set APP_PASSCODE in deploy/.env}
     volumes:
       - data:/data # uploaded videos and keyframes
     depends_on:
       db: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health')"]
+      test: ["CMD", "python", "-c", "import os, urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/api/health', headers={'x-passcode': os.environ.get('APP_PASSCODE', '')}))"]
       interval: 5s
       retries: 20
 
