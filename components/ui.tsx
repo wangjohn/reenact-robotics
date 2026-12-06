@@ -15,13 +15,14 @@ export function Logo({ compact }: { compact?: boolean }) {
   );
 }
 
-type ButtonLook = { variant?: "primary" | "secondary" | "ghost"; size?: "md" | "sm" | "icon" };
+type ButtonLook = { variant?: "primary" | "ink" | "secondary" | "ghost"; size?: "md" | "sm" | "icon" };
 
 const buttonClass = ({ variant = "secondary", size = "md" }: ButtonLook, className?: string) =>
   cx(
     "inline-flex items-center justify-center gap-2 rounded-control text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
     size === "md" ? "h-11 px-4" : size === "sm" ? "h-9 px-3" : "size-11 shrink-0",
     variant === "primary" && "bg-primary text-white hover:bg-primary-ink",
+    variant === "ink" && "bg-ink text-white hover:bg-ink/85", // the quiet way in, where green would be the only color on the page
     variant === "secondary" && "border border-line bg-white text-ink hover:bg-ground",
     variant === "ghost" && "text-muted hover:bg-ground hover:text-ink",
     className,

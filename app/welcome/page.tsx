@@ -20,7 +20,7 @@ export default function WelcomePage() {
       <div className="pointer-events-none relative flex h-full flex-col px-5 py-4 sm:px-12 sm:py-7 [&_a]:pointer-events-auto">
         <header className="flex items-center justify-between">
           <Logo />
-          <ButtonLink href="/sign-in" variant="primary" className="px-5">
+          <ButtonLink href="/sign-in" variant="ink" className="px-5">
             Sign in <ArrowRight size={16} aria-hidden />
           </ButtonLink>
         </header>
