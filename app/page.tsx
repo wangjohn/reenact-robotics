@@ -4,7 +4,7 @@ import { FileText, Film, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
-import { Button, Card, ErrorNote, inputClass, Logo, StatusPill } from "@/components/ui";
+import { Button, Card, inputClass, Logo, Note, Select, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
 import { title } from "@/lib/describe";
 import { useLoad } from "@/lib/hooks";
@@ -116,14 +116,14 @@ export default function ShowPage() {
 
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Scene
-          <select className={`${inputClass} h-11`} value={sceneId ?? ""} onChange={(e) => setSceneId(Number(e.target.value) || null)}>
+          <Select className="w-full" value={sceneId ?? ""} onChange={(e) => setSceneId(Number(e.target.value) || null)}>
             <option value="">Build it from my video</option>
             {(scenes.data ?? []).map((scene) => (
               <option key={scene.id} value={scene.id}>
                 {scene.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <div className="flex items-center gap-3">
@@ -131,13 +131,13 @@ export default function ShowPage() {
             {busy ? "Starting…" : "Teach"}
           </Button>
         </div>
-        {error && <ErrorNote>{error}</ErrorNote>}
+        {error && <Note>{error}</Note>}
       </Card>
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium text-muted">Skills</h2>
         {skills.error ? (
-          <ErrorNote>{skills.error}</ErrorNote>
+          <Note>{skills.error}</Note>
         ) : !skills.data ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : (

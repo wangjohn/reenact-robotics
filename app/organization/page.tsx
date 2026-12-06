@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
-import { Button, Card, controlClass, inputClass, Logo } from "@/components/ui";
+import { Button, Card, Input, Logo, Note, Select } from "@/components/ui";
 import { authClient } from "@/lib/auth-client";
+import { title } from "@/lib/describe";
 import { useAction } from "@/lib/hooks";
 
 const ROLES = ["member", "admin", "owner"] as const;
@@ -63,22 +64,24 @@ export default function OrganizationPage() {
                 </div>
                 {canManage && member.id !== me?.id ? (
                   <>
-                    <select
-                      className={`${controlClass} h-9`}
+                    <Select
+                      small
                       aria-label={`Role of ${member.user.name}`}
                       value={member.role}
                       onChange={(e) => void run(() => authClient.organization.updateMemberRole({ memberId: member.id, role: e.target.value as Role }))}
                     >
                       {ROLES.map((r) => (
-                        <option key={r}>{r}</option>
+                        <option key={r} value={r}>
+                          {title(r)}
+                        </option>
                       ))}
-                    </select>
-                    <Button variant="ghost" className="h-9 px-2" onClick={() => void run(() => authClient.organization.removeMember({ memberIdOrEmail: member.id }))}>
+                    </Select>
+                    <Button variant="ghost" size="sm" onClick={() => void run(() => authClient.organization.removeMember({ memberIdOrEmail: member.id }))}>
                       Remove
                     </Button>
                   </>
                 ) : (
-                  <span className="text-muted">{member.role}</span>
+                  <span className="text-muted">{title(member.role)}</span>
                 )}
               </div>
             ))}
@@ -88,12 +91,14 @@ export default function OrganizationPage() {
             <Card className="flex flex-col gap-3 p-5">
               <h2 className="text-sm font-semibold">Invite someone</h2>
               <form className="flex gap-2" onSubmit={invite}>
-                <input className={`${inputClass} h-11`} type="email" required placeholder="name@example.com" aria-label="Email to invite" value={email} onChange={(e) => setEmail(e.target.value)} />
-                <select className={`${controlClass} h-11`} aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+                <Input type="email" required placeholder="name@example.com" aria-label="Email to invite" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
                   {ROLES.map((r) => (
-                    <option key={r}>{r}</option>
+                    <option key={r} value={r}>
+                          {title(r)}
+                        </option>
                   ))}
-                </select>
+                </Select>
                 <Button variant="primary" type="submit" disabled={busy}>
                   Invite
                 </Button>
@@ -101,8 +106,8 @@ export default function OrganizationPage() {
               {pending.map((invitation) => (
                 <div key={invitation.id} className="flex items-center gap-3 border-t border-line pt-2.5 text-sm">
                   <span className="min-w-0 flex-1 truncate">{invitation.email}</span>
-                  <span className="text-muted">invited as {invitation.role}</span>
-                  <Button variant="ghost" className="h-9 px-2" onClick={() => void run(() => authClient.organization.cancelInvitation({ invitationId: invitation.id }))}>
+                  <span className="text-muted">Invited as {invitation.role}</span>
+                  <Button variant="ghost" size="sm" onClick={() => void run(() => authClient.organization.cancelInvitation({ invitationId: invitation.id }))}>
                     Cancel
                   </Button>
                 </div>
@@ -115,14 +120,14 @@ export default function OrganizationPage() {
         <Card className="flex flex-col gap-3 p-5">
           <h2 className="text-sm font-semibold">Start another organization</h2>
           <form className="flex gap-2" onSubmit={create}>
-            <input className={`${inputClass} h-11`} required placeholder="Organization name" aria-label="Organization name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <Input required placeholder="Organization name" aria-label="Organization name" value={newName} onChange={(e) => setNewName(e.target.value)} />
             <Button type="submit" disabled={busy}>
               Create
             </Button>
           </form>
         </Card>
       )}
-      {error && <p className="rounded-control bg-fail-soft px-3 py-2 text-sm text-fail">{error}</p>}
+      {error && <Note>{error}</Note>}
     </main>
   );
 }

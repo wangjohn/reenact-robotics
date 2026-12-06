@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
-import { Button, Card, Logo } from "@/components/ui";
+import { Button, Card, Logo, Note } from "@/components/ui";
 import { authClient } from "@/lib/auth-client";
 import { useLoad } from "@/lib/hooks";
 
@@ -34,8 +34,8 @@ function AcceptInvitation() {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-col gap-6 px-6 py-16">
       <Logo />
-      <Card className="flex flex-col gap-4 p-6">
-        <h1 className="text-xl font-semibold">You have been invited</h1>
+      <Card className="flex flex-col gap-4 p-5">
+        <h1 className="text-2xl font-semibold">You have been invited</h1>
         {session.isPending || !invitation.data ? null : !session.data ? (
           <>
             <p className="text-sm text-muted">Sign in or create an account with the email address the invitation was sent to.</p>
@@ -62,7 +62,7 @@ function AcceptInvitation() {
             </div>
           </>
         )}
-        {error && <p className="rounded-control bg-fail-soft px-3 py-2 text-sm text-fail">{error}</p>}
+        {error && <Note>{error}</Note>}
       </Card>
     </main>
   );
