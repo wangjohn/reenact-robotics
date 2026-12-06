@@ -12,7 +12,7 @@ holding the intent, a deterministic program, and checks. The skill runs with no 
 survives a rearranged bench, and calls Claude only when something goes wrong that the program can't
 handle.
 
-**The first tasks.** Put a pen in a tray, sort blocks by colour, pack a kit, stack blocks, build a
+**The first tasks.** Put a pen in a tray, sort blocks by color, pack a kit, stack blocks, build a
 Jenga tower. One arm, a tabletop, rigid things. (The first version was a single lab task: sorting
 sample tubes by a reader's value. The demo beats below still use it as their example.)
 
@@ -82,9 +82,9 @@ John chose these in order; each later choice refines the earlier one.
 - **Plain words first, code one tap away.** Program steps are numbered rows in plain language, each with
   a small tag carrying the real step name. The running step opens to show its code. A Steps / Code switch
   shows the whole `program.json`.
-- **Brand palette 3 (green, tangerine, blue).** Each colour has a job:
+- **Brand palette 3 (green, tangerine, blue).** Each color has a job:
 
-| Role | Colour | Soft | Ink | Used for |
+| Role | Color | Soft | Ink | Used for |
 |---|---|---|---|---|
 | Primary | `#0E7C5A` | `#E2F4EC` | `#0A5A41` | Logo mark, Approve, status pill, active tab, progress, fixed-motion step tags |
 | Second | `#FF7A1A` | `#FFEDDD` | `#99400A` | The running step, "Needs review", learned-step tags |
@@ -92,11 +92,11 @@ John chose these in order; each later choice refines the earlier one.
 | Ground | `#F4F6F3` | | | Page background |
 | Neutrals | `#111113` text, `#52525B` secondary, `#E4E4E7` borders, `#18181B` code blocks | | | |
 
-  Open point: green is the brand colour, so pass and fail states need their own treatment (not plain
+  Open point: green is the brand color, so pass and fail states need their own treatment (not plain
   green for success).
 
 Canvas with every option tried: https://claude.ai/artifact/PXb49aUogBPYzL2cVbSfZb (private to John). The
-chosen frame is "G2 colour 3: green, tangerine, blue". None of the canvas frames were checked by rendering.
+chosen frame is "G2 color 3: green, tangerine, blue". None of the canvas frames were checked by rendering.
 
 ## 4. The learned-skill stand-in
 

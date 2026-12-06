@@ -14,9 +14,9 @@ test("each step reads as a sentence", () => {
   expect(describeStep({ op: "pick", object: "item" })).toBe("Pick it up");
   expect(describeStep({ op: "pick", object: "block_a" })).toBe("Pick up the block a");
   expect(describeStep({ op: "place", on: "red_bin" })).toBe("Put it on the red bin");
-  expect(describeStep({ op: "place", on: "mat.left", offset: [0.02, -0.005], yaw: 90 })).toBe("Put it on the mat left, 20 mm and -5 mm from its centre, turned to 90°");
+  expect(describeStep({ op: "place", on: "mat.left", offset: [0.02, -0.005], yaw: 90 })).toBe("Put it on the mat left, 20 mm and -5 mm from its center, turned to 90°");
   expect(describeStep({ op: "place", on: "mat", yaw: 0 })).toBe("Put it on the mat, turned to 0°");
-  expect(describeStep({ op: "branch", if: "item.colour == red" })).toBe("If its colour is red");
+  expect(describeStep({ op: "branch", if: "item.color == red" })).toBe("If its color is red");
   expect(describeStep({ op: "branch", if: "item.length >= 0.1" })).toBe("If its length is at least 0.1");
   expect(describeStep({ op: "branch", if: "item.shape != box" })).toBe("If its shape is not box");
 });
@@ -51,7 +51,7 @@ test("each run event has a line in the log, except the ones that would only repe
   expect(describeEvent(event("step_failed", { attempt: 2, reason: "it slipped" }))).toBe("Failed, try 2: it slipped");
   expect(describeEvent(event("escalate"))).toBe("No tries left. Choosing a recovery.");
   expect(describeEvent(event("recovery", { source: "policy", recovery: "return_and_skip", reason: "Put it back." }))).toBe('Fixed policy chose "return and skip": Put it back.');
-  expect(describeEvent(event("recovery", { source: "claude", recovery: "retry", reason: "It only slipped." }))).toBe('Claude chose "retry": It only slipped.');
+  expect(describeEvent(event("recovery", { source: "claude", recovery: "retry", reason: "It only slipped." }))).toBe('Reenact chose "retry": It only slipped.');
   expect(describeEvent(event("item_skipped", { reason: "out of reach" }))).toBe("Skipped: out of reach");
   expect(describeEvent(event("stopped", { reason: "You stopped it" }))).toBe("Stopped: You stopped it");
   expect(describeEvent(event("completed"))).toBe("Finished");

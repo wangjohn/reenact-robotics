@@ -9,5 +9,5 @@ Build a tower on the mat: block_a at the bottom, then block_b, block_c and block
 The four blocks are on the table within reach. The mat is clear.
 
 ## If something goes wrong
-- A block lands off centre: pick it up again and retry. A crooked tower falls later.
+- A block lands off center: pick it up again and retry. A crooked tower falls later.
 - It still fails, or the tower has fallen: stop and call a person.

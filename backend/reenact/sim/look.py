@@ -33,12 +33,12 @@ def dress(spec: mujoco.MjSpec, table: str) -> None:
         texture = spec.add_texture(name="wood", type=mujoco.mjtTexture.mjTEXTURE_2D, width=image.width, height=image.height, nchannel=3)
         texture.data = image.tobytes()
         wood.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = "wood"
-        wood.texuniform = True  # tile by metres, not once per face
+        wood.texuniform = True  # tile by meters, not once per face
         wood.texrepeat = [1.5, 1.5]  # components/look.tsx uses the same number
     else:
         wood.rgba = [0.62, 0.45, 0.3, 1]
     geom = spec.geom(table)
-    geom.material, geom.rgba = "wood", [0.5, 0.5, 0.5, 1]  # the default colour, which lets the material decide
+    geom.material, geom.rgba = "wood", [0.5, 0.5, 0.5, 1]  # the default color, which lets the material decide
 
     for material in spec.materials:  # the arm: painted metal and plastic, slightly glossy
         if material.name != "wood":
@@ -48,9 +48,9 @@ def dress(spec: mujoco.MjSpec, table: str) -> None:
 
 FLOOR = -0.75  # the table top is z = 0
 
-# Finishes for the furniture and clutter: name -> colour. The browser has a look for each name.
+# Finishes for the furniture and clutter: name -> color. The browser has a look for each name.
 FINISHES = {
-    "steel": (0.13, 0.14, 0.15, 1), "aluminium": (0.75, 0.76, 0.78, 1), "screen": (0.55, 0.68, 0.9, 1),
+    "steel": (0.13, 0.14, 0.15, 1), "aluminum": (0.75, 0.76, 0.78, 1), "screen": (0.55, 0.68, 0.9, 1),
     "ceramic": (0.93, 0.92, 0.89, 1), "coffee": (0.16, 0.09, 0.05, 1), "cover": (0.1, 0.16, 0.28, 1),
     "paper": (0.95, 0.94, 0.9, 1), "pen": (0.75, 0.1, 0.1, 1),
 }
@@ -79,9 +79,9 @@ def _furnish(spec: mujoco.MjSpec, top: mujoco.MjsGeom) -> None:
 
     back = cy - hy  # the edge behind the robot
     # A laptop, open, facing the work area.
-    add(box, "aluminium", [0.155, 0.108, 0.007], [cx - 0.36, back + 0.2, 0.007], yaw=-0.35)
+    add(box, "aluminum", [0.155, 0.108, 0.007], [cx - 0.36, back + 0.2, 0.007], yaw=-0.35)
     add(box, "screen", [0.14, 0.085, 0.001], [cx - 0.355, back + 0.21, 0.0145], yaw=-0.35)
-    add(box, "aluminium", [0.155, 0.004, 0.105], [cx - 0.397, back + 0.097, 0.11], yaw=-0.35, tilt=0.3)
+    add(box, "aluminum", [0.155, 0.004, 0.105], [cx - 0.397, back + 0.097, 0.11], yaw=-0.35, tilt=0.3)
     add(box, "screen", [0.146, 0.001, 0.096], [cx - 0.395, back + 0.102, 0.111], yaw=-0.35, tilt=0.3)
     # A mug of coffee.
     add(cylinder, "ceramic", [0.04, 0.047], [cx + 0.46, back + 0.24, 0.047])

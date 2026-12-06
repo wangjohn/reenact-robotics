@@ -2,7 +2,7 @@
 
 import { Check, CircleAlert, Loader2, MessageCircleQuestion } from "lucide-react";
 import { api, type LogEntry } from "@/lib/api";
-import { ErrorNote, Tag } from "./ui";
+import { Note, Tag } from "./ui";
 
 /** The agent loop as it happens: one line per tool call, Claude's notes between them. */
 export function AgentLog({ sessionId, entries }: { sessionId: number; entries: LogEntry[] }) {
@@ -46,7 +46,7 @@ function render(entry: LogEntry, sessionId: number) {
         </div>
       );
     case "error":
-      return <ErrorNote>{entry.text}</ErrorNote>;
+      return <Note>{entry.text}</Note>;
     case "done":
       return (
         <p className="flex items-center gap-2 px-1 text-sm font-medium">

@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Button, Card, controlClass, ErrorNote, inputClass } from "@/components/ui";
+import { Button, Card, Input, Note, Select } from "@/components/ui";
 import { authClient } from "@/lib/auth-client";
+import { title } from "@/lib/describe";
 import { useAction } from "@/lib/hooks";
 
 const ROLES = ["member", "admin", "owner"] as const;
@@ -55,8 +56,9 @@ export default function SettingsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <h2 className="text-base font-semibold">{org.name}</h2>
             {(organizations.data?.length ?? 0) > 1 && (
-              <select
-                className={`${controlClass} h-9 max-w-48`}
+              <Select
+                small
+                className="max-w-48"
                 aria-label="Organization"
                 value={org.id}
                 // Everything on screen belongs to the old organization, so load the page again in the new one.
@@ -67,7 +69,7 @@ export default function SettingsPage() {
                     {o.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </div>
           <Card className="flex flex-col p-5">
@@ -80,22 +82,24 @@ export default function SettingsPage() {
                 </div>
                 {canManage && member.id !== me?.id ? (
                   <>
-                    <select
-                      className={`${controlClass} h-9`}
+                    <Select
+                      small
                       aria-label={`Role of ${member.user.name}`}
                       value={member.role}
                       onChange={(e) => void run(() => authClient.organization.updateMemberRole({ memberId: member.id, role: e.target.value as Role }))}
                     >
                       {ROLES.map((r) => (
-                        <option key={r}>{r}</option>
+                        <option key={r} value={r}>
+                          {title(r)}
+                        </option>
                       ))}
-                    </select>
-                    <Button variant="ghost" className="h-9 px-2" onClick={() => void run(() => authClient.organization.removeMember({ memberIdOrEmail: member.id }))}>
+                    </Select>
+                    <Button variant="ghost" size="sm" onClick={() => void run(() => authClient.organization.removeMember({ memberIdOrEmail: member.id }))}>
                       Remove
                     </Button>
                   </>
                 ) : (
-                  <span className="text-muted">{member.role}</span>
+                  <span className="text-muted">{title(member.role)}</span>
                 )}
               </div>
             ))}
@@ -105,12 +109,14 @@ export default function SettingsPage() {
             <Card className="flex flex-col gap-3 p-5">
               <h3 className="text-sm font-semibold">Invite someone</h3>
               <form className="flex gap-2" onSubmit={invite}>
-                <input className={`${inputClass} h-11`} type="email" required placeholder="name@example.com" aria-label="Email to invite" value={email} onChange={(e) => setEmail(e.target.value)} />
-                <select className={`${controlClass} h-11`} aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+                <Input type="email" required placeholder="name@example.com" aria-label="Email to invite" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
                   {ROLES.map((r) => (
-                    <option key={r}>{r}</option>
+                    <option key={r} value={r}>
+                          {title(r)}
+                        </option>
                   ))}
-                </select>
+                </Select>
                 <Button variant="primary" type="submit" disabled={busy}>
                   Invite
                 </Button>
@@ -118,8 +124,8 @@ export default function SettingsPage() {
               {pending.map((invitation) => (
                 <div key={invitation.id} className="flex items-center gap-3 border-t border-line pt-2.5 text-sm">
                   <span className="min-w-0 flex-1 truncate">{invitation.email}</span>
-                  <span className="text-muted">invited as {invitation.role}</span>
-                  <Button variant="ghost" className="h-9 px-2" onClick={() => void run(() => authClient.organization.cancelInvitation({ invitationId: invitation.id }))}>
+                  <span className="text-muted">Invited as {invitation.role}</span>
+                  <Button variant="ghost" size="sm" onClick={() => void run(() => authClient.organization.cancelInvitation({ invitationId: invitation.id }))}>
                     Cancel
                   </Button>
                 </div>
@@ -128,7 +134,7 @@ export default function SettingsPage() {
           )}
         </>
       )}
-      {error && <ErrorNote>{error}</ErrorNote>}
+      {error && <Note>{error}</Note>}
     </main>
   );
 }

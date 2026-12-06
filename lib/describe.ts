@@ -23,7 +23,7 @@ export function describeStep(step: Step): string {
     case "pick":
       return step.object === "item" ? "Pick it up" : `Pick up ${thing(step.object)}`;
     case "place":
-      return `Put it on the ${words(step.on)}${step.offset ? `, ${step.offset.map((v) => `${Math.round(v * 1000)} mm`).join(" and ")} from its centre` : ""}${step.yaw !== undefined ? `, turned to ${step.yaw}°` : ""}`;
+      return `Put it on the ${words(step.on)}${step.offset ? `, ${step.offset.map((v) => `${Math.round(v * 1000)} mm`).join(" and ")} from its center` : ""}${step.yaw !== undefined ? `, turned to ${step.yaw}°` : ""}`;
     case "branch":
       return `If ${(step.if ?? "").replace("item.", "its ").replace("==", "is").replace("!=", "is not").replace(">=", "is at least").replace("<=", "is at most")}`;
   }
@@ -62,7 +62,7 @@ export function describeEvent(e: RunEvent): string | null {
     case "escalate":
       return "No tries left. Choosing a recovery.";
     case "recovery":
-      return `${e.source === "claude" ? "Claude" : "Fixed policy"} chose "${e.recovery?.replace(/_/g, " ")}": ${e.reason}`;
+      return `${e.source === "claude" ? "Reenact" : "Fixed policy"} chose "${e.recovery?.replace(/_/g, " ")}": ${e.reason}`;
     case "item_skipped":
       return `Skipped: ${e.reason}`;
     case "stopped":

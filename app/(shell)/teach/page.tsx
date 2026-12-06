@@ -3,14 +3,14 @@
 import { FileText, Film, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Card, ErrorNote, inputClass } from "@/components/ui";
+import { Button, Card, Note, Select, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
 
 /** Ready-made scenes, for trying it without a video. Each fills in the scene and a prompt. */
 const EXAMPLES = [
   { scene: "Pen to tray", prompt: "Pick up the pen and put it in the tray." },
-  { scene: "Sort blocks", prompt: "Sort the blocks by colour into the bins." },
+  { scene: "Sort blocks", prompt: "Sort the blocks by color into the bins." },
   { scene: "Pack kit", prompt: "Pack every part into its place in the kit tray." },
   { scene: "Stack blocks", prompt: "Stack the four blocks into a tower on the mat." },
   { scene: "Jenga tower", prompt: "Build a Jenga tower on the base, three blocks to a layer, each layer across the one below." },
@@ -55,7 +55,7 @@ export default function ShowPage() {
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-10">
       <div>
         <h1 className="text-2xl font-semibold">Teach a skill</h1>
-        <p className="mt-1 text-sm text-muted">Give the robot a video of a task on a table and say what you want. Claude builds the scene, asks about anything unclear, and tests the skill in simulation.</p>
+        <p className="mt-1 text-sm text-muted">Give the robot a video of a task on a table and say what you want. Reenact builds the scene, asks about anything unclear, and tests the skill in simulation.</p>
       </div>
 
       <Card className="flex flex-col gap-4 p-5">
@@ -109,14 +109,14 @@ export default function ShowPage() {
 
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Scene
-          <select className={`${inputClass} h-11`} value={sceneId ?? ""} onChange={(e) => setSceneId(Number(e.target.value) || null)}>
+          <Select className="w-full" value={sceneId ?? ""} onChange={(e) => setSceneId(Number(e.target.value) || null)}>
             <option value="">Build it from my video</option>
             {(scenes.data ?? []).map((scene) => (
               <option key={scene.id} value={scene.id}>
                 {scene.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <div className="flex items-center gap-3">
@@ -124,7 +124,7 @@ export default function ShowPage() {
             {busy ? "Starting…" : "Teach"}
           </Button>
         </div>
-        {error && <ErrorNote>{error}</ErrorNote>}
+        {error && <Note>{error}</Note>}
       </Card>
     </main>
   );

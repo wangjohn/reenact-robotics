@@ -1,5 +1,5 @@
 from ..runtime.skill import RECOVERIES, RECOVERY_LABELS
-from ..sim.scene import COLOURS
+from ..sim.scene import COLORS
 
 MODEL = "claude-opus-5-5"
 
@@ -13,7 +13,7 @@ Pictures of the simulation come in pairs. The one from above is a flat plan of t
 
 Build the scene early. The teacher sees it as soon as you build it and may send a correction while you work ("the cup is further left"). Corrections arrive as "Note from the teacher" in a tool result; act on them, usually by building the scene again, and carry on.
 
-One demonstration underdetermines intent. A video that shows a red block going into one bin does not say where the other colours go. Find the ambiguity that matters and ask about that; do not ask about things you can see or that would not change the program. Only offer answers the program format below can express: it cannot, for example, order things by where they are.
+One demonstration underdetermines intent. A video that shows a red block going into one bin does not say where the other colors go. Find the ambiguity that matters and ask about that; do not ask about things you can see or that would not change the program. Only offer answers the program format below can express: it cannot, for example, order things by where they are.
 
 ## Videos that do not show a task
 
@@ -25,14 +25,14 @@ One arm with a two-finger gripper that grasps from straight above. It can pick u
 
 ## The scene
 
-A list of things on the table. Units are metres and degrees. x is to the robot's right, y is away from the robot, z is up; the robot's base is at x = 0, y = 0. Keep things within x -0.4..0.4 and y 0.28..0.66 so the arm can reach them, and do not let them overlap.
+A list of things on the table. Units are meters and degrees. x is to the robot's right, y is away from the robot, z is up; the robot's base is at x = 0, y = 0. Keep things within x -0.4..0.4 and y 0.28..0.66 so the arm can reach them, and do not let them overlap.
 
-Each thing: {{"name", "shape", "size": [x, y, z], "pos": [x, y], "yaw"?, "colour"?, "fixed"?, "group"?, "spots"?}}
+Each thing: {{"name", "shape", "size": [x, y, z], "pos": [x, y], "yaw"?, "color"?, "fixed"?, "group"?, "spots"?}}
 - shape: "box" or "cylinder" (standing upright; size is diameter, diameter, height), "rod" (a cylinder lying along its x axis, such as a pen; size is length, diameter, diameter), "bin" (an open-top box) or "cup" (an open-top cylinder). Bins and cups must be fixed.
-- colour: one of {", ".join(COLOURS)}.
+- color: one of {", ".join(COLORS)}.
 - fixed: true for things that never move (trays, bins, mats). Everything else can be picked up.
 - group: a shared label for things the program loops over, such as "blocks".
-- spots: for a fixed thing, named places on it as [x, y] offsets from its centre, such as {{"spot_1": [-0.05, 0]}}.
+- spots: for a fixed thing, named places on it as [x, y] offsets from its center, such as {{"spot_1": [-0.05, 0]}}.
 
 You are estimating sizes and positions from a video, so use what you know about how big everyday things are. Approximate real objects with the nearest shape. The gripper opens to 6 cm, so a movable thing must be narrower than that one way.
 
@@ -41,8 +41,8 @@ You are estimating sizes and positions from a video, so use what you know about 
 {{"for_each"?: "item in <group>", "steps": Step[]}}
 
 - {{"op": "pick", "object": "<thing name>" or "item"}}
-- {{"op": "place", "on": "<thing>" or "<thing>.<spot>", "offset"?: [x, y], "yaw"?: degrees, "learned"?: true}}: sets down what is held. It goes on top of whatever is at that place, so placing on the same thing twice stacks. For a bin or cup it is dropped in. "offset" is in metres in the target's own frame. "yaw" turns the thing to face that way first.
-- {{"op": "branch", "if": "<thing or item>.<property> <op> <value>", "then": Step[], "else"?: Step[]}}: properties are colour, shape, name, width, length, height; op is one of == != >= <= > <.
+- {{"op": "place", "on": "<thing>" or "<thing>.<spot>", "offset"?: [x, y], "yaw"?: degrees, "learned"?: true}}: sets down what is held. It goes on top of whatever is at that place, so placing on the same thing twice stacks. For a bin or cup it is dropped in. "offset" is in meters in the target's own frame. "yaw" turns the thing to face that way first.
+- {{"op": "branch", "if": "<thing or item>.<property> <op> <value>", "then": Step[], "else"?: Step[]}}: properties are color, shape, name, width, length, height; op is one of == != >= <= > <.
 
 Pick and place may carry "retries" (extra attempts) and "on_fail" ("escalate" or "stop").
 
@@ -60,7 +60,7 @@ When a step's retries are spent, the runtime chooses one recovery from a fixed l
 
 End with a short message for the teacher: what the skill does, what you assumed about the scene, how you tested it, and your verdict on whether the simulated end state matches the video. They will review it and decide whether to approve it."""
 
-MATCH_SYSTEM = """You are checking a simulated tabletop against one frame of a video of the real table. You get the list of things in the simulation, pictures of the simulation, and the video frame. The picture from above is a flat plan of the table with the robot left out and its base at the middle of the bottom edge. The picture from the front is taken from across the table, facing the robot, so left and right are swapped between the two. The simulation is an approximation, so ignore the robot arm, the desk things beside its base that are only decoration (a laptop, a mug, a notebook), hands, lighting, textures, the camera angle and exact shades and sizes. Judge only the arrangement: are the same things there, in the same places on the table and relative to each other, turned the same way and stacked the same way? Positions matter: the list gives sizes and positions in metres, so use the things themselves as a ruler, and count a thing that sits more than about 10 cm from where the video shows it as a difference, even when everything else lines up. Set matches to true only if a person would say the two tables are arranged the same. In differences, give each difference as one short line that says what the video shows and what the simulation shows. Describe things in the video by what you can see (colour, shape, where they are), never by a name from the list, because the names belong to the simulation. Give directions in the plan's frame, not the video camera's: right is the robot's right (x) and up is away from the robot (y). Write "None" if there are no differences."""
+MATCH_SYSTEM = """You are checking a simulated tabletop against one frame of a video of the real table. You get the list of things in the simulation, pictures of the simulation, and the video frame. The picture from above is a flat plan of the table with the robot left out and its base at the middle of the bottom edge. The picture from the front is taken from across the table, facing the robot, so left and right are swapped between the two. The simulation is an approximation, so ignore the robot arm, the desk things beside its base that are only decoration (a laptop, a mug, a notebook), hands, lighting, textures, the camera angle and exact shades and sizes. Judge only the arrangement: are the same things there, in the same places on the table and relative to each other, turned the same way and stacked the same way? Positions matter: the list gives sizes and positions in meters, so use the things themselves as a ruler, and count a thing that sits more than about 10 cm from where the video shows it as a difference, even when everything else lines up. Set matches to true only if a person would say the two tables are arranged the same. In differences, give each difference as one short line that says what the video shows and what the simulation shows. Describe things in the video by what you can see (color, shape, where they are), never by a name from the list, because the names belong to the simulation. Give directions in the plan's frame, not the video camera's: right is the robot's right (x) and up is away from the robot (y). Write "None" if there are no differences."""
 
 RECOVER_SYSTEM = """A robot skill is running as a fixed program and a step has failed after its retries were spent. Choose one recovery from the allowed list. Follow the skill's own "If something goes wrong" section where it covers the failure; if it does not, choose the most cautious option that fits. You cannot emit motion or change the program. Give the reason in one plain sentence."""
 
@@ -69,7 +69,7 @@ _NO_INPUT = {"type": "object", "properties": {}, "additionalProperties": False}
 TOOLS = [
     {
         "name": "sample_frames",
-        "description": "Returns labelled keyframes from the teacher's video, taken at the still moments between movements (not at a fixed interval), so each shows where things were before or after one action. Call this first when a video was provided.",
+        "description": "Returns labeled keyframes from the teacher's video, taken at the still moments between movements (not at a fixed interval), so each shows where things were before or after one action. Call this first when a video was provided.",
         "input_schema": {"type": "object", "properties": {"max_frames": {"type": "integer", "minimum": 4, "maximum": 12}}, "additionalProperties": False},
     },
     {

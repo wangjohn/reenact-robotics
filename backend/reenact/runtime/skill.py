@@ -34,7 +34,7 @@ class Place(_Step):
 
     op: Literal["place"]
     on: str
-    offset: tuple[float, float] | None = None  # metres, in the target's own frame
+    offset: tuple[float, float] | None = None  # meters, in the target's own frame
     yaw: float | None = None  # degrees; turn the thing to face this way before setting it down
     learned: bool | None = None  # done by a learned policy: less exact, so it needs a check and retries
 
@@ -42,7 +42,7 @@ class Place(_Step):
 class Branch(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
     op: Literal["branch"]
-    if_: str = Field(alias="if")  # for example "item.colour == red"
+    if_: str = Field(alias="if")  # for example "item.color == red"
     then: list[Step]
     else_: list[Step] | None = Field(default=None, alias="else")
 
