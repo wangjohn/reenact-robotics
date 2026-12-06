@@ -167,10 +167,10 @@ export default function BenchScene(props: { sceneId: number; poses: RefObject<Fl
   }, [sceneId, stage?.files]);
 
   if (stage) {
-    // No words while loading or on failure: the page behind already shows a still.
+    // No words while loading or on failure: the page's own words stand without the robot.
     if (!loaded) return null;
     return (
-      <Canvas className="animate-fade" camera={{ position: stage.camera, fov: 30 }} dpr={lite ? [1, 1.5] : [1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
+      <Canvas className="animate-fade" camera={{ position: stage.camera, fov: 30, near: 0.5, far: 40 }} dpr={lite ? [1, 1.5] : [1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
         <Lighting studio />
         <group rotation={[-Math.PI / 2, 0, 0]}>
           <Bodies loaded={loaded} poses={poses} />
@@ -178,7 +178,6 @@ export default function BenchScene(props: { sceneId: number; poses: RefObject<Fl
         <Lens focus={TARGET} studio lite={lite} />
         {watch}
         <Frame shift={stage.shift} />
-        {onStill && <Still poses={poses} onStill={onStill} />}
         {/* Look around the table, not under it, behind it or away from it. */}
         <OrbitControls makeDefault target={TARGET} enablePan={false} enableDamping dampingFactor={0.08} rotateSpeed={0.5} zoomSpeed={0.5}
           minDistance={stage.distance * 0.75} maxDistance={stage.distance * 1.15}

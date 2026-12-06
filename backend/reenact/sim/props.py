@@ -1,4 +1,5 @@
-"""The everyday things on the table, modeled as meshes: a laptop, a mug, a notebook and a pen.
+"""What makes the simulated bench look like a real one, modeled as meshes: the table's frame, the gripper's shell,
+the arm's control box and cables, and the everyday things on the table.
 
 They are for looks only. Each thing is a dict of finish name -> (vertices, faces), in meters, standing
 at the origin of its own frame with z up. sim/look.py places them on the table.
@@ -85,15 +86,28 @@ def _lathe(profile: list[tuple[float, float]], n: int = 48, at: tuple[float, flo
     return verts + np.array(at), np.array(faces)
 
 
+def _curve(points: list[tuple[float, float, float]], rounds: int = 4) -> np.ndarray:
+    """A smooth path through roughly these points: each round cuts every corner, and the ends stay where they are."""
+    path = np.array(points, dtype=float)
+    for _ in range(rounds):
+        cut = np.empty((2 * len(path) - 2, 3))
+        cut[0::2], cut[1::2] = 0.75 * path[:-1] + 0.25 * path[1:], 0.25 * path[:-1] + 0.75 * path[1:]
+        path = np.vstack([path[:1], cut, path[-1:]])
+    return path
+
+
 def _tube(path: np.ndarray, r: float, m: int = 12) -> Mesh:
-    """A round tube along a path that lies in the x-z plane, closed at both ends."""
-    verts = []
+    """A round tube along a path, closed at both ends."""
+    verts, side = [], None
     for i, p in enumerate(path):
         t = path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]
         t /= np.linalg.norm(t)
-        side = np.array([t[2], 0, -t[0]])  # across the path, in its plane
+        if side is None:  # any direction across the path to start with, then carried along it so the tube never twists
+            side = np.cross([0, 1, 0] if abs(t[1]) < 0.9 else [1, 0, 0], t)
+        side = side - side.dot(t) * t
+        side /= np.linalg.norm(side)
         for a in np.linspace(0, 2 * np.pi, m, endpoint=False):
-            verts.append(p + r * (np.cos(a) * side + np.sin(a) * np.array([0, 1, 0])))
+            verts.append(p + r * (np.cos(a) * side + np.sin(a) * np.cross(t, side)))
     k = len(path)
     verts += [path[0], path[-1]]
     faces = []
@@ -182,8 +196,8 @@ def mug() -> dict[str, Mesh]:
 
 
 def table(hx: float, hy: float, thick: float, height: float) -> dict[str, Mesh]:
-    """What makes a board a table: a steel tube frame bolted together, leveling feet, a wood strip around the edge,
-    and the plate the arm is bolted to. The top's upper face is z = 0 and its center is the origin; hx and hy are its half sizes."""
+    """What makes a board a table: a steel tube frame bolted together, leveling feet, and a wood strip around the edge.
+    The top's upper face is z = 0 and its center is the origin; hx and hy are its half sizes."""
     leg, rail, inset, under = 0.05, 0.06, 0.04, -thick
     lx, ly = hx - inset - leg / 2, hy - inset - leg / 2  # where the legs stand
     steel = [_slab(leg, leg, height - thick - 0.03, 0.006, 0.001, (sx * lx, sy * ly, -height + 0.03)) for sx in (-1, 1) for sy in (-1, 1)]
@@ -206,6 +220,55 @@ def mount() -> dict[str, Mesh]:
     """The plate an arm is bolted to, with its four bolts. The arm stands at the origin."""
     cap = [(0, 0.006), (0.0065, 0.006), (0.0065, 0.0125), (0.0058, 0.0135), (0, 0.0135)]
     return {"aluminum": _slab(0.2, 0.2, 0.006, 0.014, 0.0008), "bolt": _join(*[_lathe(cap, 20, (sx * 0.08, sy * 0.08, 0)) for sx in (-1, 1) for sy in (-1, 1)])}
+
+
+def gripper() -> dict[str, Mesh]:
+    """The shell of a parallel gripper's body: a coupling on the arm's flange, a black housing, and the rail the fingers slide on.
+    It stands on the flange with the fingers' side at z = 0.024, and the fingers slide along x."""
+    screws = [_lathe([(0, 0), (0.0028, 0), (0.0028, 0.0012), (0, 0.0012)], 12, (sx * 0.038, sy * 0.014, 0.024)) for sx in (-1, 1) for sy in (-1, 1)]
+    return {
+        "aluminum": _join(_lathe([(0, 0), (0.0375, 0), (0.0375, 0.007), (0, 0.007)], 48), _slab(0.086, 0.016, 0.001, 0.002, 0.0003, (0, 0, 0.0238))),
+        "anodized": _slab(0.094, 0.044, 0.0175, 0.01, 0.0015, (0, 0, 0.0065)),
+        "bolt": _join(*screws),
+        "accent": _box(0.008, 0.0004, 0.002, (0.03, -0.0221, 0.014)),  # a status light
+    }
+
+
+def finger() -> dict[str, Mesh]:
+    """One gripper finger: a carriage on the rail, a machined blade and a rubber pad. It stands on the rail and grips toward -x."""
+    blade = _join(_slab(0.016, 0.026, 0.014, 0.002, 0.0008, (0.004, 0, 0)), _slab(0.006, 0.022, 0.112, 0.0015, 0.0008, (0.001, 0, 0.012)))
+    screws = [_moved(_lathe([(0, 0), (0.0022, 0), (0.0022, 0.001), (0, 0.001)], 12), np.c_[[0, 1, 0], [0, 0, 1], [1, 0, 0]], np.array([0.004, 0, z])) for z in (0.022, 0.04)]
+    return {"aluminum": blade, "bolt": _join(*screws), "well": _slab(0.002, 0.02, 0.05, 0.0008, 0.0005, (-0.003, 0, 0.073))}
+
+
+def wiring(edge: float, floor: float) -> dict[str, Mesh]:
+    """What an arm is wired to: a control box on the floor under the table, an emergency stop on the table, and their cables,
+    which run off the table's back edge at y = `edge` and down to the box. The arm stands at the origin on a table whose top is z = 0."""
+    w, d, h = 0.46, 0.27, 0.42
+    bx, by = 0.22, edge + 0.3  # the box's center
+    back, low = by - d / 2, floor + 0.012
+    box = _slab(w, d, h, 0.012, 0.003, (bx, by, low))
+    door = _slab(w - 0.03, 0.002, h - 0.03, 0.006, 0.0008, (bx, by + d / 2, low + 0.015))
+    handle = _slab(0.012, 0.012, 0.09, 0.003, 0.001, (bx + w / 2 - 0.045, by + d / 2 + 0.002, low + h / 2 - 0.045))
+    feet = [_lathe([(0, 0), (0.014, 0), (0.014, 0.012), (0, 0.012)], 20, (bx + sx * (w / 2 - 0.04), by + sy * (d / 2 - 0.04), floor)) for sx in (-1, 1) for sy in (-1, 1)]
+    glands = [_moved(_lathe([(0, 0), (0.011, 0), (0.011, 0.01), (0.008, 0.016), (0, 0.016)], 6), np.c_[[1, 0, 0], [0, 0, 1], [0, -1, 0]], np.array([x, back, low + 0.06])) for x in (bx - 0.1, bx)]
+
+    stop = np.array([0.2, edge + 0.07, 0])  # where the emergency stop stands
+    button = _lathe([(0, 0.04), (0.016, 0.04), (0.016, 0.046), (0.021, 0.048), (0.021, 0.054), (0.017, 0.059), (0.009, 0.062), (0, 0.0625)], 40, tuple(stop))
+    collar = _lathe([(0, 0.04), (0.019, 0.04), (0.019, 0.044), (0, 0.044)], 40, tuple(stop))
+    hang = edge - 0.011  # where a cable hangs behind the table
+    arm = _curve([(0, -0.06, 0.03), (0, -0.1, 0.03), (0.01, -0.125, 0.007), (0.03, hang + 0.03, 0.007), (0.035, hang, 0.004), (0.04, hang - 0.004, -0.06),
+                  (0.07, hang, floor + 0.3), (0.1, hang + 0.02, floor + 0.02), (bx - 0.1, back - 0.09, floor + 0.012), (bx - 0.1, back - 0.05, low + 0.06), (bx - 0.1, back - 0.012, low + 0.06)])
+    lead = _curve([(stop[0], stop[1] - 0.035, 0.02), (stop[0], stop[1] - 0.05, 0.02), (stop[0] + 0.01, hang + 0.02, 0.004), (stop[0] + 0.012, hang, 0.003), (stop[0] + 0.014, hang - 0.003, -0.05),
+                   (bx + 0.02, hang, floor + 0.3), (bx + 0.03, hang + 0.03, floor + 0.03), (bx, back - 0.08, floor + 0.01), (bx, back - 0.05, low + 0.06), (bx, back - 0.012, low + 0.06)])
+    plug = _moved(_lathe([(0, 0), (0.013, 0), (0.013, 0.03), (0.009, 0.036), (0, 0.036)], 24), np.c_[[1, 0, 0], [0, 0, 1], [0, -1, 0]], np.array([0, -0.045, 0.03]))  # where the cable leaves the arm's base
+    return {
+        "cabinet": _join(box, door),
+        "well": _join(handle, *feet, _tube(arm, 0.007), _tube(lead, 0.0035, 8), plug),
+        "bolt": _join(*glands, collar),
+        "hazard": _slab(0.072, 0.072, 0.04, 0.008, 0.002, tuple(stop)),
+        "stop": button,
+    }
 
 
 def notebook() -> dict[str, Mesh]:

@@ -31,6 +31,9 @@ const FINISH: Record<string, THREE.MeshPhysicalMaterialParameters> = {
   pen: { roughness: 0.3, clearcoat: 0.6 },
   legend: { emissive: "#c9d2de", emissiveIntensity: 0.5 }, // backlit letters on the keys
   bolt: { metalness: 1, roughness: 0.3 }, // zinc-plated steel
+  anodized: { metalness: 0.9, roughness: 0.45 }, // the gripper's housing
+  cabinet: { metalness: 0.3, roughness: 0.5 }, // the control box's painted sheet steel
+  stop: { roughness: 0.25, clearcoat: 0.6 },
   banding: { roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.4 }, // the solid wood strip around the table's edge
 };
 const PLASTIC: THREE.MeshPhysicalMaterialParameters = { roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.4 };
