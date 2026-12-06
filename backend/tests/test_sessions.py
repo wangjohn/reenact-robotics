@@ -161,6 +161,7 @@ def test_a_tool_that_cannot_run_tells_claude_why(client, claude):
 
 def test_claude_reads_the_video_the_protocol_and_a_chosen_scene(client, claude, tmp_path):
     seen = claude(use("read_document", "look_at_scene", "look_at_frame", look_at_frame={"time_s": 3}),
+                  use("look_at_frame", look_at_frame={"time_s": 1, "end_s": 3, "count": 3}),
                   Reply(content=[Block(type="thinking", thinking="Gray, then white."), Block(type="text", text="Nothing to do.")], stop_reason="end_turn"))
     make_video(tmp_path / "demo.MP4")
     with open(tmp_path / "demo.MP4", "rb") as video:
@@ -171,7 +172,9 @@ def test_claude_reads_the_video_the_protocol_and_a_chosen_scene(client, claude, 
     assert "Call look_at_scene" in seen[0]["content"] and "written protocol" in seen[0]["content"]
     protocol, scene, frame = (r["content"] for r in seen[1]["content"])
     assert protocol[0]["text"] == "Stack A on B." and "block_a" in scene[0]["text"] and frame[1]["type"] == "image"
-    assert [e["kind"] for e in state["log"]] == ["tool", "tool", "tool", "thinking", "note", "done"]
+    closer = seen[2]["content"][0]["content"]  # a time range comes back as one labeled grid
+    assert closer[0]["text"].startswith("3 moments from 1.0 s to 3.0 s") and closer[1]["type"] == "image"
+    assert [e["kind"] for e in state["log"]] == ["tool", "tool", "tool", "tool", "thinking", "note", "done"]
 
     # The picture Claude looked at and the video are served; nothing else in the folder is.
     image = state["log"][2]["image"]
@@ -239,7 +242,8 @@ def test_a_failed_call_to_claude_ends_the_session_with_a_reason(client, claude, 
     claude(reply)
     session = client.post("/api/sessions", data={"prompt": "Do it."}).json()
     state = wait_until(client, session["id"])
-    assert state["status"] == "error" and state["log"][-1] == {"id": state["n_log"], "kind": "error", "text": shown}
+    last = state["log"][-1]
+    assert state["status"] == "error" and last.pop("at") > 0 and last == {"id": state["n_log"], "kind": "error", "text": shown}
     assert session["id"] not in loop.running
 
 
@@ -294,6 +298,8 @@ def test_teaching_pauses_when_the_months_money_is_spent(client, claude, monkeypa
     assert wait_until(client, session["id"])["status"] == "declined"  # Claude's own ending, not a cut-off
     state = client.get("/api/spend").json()
     assert state["spent"] == pytest.approx(before + 0.03) and "Your organization has used its" in state["paused"]
+    with db.SessionLocal() as s:  # each call is marked with its session, so a session's cost can be read
+        assert s.query(db.Usage).filter_by(session_id=session["id"]).count() == 2
     refused = client.post("/api/sessions", data={"prompt": "Again."})
     assert refused.status_code == 402 and refused.json()["detail"] == state["paused"]
     assert "This month's limit is reached" in loop.claude_recover(recover_request())["reason"]  # a run carries on without Claude

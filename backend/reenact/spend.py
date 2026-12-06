@@ -44,9 +44,9 @@ def cost(response) -> float:
     return total
 
 
-def record(response) -> None:
+def record(response, session_id: int | None = None) -> None:
     with db.SessionLocal() as s:
-        s.add(db.Usage(model=response.model, tokens=response.usage.model_dump(mode="json", exclude_none=True), dollars=cost(response)))
+        s.add(db.Usage(model=response.model, tokens=response.usage.model_dump(mode="json", exclude_none=True), dollars=cost(response), session_id=session_id))
         s.commit()
 
 

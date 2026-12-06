@@ -46,7 +46,7 @@ running: set[int] = set()  # the sessions with a thread in this process
 
 TOOL_LABELS = {
     "sample_frames": "Picking keyframes from the video",
-    "look_at_frame": "Looking closely at a frame",
+    "look_at_frame": "Looking closely at the video",
     "read_document": "Reading the protocol",
     "build_scene": "Building the scene",
     "look_at_scene": "Looking at the scene",
@@ -123,7 +123,7 @@ class AgentSession:
 
     def log(self, kind: str, text: str, **extra) -> int:
         with self.row() as row:
-            entry = {"id": len(row.log) + 1, "kind": kind, "text": text, **extra}
+            entry = {"id": len(row.log) + 1, "kind": kind, "text": text, "at": round(time.time(), 1), **extra}
             row.log = [*row.log, entry]
             return entry["id"]
 
@@ -179,7 +179,7 @@ class AgentSession:
                 messages=[{"role": "user", "content": [_text({"things": world.describe()}), _text("The simulation, from the front and from above:"),
                                                        *map(_image, views), *pictures]}],
             )
-            spend.record(response)
+            spend.record(response, self.id)
             check = self.video_checks[moment] = response.parsed_output.model_dump()
         except Exception:  # noqa: BLE001 - the check is a second opinion; teaching goes on without it
             return [], ", could not be checked against the video"
@@ -198,18 +198,29 @@ class AgentSession:
     def tool_sample_frames(self, args: dict) -> ToolResult:
         if not self.video:
             raise ToolError("No video was provided. Work from the teacher's prompt and the scene.")
-        picked = frames.sample_keyframes(self.video, int(args.get("max_frames") or 10))
+        overview, picked = frames.sample(self.video, int(args["max_frames"]) if args.get("max_frames") else None)
         names = [self.save_image(image) for _, image in picked]
         self.keyframes = [round(t, 2) for t, _ in picked]
         self._update(keyframes=[{"t": t, "image": n} for t, n in zip(self.keyframes, names)])
-        content = [block for t, image in picked for block in (_text(f"t = {t:.1f} s"), _image(image))]
-        return content, f"{len(picked)} keyframes", None
+        content = [_text("The whole video at evenly spaced moments, each with its time in the corner:"), _image(overview),
+                   _text("Keyframes, at the still moments between movements:"),
+                   *[block for t, image in picked for block in (_text(f"t = {t:.1f} s"), _image(image))]]
+        return content, f"{len(picked)} keyframes", self.save_image(overview)
 
     def tool_look_at_frame(self, args: dict) -> ToolResult:
         if not self.video:
             raise ToolError("No video was provided.")
-        t, image = frames.frame_at(self.video, float(args["time_s"]))
-        return [_text(f"t = {t:.1f} s"), _image(image)], f"t = {t:.1f} s", self.save_image(image)
+        start = float(args["time_s"])
+        if args.get("end_s") is None:
+            t, image = frames.frame_at(self.video, start)
+            return [_text(f"t = {t:.1f} s"), _image(image)], f"t = {t:.1f} s", self.save_image(image)
+        end = float(args["end_s"])
+        if end <= start:
+            raise ToolError("end_s must be after time_s.")
+        moments = frames.frames_between(self.video, start, end, min(max(int(args.get("count") or 8), 2), 8))
+        grid = frames.sheet(moments, frames.GRID_EDGE, 4)
+        span = f"{moments[0][0]:.1f} s to {moments[-1][0]:.1f} s"
+        return [_text(f"{len(moments)} moments from {span}, each with its time in the corner:"), _image(grid)], span, self.save_image(grid)
 
     def tool_read_document(self, args: dict) -> ToolResult:
         if not self.protocol:
@@ -361,7 +372,7 @@ class AgentSession:
                 messages=messages,
             )
             messages.append({"role": "assistant", "content": response.content})
-            spend.record(response)
+            spend.record(response, self.id)
             last_note = None
             for block in response.content:
                 if block.type == "thinking" and block.thinking:
