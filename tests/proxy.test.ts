@@ -17,9 +17,16 @@ beforeEach(() => {
 
 test("a visitor who is not signed in is sent to sign in, and brought back afterwards", async () => {
   expect((await visit("/review?skill=3")).headers.get("location")).toBe("https://reenactrobotics.com/sign-in?next=%2Freview%3Fskill%3D3");
-  expect((await visit("/")).headers.get("location")).toBe("https://reenactrobotics.com/sign-in");
+  expect((await visit("/welcome")).headers.get("location")).toBe("https://reenactrobotics.com/sign-in?next=%2Fwelcome"); // only "/" shows the homepage
   for (const open of ["/sign-in", "/accept-invitation/inv_1"]) expect((await visit(open)).headers.get("location")).toBeNull();
   expect((await visit("/review", { cookie })).headers.get("location")).toBeNull();
+});
+
+test("the front page is the public homepage for a visitor and the app's Home once signed in", async () => {
+  expect((await visit("/")).headers.get("x-middleware-rewrite")).toBe("https://reenactrobotics.com/welcome");
+  const home = await visit("/", { cookie });
+  expect(home.headers.get("x-middleware-rewrite")).toBeNull();
+  expect(home.headers.get("location")).toBeNull();
 });
 
 test("a signed-in backend call carries a token made here, and neither the cookie nor a token the browser sent", async () => {

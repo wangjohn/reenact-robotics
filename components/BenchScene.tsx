@@ -1,7 +1,7 @@
 "use client";
 
 import { OrbitControls } from "@react-three/drei";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Clapperboard } from "lucide-react";
 import { lazy, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
@@ -13,13 +13,21 @@ const Cinematic = lazy(() => import("./Cinematic")); // the path tracer is loade
 
 type Loaded = { scene: SceneGeometry; geometries: THREE.BufferGeometry[] };
 
-const cache = new Map<number, Promise<Loaded>>();
+const cache = new Map<number | string, Promise<Loaded>>();
+const file = (url: string) => fetch(url).then((r) => (r.ok ? r : Promise.reject(new Error("The scene did not load."))));
 
-/** A scene's geometry and meshes come from the backend's MuJoCo model, once per scene. */
-function loadScene(id: number): Promise<Loaded> {
+/**
+ * A scene's geometry and meshes come from the backend's MuJoCo model, once per scene.
+ * A string is a folder of the same two answers saved as files, for a page with no backend to ask.
+ */
+function loadScene(id: number | string): Promise<Loaded> {
   const cached = cache.get(id);
   if (cached) return cached;
-  const loading = Promise.all([api.geometry(id), api.meshes(id)]).then(([scene, buffer]) => {
+  const parts: [Promise<SceneGeometry>, Promise<ArrayBuffer>] =
+    typeof id === "number"
+      ? [api.geometry(id), api.meshes(id)]
+      : [file(`${id}/geometry.json`).then((r) => r.json()), file(`${id}/meshes.bin`).then((r) => r.arrayBuffer())];
+  const loading = Promise.all(parts).then(([scene, buffer]) => {
     const verts = new Float32Array(buffer, 0, scene.n_verts * 3);
     const faces = new Uint32Array(buffer, scene.n_verts * 12, scene.n_faces * 3);
     const geometries = scene.meshes.map((mesh) => {
@@ -117,10 +125,30 @@ function Still({ poses, onStill }: { poses: RefObject<Float32Array | null>; onSt
   return null;
 }
 
+export type Stage = {
+  files: string; // the folder with geometry.json and meshes.bin
+  camera: [number, number, number];
+  distance: number; // from the camera to what it looks at
+  azimuth: number; // the camera's starting angle around the table
+  shift: [number, number]; // where the table sits in the view, as a fraction of its width and height from the center
+};
+
+/** Moves the picture inside the view without moving the camera, so the table can sit beside the page's words. */
+function Frame({ shift }: { shift: [number, number] }) {
+  const { camera, size } = useThree();
+  useEffect(() => {
+    if (!(camera instanceof THREE.PerspectiveCamera)) return;
+    camera.setViewOffset(size.width, size.height, -shift[0] * size.width, -shift[1] * size.height, size.width, size.height);
+    return () => camera.clearViewOffset();
+  }, [camera, size, shift]);
+  return null;
+}
+
 /** The 3D view. It draws whatever poses the backend's simulator produced; it simulates nothing. */
 /** Pass `cinematic` to choose the view from outside. Without it, the scene shows its own Cinematic button. */
-export default function BenchScene(props: { sceneId: number; poses: RefObject<Float32Array | null>; interactive?: boolean; cinematic?: boolean; onStill?: (url: string) => void }) {
-  const { sceneId, poses, interactive = true, onStill } = props;
+/** `stage` is the public homepage's view: baked scene files, a plain backdrop, and a camera that can only look around a little. */
+export default function BenchScene(props: { sceneId: number; poses: RefObject<Float32Array | null>; interactive?: boolean; cinematic?: boolean; onStill?: (url: string) => void; stage?: Stage }) {
+  const { sceneId, poses, interactive = true, onStill, stage } = props;
   const [state, setState] = useState<{ id: number; loaded: Loaded } | null>(null);
   const loaded = state?.id === sceneId ? state.loaded : null; // never draw one scene with another's poses
   const [error, setError] = useState<string | null>(null);
@@ -128,12 +156,33 @@ export default function BenchScene(props: { sceneId: number; poses: RefObject<Fl
   const cinematic = props.cinematic ?? own;
   useEffect(() => {
     let cancelled = false;
-    loadScene(sceneId).then(
+    loadScene(stage?.files ?? sceneId).then(
       (l) => !cancelled && setState({ id: sceneId, loaded: l }),
       (e: Error) => !cancelled && setError(e.message),
     );
     return () => void (cancelled = true);
-  }, [sceneId]);
+  }, [sceneId, stage?.files]);
+
+  if (stage) {
+    // No words while loading or on failure: the page behind already shows a still.
+    if (!loaded) return null;
+    return (
+      <Canvas className="animate-fade" camera={{ position: stage.camera, fov: 30 }} dpr={[1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
+        <Lighting studio />
+        <group rotation={[-Math.PI / 2, 0, 0]}>
+          <Bodies loaded={loaded} poses={poses} />
+        </group>
+        <Lens focus={TARGET} studio />
+        <Frame shift={stage.shift} />
+        {onStill && <Still poses={poses} onStill={onStill} />}
+        {/* Look around the table, not under it, behind it or away from it. */}
+        <OrbitControls makeDefault target={TARGET} enablePan={false} enableDamping dampingFactor={0.08} rotateSpeed={0.5} zoomSpeed={0.5}
+          minDistance={stage.distance * 0.75} maxDistance={stage.distance * 1.15}
+          minPolarAngle={Math.PI * 0.28} maxPolarAngle={Math.PI * 0.46}
+          minAzimuthAngle={stage.azimuth - Math.PI / 3} maxAzimuthAngle={stage.azimuth + Math.PI / 3} />
+      </Canvas>
+    );
+  }
 
   if (error) return <div className="grid h-full place-items-center p-6 text-center text-sm text-fail">{error}</div>;
   if (!loaded) return <div className="grid h-full place-items-center text-sm text-muted">Loading the scene…</div>;

@@ -24,7 +24,8 @@ const FINISH: Record<string, THREE.MeshPhysicalMaterialParameters> = {
   screen: { roughness: 0.1, emissive: "#6f8fd0", emissiveIntensity: 0.45 }, // a lit laptop screen
 };
 const PLASTIC: THREE.MeshPhysicalMaterialParameters = { roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.4 };
-const GRAIN_PER_METRE = 1.5; // how many times the wood texture repeats per metre; sim/look.py uses the same number
+const NORMAL = new THREE.Vector2(0.6, 0.6);
+const GRAIN_PER_METRE = 1; // how many times the wood texture repeats per metre; sim/look.py uses the same number
 
 /** Shows the fallback if anything inside fails, such as a texture that will not load, so the page keeps working. */
 class Safe extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
@@ -41,13 +42,13 @@ function Wood() {
       const texture = maps[key].clone();
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
       texture.repeat.set(GRAIN_PER_METRE, GRAIN_PER_METRE); // the box's texture coordinates are already in metres
-      texture.anisotropy = 8;
+      texture.anisotropy = 16;
       out[key] = texture;
     }
     out.map.colorSpace = THREE.SRGBColorSpace;
     return out;
   }, [maps]);
-  return <meshPhysicalMaterial {...tiled} clearcoat={0.3} clearcoatRoughness={0.45} />;
+  return <meshPhysicalMaterial {...tiled} normalScale={NORMAL} clearcoat={0.35} clearcoatRoughness={0.35} />; // oiled oak: the grain shows through a thin sheen
 }
 
 /** The material for one geom: wood for the table, a finish by name for the arm, coloured plastic otherwise. */
@@ -102,32 +103,51 @@ function Room({ traced }: { traced: boolean }) {
   );
 }
 
-/** A photographed room to stand in and be lit by, plus one window-like light that casts the shadows. */
-export function Lighting({ traced = false }: { traced?: boolean }) {
+const STUDIO = "#ffffff"; // the studio's backdrop; the lens turns it into the page's ground color
+
+/** A plain backdrop and a floor that shows only shadows, so the table stands on the page itself. */
+function Studio() {
+  return (
+    <>
+      <color attach="background" args={[STUDIO]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR + 0.001, 0]} receiveShadow>
+        <planeGeometry args={[12, 12]} />
+        <shadowMaterial transparent opacity={0.16} />
+      </mesh>
+    </>
+  );
+}
+
+/**
+ * A photographed room to stand in and be lit by, plus one window-like light that casts the shadows.
+ * With `studio` the room still lights the scene but is not shown: the backdrop is plain.
+ */
+export function Lighting({ traced = false, studio = false }: { traced?: boolean; studio?: boolean }) {
   return (
     <>
       <Safe fallback={<><ambientLight intensity={1.5} /><color attach="background" args={["#F4F6F3"]} /></>}>
         <Environment files="/look/room_1k.hdr" environmentIntensity={0.9} environmentRotation={[0, ROOM_TURN, 0]} />
-        <Room traced={traced} />
+        {studio ? <Studio /> : <Room traced={traced} />}
       </Safe>
       <directionalLight position={[-1.6, 2.4, -0.6]} intensity={3.5} color="#fff3e2" castShadow
-        shadow-mapSize={[2048, 2048]} shadow-bias={-0.0002} shadow-normalBias={0.01} shadow-radius={6}>
-        <orthographicCamera attach="shadow-camera" args={[-1.6, 1.6, 1.6, -1.6, 0.5, 7]} />
+        shadow-mapSize={studio ? [4096, 4096] : [2048, 2048]} shadow-bias={-0.0002} shadow-normalBias={0.01} shadow-radius={6}>
+        {/* The studio's bare floor shows the whole table's shadow, so the light has to cover more ground. */}
+        <orthographicCamera attach="shadow-camera" args={studio ? [-2.6, 2.6, 2.6, -2.6, 0.5, 8] : [-1.6, 1.6, 1.6, -1.6, 0.5, 7]} />
       </directionalLight>
     </>
   );
 }
 
-/** What a camera adds: contact shading, a little glow and blur, and filmic colour. */
-export function Lens({ focus }: { focus: [number, number, number] }) {
+/** What a camera adds: contact shading, a little glow and blur, and filmic colour. In the studio the backdrop stays even and bright. */
+export function Lens({ focus, studio = false }: { focus: [number, number, number]; studio?: boolean }) {
   return (
     <Safe fallback={null}>
       <EffectComposer multisampling={0}>
         <N8AO aoRadius={0.06} distanceFalloff={0.5} intensity={2.5} halfRes />
         <DepthOfField target={focus} worldFocusRange={1.6} bokehScale={2} />
         <Bloom intensity={0.15} luminanceThreshold={1.2} mipmapBlur />
-        <Vignette darkness={0.35} offset={0.3} />
-        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        <Vignette darkness={studio ? 0 : 0.35} offset={0.3} />
+        <ToneMapping mode={studio ? ToneMappingMode.NEUTRAL : ToneMappingMode.ACES_FILMIC} />
         <SMAA />
       </EffectComposer>
     </Safe>

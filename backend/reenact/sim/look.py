@@ -34,7 +34,7 @@ def dress(spec: mujoco.MjSpec, table: str) -> None:
         texture.data = image.tobytes()
         wood.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = "wood"
         wood.texuniform = True  # tile by metres, not once per face
-        wood.texrepeat = [1.5, 1.5]  # components/look.tsx uses the same number
+        wood.texrepeat = [1, 1]  # components/look.tsx uses the same number
     else:
         wood.rgba = [0.62, 0.45, 0.3, 1]
     geom = spec.geom(table)

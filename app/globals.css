@@ -39,6 +39,13 @@
       transform: translateY(8px);
     }
   }
+  /* A picture that takes time to arrive fades in instead of popping. */
+  --animate-fade: fade 0.8s ease-out both;
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
 body {
