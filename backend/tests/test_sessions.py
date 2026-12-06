@@ -82,6 +82,24 @@ def test_claude_asks_a_question_and_carries_on_with_the_answer(client, claude):
     assert client.get(f"/api/sessions/{session['id']}?after={state['n_log']}").json()["log"] == []
 
 
+def test_claude_carries_on_with_a_guess_when_nobody_answers_and_hears_a_late_answer(client, claude, monkeypatch):
+    monkeypatch.setattr(loop, "ANSWER_WAIT", 0.05)
+    question = {"question": "Which block goes first?", "suggested_answers": ["Red", "Blue"]}
+
+    def answer_late(request):  # the teacher comes back while Claude is working on its guess
+        assert client.post(f"/api/sessions/{session['id']}/answer", json={"text": "Blue"}).json() == {"ok": True}
+        return use("look_at_scene")
+
+    seen = claude(use("ask_teacher", ask_teacher=question), answer_late, say("Blue first, then."))
+    session = client.post("/api/sessions", data={"prompt": "Stack them.", "scene_id": scene_id(client)}).json()
+    state = wait_until(client, session["id"])
+    assert "Carry on with your best guess" in str(seen[1])
+    assert 'Note from the teacher: My answer to "Which block goes first?": Blue' in str(seen[2])
+    assert state["question"] is None
+    assert "carrying on with a best guess" in state["log"][0]["detail"]
+    assert any(e["text"] == 'You: My answer to "Which block goes first?": Blue' for e in state["log"])
+
+
 def test_stop_ends_a_session_that_is_waiting_on_a_question(client, claude):
     claude(use("ask_teacher", ask_teacher={"question": "Ready?"}))
     session = client.post("/api/sessions", data={"prompt": "Stack them."}).json()

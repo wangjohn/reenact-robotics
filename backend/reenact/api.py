@@ -306,8 +306,13 @@ def answer(session_id: int, body: Answer) -> dict:
     live = agent.live_sessions.get(session_id)
     if not live or not live.question:
         raise HTTPException(409, "This session is not waiting for an answer.")
-    live.answer = body.text
-    live.answered.set()
+    with live.lock:
+        if live.question.get("assumed"):  # Claude went ahead on a guess, so the answer reaches it as a note
+            live.notes.append(f'My answer to "{live.question["question"]}": {body.text}')
+            live.question = None
+        else:
+            live.answer = body.text
+            live.answered.set()
     return {"ok": True}
 
 

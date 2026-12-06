@@ -22,6 +22,7 @@ from . import frames
 from .prompt import AGENT_SYSTEM, MATCH_SYSTEM, MODEL, RECOVER_SYSTEM, TOOLS
 
 MAX_TURNS = 40
+ANSWER_WAIT = 600  # seconds Claude waits for an answer before carrying on with its best guess
 
 TOOL_LABELS = {
     "sample_frames": "Picking keyframes from the video",
@@ -70,6 +71,7 @@ class LiveSession:
     question: dict | None = None
     answer: str | None = None
     answered: threading.Event = field(default_factory=threading.Event)
+    lock: threading.Lock = field(default_factory=threading.Lock)  # so an answer and the end of the wait cannot cross
     notes: list[str] = field(default_factory=list)  # corrections the teacher sent while Claude works
     stop: threading.Event = field(default_factory=threading.Event)
 
@@ -212,8 +214,14 @@ class AgentSession:
         question = {"question": str(args["question"]), "suggestions": [str(a) for a in args.get("suggested_answers", [])]}
         self.live.answered.clear()
         self.live.question = question
-        self.live.answered.wait()
-        self.live.question = None
+        self.live.answered.wait(ANSWER_WAIT)
+        with self.live.lock:
+            if not self.live.answered.is_set():
+                # The question stays open. A later answer reaches Claude the way a note does.
+                self.live.question = {**question, "assumed": True}
+                return [_text(f"No answer after {ANSWER_WAIT // 60} minutes. Carry on with your best guess and say in the skill's Clarifications that it is an assumption. "
+                              "If the teacher answers later it arrives as a note from the teacher.")], "No answer yet, carrying on with a best guess", None
+            self.live.question = None
         if self.live.stop.is_set():
             raise Stopped
         self.log("question", question["question"], detail=self.live.answer)
