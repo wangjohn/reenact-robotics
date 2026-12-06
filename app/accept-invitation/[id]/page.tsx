@@ -27,7 +27,7 @@ function AcceptInvitation() {
     const call = accept ? authClient.organization.acceptInvitation : authClient.organization.rejectInvitation;
     const result = await call({ invitationId: id });
     if (result.error) setError(result.error.message ?? "That did not work.");
-    else router.push(accept ? "/organization" : "/");
+    else router.push(accept ? "/settings" : "/");
   };
 
   const found = invitation.data?.data;
