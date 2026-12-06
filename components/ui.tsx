@@ -1,5 +1,6 @@
 /** The component kit: the small pieces every screen is built from. */
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
+import Link from "next/link";
+import type { ButtonHTMLAttributes, ComponentProps, HTMLAttributes, ReactNode } from "react";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
@@ -13,22 +14,25 @@ export function Logo({ compact }: { compact?: boolean }) {
   );
 }
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost"; size?: "md" | "sm" | "icon" };
+type ButtonLook = { variant?: "primary" | "secondary" | "ghost"; size?: "md" | "sm" | "icon" };
 
-export function Button({ variant = "secondary", size = "md", className, ...props }: ButtonProps) {
-  return (
-    <button
-      {...props}
-      className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-control text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-        size === "md" ? "h-11 px-4" : size === "sm" ? "h-9 px-3" : "size-11 shrink-0",
-        variant === "primary" && "bg-primary text-white hover:bg-primary-ink",
-        variant === "secondary" && "border border-line bg-white text-ink hover:bg-ground",
-        variant === "ghost" && "text-muted hover:bg-ground hover:text-ink",
-        className,
-      )}
-    />
+const buttonClass = ({ variant = "secondary", size = "md" }: ButtonLook, className?: string) =>
+  cx(
+    "inline-flex items-center justify-center gap-2 rounded-control text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+    size === "md" ? "h-11 px-4" : size === "sm" ? "h-9 px-3" : "size-11 shrink-0",
+    variant === "primary" && "bg-primary text-white hover:bg-primary-ink",
+    variant === "secondary" && "border border-line bg-white text-ink hover:bg-ground",
+    variant === "ghost" && "text-muted hover:bg-ground hover:text-ink",
+    className,
   );
+
+export function Button({ variant, size, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & ButtonLook) {
+  return <button {...props} className={buttonClass({ variant, size }, className)} />;
+}
+
+/** A link to another page that looks like a button. */
+export function ButtonLink({ variant, size, className, ...props }: ComponentProps<typeof Link> & ButtonLook) {
+  return <Link {...props} className={buttonClass({ variant, size }, className)} />;
 }
 
 export function Card({ className, children, ...props }: HTMLAttributes<HTMLDivElement> & { children: ReactNode }) {

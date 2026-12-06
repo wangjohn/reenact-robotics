@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { betterAuth, getCurrentAdapter } from "better-auth";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { jwt, organization } from "better-auth/plugins";
+import { emailOTP, jwt, organization } from "better-auth/plugins";
 import { Pool } from "pg";
 
 const env = process.env;
@@ -68,9 +68,8 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: true,
-    sendOnSignIn: true, // signing in before confirming sends a fresh link
+    sendOnSignIn: true, // signing in before confirming sends a fresh code
     autoSignInAfterVerification: true,
-    sendVerificationEmail: ({ user, url }) => sendEmail(user.email, "Confirm your email for Reenact", `Someone created a Reenact account with this address. If that was you, confirm it:\n${url}\n\nIf it was not you, do not open the link.`),
   },
   socialProviders: { ...(github && { github }), ...(google && { google }) },
   databaseHooks: {
@@ -121,6 +120,17 @@ export const auth = betterAuth({
     },
   },
   plugins: [
+    // An address is confirmed by typing an emailed code into the browser that created the account.
+    // A link would let someone create an account with another person's address and have that person confirm it.
+    emailOTP({
+      overrideDefaultEmailVerification: true,
+      disableSignUp: true,
+      otpLength: 8,
+      sendVerificationOTP: async ({ email, otp, type }) => {
+        if (type !== "email-verification") return; // codes are only for confirming an address
+        await sendEmail(email, "Your Reenact code", `Your code is ${otp}\n\nType it on the page where you created your account. If you did not create one, ignore this email and share the code with no one.`);
+      },
+    }),
     organization({
       requireEmailVerificationOnInvitation: true,
       sendInvitationEmail: (data) =>

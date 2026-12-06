@@ -20,11 +20,21 @@ dev:
 
 check: check-backend check-frontend
 
+# The least each backend package may be covered by the tests, in percent of lines. The frontend's
+# minimums are in vitest.config.mts. Raise a number when you add tests; lower one only with a reason
+# in the pull request.
+COVERAGE_MINIMUMS = reenact/*.py:96 reenact/agent/*:95 reenact/runtime/*:96 reenact/sim/*:93
+
 check-backend:
-	cd backend && ./scripts/fetch_models.sh && uv run ruff check . && uv run pytest -q
+	cd backend && ./scripts/fetch_models.sh && uv run ruff check . && uv run pytest -q --cov=reenact --cov-report=
+	@cd backend && for minimum in $(COVERAGE_MINIMUMS); do \
+		uv run coverage report --include="$${minimum%:*}" --fail-under="$${minimum#*:}" | tail -1 | sed "s|^TOTAL|$${minimum%:*}|"; \
+		uv run coverage report --include="$${minimum%:*}" --fail-under="$${minimum#*:}" >/dev/null \
+			|| { echo "Coverage of $${minimum%:*} is below $${minimum#*:}%. See what is missed: cd backend && uv run coverage report -m"; exit 1; }; \
+	done
 
 check-frontend:
-	npm run lint && npm run typecheck && npm run build
+	npm run lint && npm run typecheck && npm test && npm run build
 
 # After changing a table in backend/reenact/db.py: make migration m="what changed"
 # Writes a file in backend/reenact/migrations/versions. Read it, then commit it. The backend applies it on start.

@@ -156,3 +156,51 @@ def test_a_run_is_reproducible_from_its_seed():
     rb = run_skill(STACK, b, verification=True, policy_noise=0.8, seed=7)
     assert [e["type"] for e in ra.events] == [e["type"] for e in rb.events]
     assert a.snapshot() == b.snapshot()
+
+
+def escalating(skill):
+    skill = skill.model_copy(deep=True)
+    for step in skill.program.steps:
+        step.on_fail = "escalate"
+    return skill
+
+
+def test_a_retry_recovery_gets_one_more_try_and_then_the_run_stops():
+    result = run_skill(escalating(STACK), World(STACK_SCENE), verification=True, policy_noise=5, recover=lambda r: {"recovery": "retry", "reason": "Again."})
+    recoveries = [e for e in result.events if e["type"] == "recovery"]
+    assert [r["recovery"] for r in recoveries] == ["retry"]  # it does not loop
+    assert result.status == "stopped" and 'after recovery "retry"' in result.reason
+
+
+def test_return_and_skip_puts_the_thing_back_where_it_was_picked_up():
+    world = World(STACK_SCENE)
+    start = world.position("block_a")[:2]
+    result = run_skill(escalating(STACK), world, verification=True, policy_noise=5, recover=lambda r: {"recovery": "return_and_skip", "reason": "Back."})
+    assert result.status == "stopped" and world.held is None  # outside a for_each there is no next item to move on to
+    assert world.position("block_a")[:2] == pytest.approx(start, abs=0.01)
+
+
+def test_a_step_marked_stop_never_asks_for_a_recovery():
+    skill = STACK.model_copy(deep=True)
+    for step in skill.program.steps:
+        step.on_fail = "stop"
+    result = run_skill(skill, World(STACK_SCENE), verification=True, policy_noise=5, recover=lambda r: pytest.fail("asked"))
+    assert result.status == "stopped" and not any(e["type"] == "escalate" for e in result.events)
+
+
+PUT = {"op": "place", "on": "red_bin"}
+
+
+@pytest.mark.parametrize(("program", "goals", "problem"), [
+    ({"for_each": "every block", "steps": [PUT]}, [], 'Unsupported for_each "every block"'),
+    ({"for_each": "item in tubes", "steps": [PUT]}, [], 'no thing in the scene has group "tubes"'),
+    ({"steps": [{"op": "pick", "object": "item"}]}, [], 'pick "item" needs a for_each'),
+    ({"steps": [{"op": "pick", "object": "red_bin"}]}, [], '"red_bin" is not a movable thing'),
+    ({"steps": [{"op": "branch", "if": "item.weight > 1", "then": []}]}, [], 'Unsupported condition "item.weight > 1"'),
+    ({"steps": [{"op": "branch", "if": "ghost.colour == red", "then": []}]}, [], "names a thing that is not in the scene"),
+    ({"steps": [PUT]}, [{"object": "block_1", "on": "moon"}], 'goal: "block_1" on "moon"'),
+])
+def test_a_skill_that_does_not_fit_its_scene_is_caught_before_it_runs(program, goals, problem):
+    skill = SORT.model_copy(update={"program": Program.model_validate(program), "goals": [type(SORT.goals[0]).model_validate(g) for g in goals]})
+    problems = validate_skill(skill, SORT_SCENE)
+    assert len(problems) == 1 and problem in problems[0]

@@ -23,7 +23,7 @@ It installs the Python and Node packages, fetches the UR5e arm model (about 30 M
 starts the backend (port 8000) and the frontend together. Ctrl-C stops both.
 
 The first run also writes `.env.local` and creates the account tables. Create an account on the
-sign-in page; the confirmation link is printed in this terminal instead of emailed.
+sign-in page; the confirmation code is printed in this terminal instead of emailed.
 
 Teaching needs `ANTHROPIC_API_KEY` in your shell (`REENACT_ROBOTICS_CLAUDE_API_KEY` also works).
 Without an API key, everything except teaching works. Open any of the five skills, run it, shuffle
@@ -39,7 +39,7 @@ To put it on a server with Docker Compose, see [docs/deploy.md](docs/deploy.md).
 
 Sign-in is [Better Auth](https://better-auth.com), configured in `lib/auth.ts` and served by this app
 at `/api/auth`. People sign up with GitHub, Google or email, get a personal organization, and can
-create others and invite people from `/organization`. Accounts are by invitation: an address can
+invite people to it from Settings (`/settings`). Accounts are by invitation: an address can
 sign up only if it has a pending invitation or is listed in `SIGNUP_ALLOWED` (put your own address
 there to create the first account, or `*` locally). `.env.example` lists every setting. Locally
 nothing else is needed: accounts go in a SQLite file, GitHub and Google buttons stay hidden until
@@ -79,7 +79,7 @@ backend/reenact/
   api.py        HTTP API
   viewer.py     scene data for the browser
 backend/tests/  tests
-app/, components/, lib/   the three screens, the 3D viewer, the API client
+app/, components/, lib/   Home, Skills and the three teaching screens; the 3D viewer; the API client
 public/look/    room photo and textures (CC0, from Poly Haven)
 examples/<name>/          five example skills, each with its scene.json. Loaded into an empty
                           database on first start
