@@ -16,12 +16,19 @@ const FINISH: Record<string, THREE.MeshPhysicalMaterialParameters> = {
   black: { roughness: 0.6 },
   urblue: { roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.3 },
   steel: { metalness: 0.6, roughness: 0.55 }, // the table's powder-coated frame
-  aluminum: { metalness: 1, roughness: 0.4 },
+  aluminum: { metalness: 1, roughness: 0.38 }, // a laptop's bead-blasted shell
+  trackpad: { metalness: 0.6, roughness: 0.22 }, // glass over the same metal
+  well: { roughness: 0.9 },
+  keys: { roughness: 0.65 },
+  bezel: { roughness: 0.08, clearcoat: 1 }, // black glass
+  screen: { roughness: 0.08, clearcoat: 1, emissive: "#1b2230", emissiveIntensity: 0.6 }, // a lit laptop screen, showing an editor
+  glyphs: { emissive: "#aeb9c9", emissiveIntensity: 0.9 },
+  accent: { emissive: "#3fc08f", emissiveIntensity: 0.9 },
   ceramic: { roughness: 0.15, clearcoat: 1 },
   coffee: { roughness: 0.05 },
   paper: { roughness: 0.95 },
   cover: { roughness: 0.8 },
-  screen: { roughness: 0.1, emissive: "#6f8fd0", emissiveIntensity: 0.45 }, // a lit laptop screen
+  pen: { roughness: 0.3, clearcoat: 0.6 },
 };
 const PLASTIC: THREE.MeshPhysicalMaterialParameters = { roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.4 };
 const NORMAL = new THREE.Vector2(0.6, 0.6);
@@ -41,6 +48,7 @@ function Wood() {
     for (const key of Object.keys(maps) as (keyof typeof maps)[]) {
       const texture = maps[key].clone();
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.rotation = Math.PI / 2; // the grain runs along the table's long side
       texture.repeat.set(GRAIN_PER_METER, GRAIN_PER_METER); // the box's texture coordinates are already in meters
       texture.anisotropy = 16;
       out[key] = texture;

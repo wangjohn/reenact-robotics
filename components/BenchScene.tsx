@@ -5,6 +5,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Clapperboard } from "lucide-react";
 import { lazy, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
+import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { api, type SceneGeom, type SceneGeometry } from "@/lib/api";
 import { Box, Lens, Lighting, Surface } from "./look";
 import { Button } from "./ui";
@@ -34,8 +35,7 @@ function loadScene(id: number | string): Promise<Loaded> {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.BufferAttribute(verts.slice(mesh.vert_start * 3, (mesh.vert_start + mesh.vert_count) * 3), 3));
       geometry.setIndex(new THREE.BufferAttribute(faces.slice(mesh.face_start * 3, (mesh.face_start + mesh.face_count) * 3), 1));
-      geometry.computeVertexNormals();
-      return geometry;
+      return toCreasedNormals(geometry, Math.PI / 3.5); // smooth along curves, sharp at real edges
     });
     return { scene, geometries };
   });
