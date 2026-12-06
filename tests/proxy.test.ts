@@ -1,0 +1,56 @@
+/** The gate in front of every page and backend call. */
+import { NextRequest } from "next/server";
+import { beforeEach, expect, test, vi } from "vitest";
+
+const getToken = vi.fn();
+vi.mock("@/lib/auth", () => ({ auth: { api: { getToken } } }));
+const { proxy } = await import("@/proxy");
+
+const cookie = "better-auth.session_token=abc.def";
+const visit = (path: string, headers: Record<string, string> = {}) => proxy(new NextRequest(`https://reenactrobotics.com${path}`, { headers: { host: "reenactrobotics.com", ...headers } }));
+/** What the backend will receive: Next.js records each header the proxy passes on as x-middleware-request-<name>. */
+const passedOn = (response: Response, name: string) => response.headers.get(`x-middleware-request-${name}`);
+
+beforeEach(() => {
+  getToken.mockReset().mockResolvedValue({ token: "signed.org.token" });
+});
+
+test("a visitor who is not signed in is sent to sign in, and brought back afterwards", async () => {
+  expect((await visit("/review?skill=3")).headers.get("location")).toBe("https://reenactrobotics.com/sign-in?next=%2Freview%3Fskill%3D3");
+  expect((await visit("/")).headers.get("location")).toBe("https://reenactrobotics.com/sign-in");
+  for (const open of ["/sign-in", "/accept-invitation/inv_1"]) expect((await visit(open)).headers.get("location")).toBeNull();
+  expect((await visit("/review", { cookie })).headers.get("location")).toBeNull();
+});
+
+test("a signed-in backend call carries a token made here, and neither the cookie nor a token the browser sent", async () => {
+  const response = await visit("/api/skills", { cookie, "sec-fetch-site": "same-origin", authorization: "Bearer forged" });
+  expect(passedOn(response, "authorization")).toBe("Bearer signed.org.token");
+  expect(passedOn(response, "cookie")).toBeNull();
+  expect(response.headers.get("x-middleware-override-headers")).not.toContain("cookie");
+});
+
+test("a backend call without a session gets no token, whatever the browser sent", async () => {
+  const response = await visit("/api/skills", { authorization: "Bearer forged" });
+  expect(passedOn(response, "authorization")).toBeNull();
+  expect(getToken).not.toHaveBeenCalled();
+});
+
+test.each([
+  [{ "sec-fetch-site": "same-origin" }, true],
+  [{ "sec-fetch-site": "none" }, true], // typed into the address bar
+  [{ "sec-fetch-site": "cross-site" }, false],
+  [{ "sec-fetch-site": "same-site" }, false], // another subdomain is still another site
+  [{ "sec-fetch-site": "cross-site", origin: "https://reenactrobotics.com" }, false],
+  [{}, true], // an older browser making a plain same-origin GET
+  [{ origin: "https://reenactrobotics.com" }, true],
+  [{ origin: "https://evil.example" }, false],
+  [{ origin: "https://reenactrobotics.com.evil.example" }, false],
+])("a page on another site cannot act as the signed-in visitor: %o", async (headers, allowed) => {
+  const response = await visit("/api/skills/1/approve", { cookie, authorization: "Bearer forged", ...headers });
+  expect(passedOn(response, "authorization")).toBe(allowed ? "Bearer signed.org.token" : null);
+});
+
+test("when no token can be made the call goes on without one, for the backend to refuse", async () => {
+  getToken.mockRejectedValue(new Error("session expired"));
+  expect(passedOn(await visit("/api/skills", { cookie, "sec-fetch-site": "same-origin" }), "authorization")).toBeNull();
+});

@@ -14,7 +14,9 @@ Read [README.md](README.md) for the code layout and how to run both servers, and
 - `make check` from the repository root runs everything CI runs. Run it before opening a pull request.
 - `make check-backend` or `make check-frontend` runs one side.
 - While iterating: `cd backend && uv run pytest -q tests/test_executor.py` for one test file, and
-  `npm run typecheck` for the frontend.
+  `npm run typecheck` for the frontend. `npx vitest run tests/proxy.test.ts` runs one frontend test file.
+- Tests live in `backend/tests/` and `tests/`. `make check` fails when coverage drops below the minimums
+  in the `Makefile` (backend packages) and `vitest.config.mts` (frontend files).
 
 ## PR checks needed to be ready to review
 
