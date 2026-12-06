@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage",
     "auth:migrate": "auth migrate --yes"
   },
   "dependencies": {
@@ -34,11 +35,13 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.187.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "auth": "^1.7.29",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "three-mesh-bvh": "0.9.17"
