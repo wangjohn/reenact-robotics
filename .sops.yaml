@@ -2,4 +2,4 @@
 # docs/deploy.md says how to make the key.
 creation_rules:
   - path_regex: deploy/secrets\.enc\.env$
-    age: age1replace-with-your-public-key
+    age: age1ehz70eqynpzghgkhyhnj9u0c3nw6xsdg73sl9meg7mv9xtud8qsqjwfduh
