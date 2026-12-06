@@ -63,7 +63,7 @@ export function EvidencePanel({ skill }: { skill: Skill }) {
           <li>{e.video ? `Video: ${e.video}` : "No video"}</li>
           {e.prompt && <li>Prompt: {e.prompt}</li>}
           {e.taught_by && <li>{e.taught_by}</li>}
-          <li>{e.keyframes?.length ?? 0} keyframes used</li>
+          {!!e.keyframes?.length && <li>{e.keyframes.length} frames from the video</li>}
         </ul>
       </section>
       {e.video_checks && Object.keys(e.video_checks).length > 0 && (
@@ -122,7 +122,7 @@ export function RunsPanel({ runs, current, onReplay, onRerun }: { runs: Simulati
             <span className="font-medium">
               Run {run.id} <span className="font-normal text-muted">{run.kind === "verification" && "· Claude's test"}</span>
             </span>
-            <span className="text-xs text-muted">{new Date(run.created_at).toLocaleString()}</span>
+            <span className="text-xs text-muted">{new Date(run.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
           </div>
           <p className="mt-0.5 text-xs text-muted" title={`Placement error ${run.options.policy_noise}, seed ${run.options.seed}`}>
             {RUN_STATUS[run.status]}

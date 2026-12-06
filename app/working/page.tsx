@@ -58,14 +58,17 @@ function Working() {
   }, [entries.length, session?.question]);
 
   const status = session?.status;
+  const frames = session?.keyframes ?? [];
   return (
-    <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-6 px-6 py-10 lg:grid-cols-[1fr_320px]">
+    <main className={`mx-auto grid w-full flex-1 grid-cols-1 gap-6 px-6 py-10 ${frames.length ? "max-w-6xl lg:grid-cols-[1fr_320px]" : "max-w-3xl"}`}>
       <section className="flex min-w-0 flex-col gap-4">
         <div className="flex items-center justify-between">
           <Logo />
-          <Link href="/" className="text-sm text-muted hover:text-ink">
-            Teach a different skill
-          </Link>
+          {sessionId && (
+            <Link href="/" className="text-sm text-muted hover:text-ink">
+              Teach a different skill
+            </Link>
+          )}
         </div>
         <h1 className="text-2xl font-semibold">
           {!sessionId ? "Nothing in progress" : status === "ready" ? "Ready for you to review" : status === "stopped" ? "Stopped" : status === "declined" ? "Claude could not learn a skill from this video" : status === "error" ? "Something went wrong" : "Claude is working"}
@@ -112,24 +115,20 @@ function Working() {
         <div ref={end} />
       </section>
 
-      <aside className="flex flex-col gap-4">
-        <Card>
+      {frames.length > 0 && session && (
+        <Card className="self-start">
           <CardHeader>Frames Claude looked at</CardHeader>
-          {!session?.keyframes.length ? (
-            <p className="p-4 text-sm text-muted">None yet.</p>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 p-3">
-              {session.keyframes.map((frame) => (
-                <figure key={frame.image}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={api.sessionImage(session.id, frame.image)} alt={`Frame at ${frame.t.toFixed(1)} seconds`} className="rounded-md border border-line" />
-                  <figcaption className="mt-0.5 font-mono text-xs text-muted">{frame.t.toFixed(1)} s</figcaption>
-                </figure>
-              ))}
-            </div>
-          )}
+          <div className="grid grid-cols-2 gap-2 p-3">
+            {frames.map((frame) => (
+              <figure key={frame.image}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={api.sessionImage(session.id, frame.image)} alt={`Frame at ${frame.t.toFixed(1)} seconds`} className="rounded-md border border-line" />
+                <figcaption className="mt-0.5 font-mono text-xs text-muted">{frame.t.toFixed(1)} s</figcaption>
+              </figure>
+            ))}
+          </div>
         </Card>
-      </aside>
+      )}
     </main>
   );
 }

@@ -159,18 +159,6 @@ function Review() {
 
       <footer className="relative mt-auto p-4">
         <Card className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 p-2 shadow-float">
-          <form
-            className="flex min-w-56 flex-1 gap-2 border-line sm:border-r sm:pr-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (correction.trim()) void requestChange();
-            }}
-          >
-            <input className={`${inputClass} h-11`} placeholder="Tell Claude what to change" value={correction} onChange={(e) => setCorrection(e.target.value)} />
-            <Button type="submit" disabled={!correction.trim() || running || busy}>
-              Change
-            </Button>
-          </form>
           {running && simId !== null ? (
             <Button onClick={() => void api.stop(simId)}>Stop</Button>
           ) : (
@@ -181,6 +169,18 @@ function Review() {
           <Button disabled={running || busy} onClick={() => void shuffle()}>
             Shuffle scene
           </Button>
+          <form
+            className="flex min-w-56 flex-1 gap-2 border-line sm:border-x sm:px-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (correction.trim()) void requestChange();
+            }}
+          >
+            <input className={`${inputClass} h-11`} placeholder="Tell Claude what to change" value={correction} onChange={(e) => setCorrection(e.target.value)} />
+            <Button type="submit" disabled={!correction.trim() || running || busy}>
+              Change
+            </Button>
+          </form>
           <Button variant="primary" disabled={s.approved || running || busy} onClick={() => void approve()}>
             {s.approved ? "Approved" : "Approve"}
           </Button>
