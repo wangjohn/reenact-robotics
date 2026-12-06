@@ -6,7 +6,7 @@ import { ButtonLink, Logo } from "@/components/ui";
 export const metadata: Metadata = {
   metadataBase: new URL("https://reenactrobotics.com"),
   title: "Reenact Robotics",
-  description: "Robots that learn by watching. Record a video of a task. Reenact figures out how a robot can do it and then shows it happening in a simulation.",
+  description: "Robots that learn by watching. Record a video of a task. Reenact figures out how a robot can do it and then shows it running in a simulation.",
   openGraph: { images: ["/brand/png/og-image.png"] },
 };
 
@@ -28,7 +28,7 @@ export default function WelcomePage() {
         <div className="flex animate-rise flex-col gap-4 sm:gap-5 portrait:mt-10 landscape:mt-auto">
           <h1 className="max-w-[11ch] text-[2.75rem] leading-[1.03] font-medium tracking-[-0.04em] sm:text-7xl">Robots that learn by watching.</h1>
           <p className="max-w-[26rem] text-base leading-relaxed text-muted sm:text-lg">
-            Record a video of a task. Reenact figures out how a robot can do it and then shows it happening in a simulation.
+            Record a video of a task. Reenact figures out how a robot can do it and then shows it running in a simulation.
           </p>
         </div>
 
