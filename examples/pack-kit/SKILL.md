@@ -1,6 +1,6 @@
 ---
 name: pack-kit
-description: Pack the eight parts into their places in the kit tray.
+description: "Pack the eight parts into their places in the kit tray."
 ---
 ## Goal
 Put each part in its own place in the kit tray: bolt, battery, fuse and chip along the back row,

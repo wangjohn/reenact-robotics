@@ -13,10 +13,8 @@ export function SkillPanel({ skill, runningPath, lastGoals }: { skill: Skill; ru
   const [view, setView] = useState<"Steps" | "Code" | "Intent" | "Goals">("Steps");
   const download = () => {
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(skill.files, null, 2)], { type: "application/json" }));
-    link.download = `${skill.name}-v${skill.version}.skill.json`;
+    link.href = `/api/skills/${skill.id}/download`; // the skill's folder, zipped in the Agent Skills format
     link.click();
-    URL.revokeObjectURL(link.href);
   };
   return (
     <div className="flex flex-col gap-4">
