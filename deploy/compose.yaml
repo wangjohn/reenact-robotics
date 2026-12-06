@@ -1,0 +1,71 @@
+# Reenact on one server: Caddy (HTTPS) -> web (Next.js) -> backend (FastAPI + MuJoCo) -> db (Postgres).
+# Settings come from deploy/.env on the server; see deploy/.env.example and docs/deploy.md.
+#   docker compose up -d --build --wait
+name: reenact
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: [web]
+
+  web:
+    build: ..
+    restart: unless-stopped
+    environment: # a bare name takes its value from deploy/.env; each service gets only what it uses
+      - BETTER_AUTH_URL=https://${DOMAIN}
+      - AUTH_DATABASE_URL=postgres://reenact:${POSTGRES_PASSWORD}@db/reenact
+      - BETTER_AUTH_SECRET
+      - SIGNUP_ALLOWED
+      - GITHUB_CLIENT_ID
+      - GITHUB_CLIENT_SECRET
+      - GOOGLE_CLIENT_ID
+      - GOOGLE_CLIENT_SECRET
+      - RESEND_API_KEY
+      - EMAIL_FROM
+    depends_on:
+      db: { condition: service_healthy }
+      backend: { condition: service_healthy }
+
+  backend:
+    build: { context: .., dockerfile: backend/Dockerfile }
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql+psycopg://reenact:${POSTGRES_PASSWORD}@db/reenact
+      - AUTH_JWKS_URL=http://web:3000/api/auth/jwks
+      - ANTHROPIC_API_KEY
+      # Until accounts are merged the passcode is the only lock, so the site will not start without one.
+      - APP_PASSCODE=${APP_PASSCODE:?set APP_PASSCODE in deploy/.env}
+    volumes:
+      - data:/data # uploaded videos and keyframes
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/api/health', headers={'x-passcode': os.environ.get('APP_PASSCODE', '')}))"]
+      interval: 5s
+      retries: 20
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: reenact
+      POSTGRES_DB: reenact
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "reenact"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  caddy:
+  data:
+  db:

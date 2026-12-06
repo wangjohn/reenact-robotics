@@ -29,7 +29,7 @@ the scene, replay saved runs, or run the stress test.
 If you have an older `backend/data/reenact.db`, delete it. The schema changed, and the next start
 rebuilds it with the examples.
 
-To build the backend as a container: `docker build -f backend/Dockerfile -t reenact-backend .`
+To put it on a server with Docker Compose, see [docs/deploy.md](docs/deploy.md).
 
 ## Check it
 
