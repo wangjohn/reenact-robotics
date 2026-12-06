@@ -12,10 +12,16 @@ import numpy as np
 from PIL import Image
 
 
-def _fit(image: Image.Image, width: int) -> Image.Image:
-    if image.width <= width:
-        return image
-    return image.resize((width, round(image.height * width / image.width)))
+def _fit(image: Image.Image, edge: int) -> Image.Image:
+    """Shrinks the image so its longer side is at most edge, so portrait and landscape cost the same."""
+    scale = edge / max(image.size)
+    return image if scale >= 1 else image.resize((round(image.width * scale), round(image.height * scale)))
+
+
+def _upright(frame: av.VideoFrame) -> Image.Image:
+    """Phones store portrait video as landscape plus a rotation tag, which to_image() ignores."""
+    image = frame.to_image()
+    return image.rotate(frame.rotation, expand=True) if frame.rotation else image
 
 
 def jpeg_b64(image: Image.Image, quality: int = 82) -> str:
@@ -36,7 +42,7 @@ def _decode(path: str):
             yield float(frame.pts * stream.time_base) if frame.pts is not None else 0.0, frame
 
 
-def frame_at(path: str, t: float, width: int = 1024) -> tuple[float, Image.Image]:
+def frame_at(path: str, t: float, edge: int = 1024) -> tuple[float, Image.Image]:
     """The first frame at or after time t (or the last frame if t is past the end)."""
     last = None
     for time_s, frame in _decode(path):
@@ -45,10 +51,10 @@ def frame_at(path: str, t: float, width: int = 1024) -> tuple[float, Image.Image
             break
     if last is None:
         raise ValueError("The video has no frames")
-    return last[0], _fit(last[1].to_image(), width)
+    return last[0], _fit(_upright(last[1]), edge)
 
 
-def sample_keyframes(path: str, max_frames: int = 10, width: int = 768) -> list[tuple[float, Image.Image]]:
+def sample_keyframes(path: str, max_frames: int = 10, edge: int = 768) -> list[tuple[float, Image.Image]]:
     """The first frame, the last frame, and one still moment between each burst of movement.
     Still frames show where things ended up; a frame taken mid-movement is blurred and has a hand in the way."""
     gap = max(duration(path), 0.1) / 80  # look at about 80 candidates
@@ -59,11 +65,11 @@ def sample_keyframes(path: str, max_frames: int = 10, width: int = 768) -> list[
         if time_s + 1e-6 < next_time:
             continue
         next_time = time_s + gap
-        image = frame.to_image()
+        image = _upright(frame)
         small = np.asarray(image.resize((64, 36)).convert("L"), dtype=np.float32)
         changes.append(float(np.abs(small - previous).mean()) if previous is not None else 0.0)
         previous = small
-        candidates.append((time_s, _fit(image, width)))
+        candidates.append((time_s, _fit(image, edge)))
     if not candidates:
         raise ValueError("The video has no frames")
 
