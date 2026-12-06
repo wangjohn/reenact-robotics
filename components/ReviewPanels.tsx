@@ -37,7 +37,7 @@ export function SkillPanel({ skill, runningPath, lastGoals }: { skill: Skill; ru
             ))}
           </ul>
           <div>
-            <p className="font-medium">If retries run out, Claude may only choose one of:</p>
+            <p className="font-medium">If retries run out, Reenact may only choose one of:</p>
             <ul className="mt-1 list-disc pl-5 text-muted">
               <li>Pick it up again and retry</li>
               <li>Put it back where it was and skip it</li>
@@ -88,10 +88,10 @@ export function EvidencePanel({ skill }: { skill: Skill }) {
         </section>
       )}
       <section>
-        <h3 className="font-medium">Claude&apos;s summary and verdict</h3>
+        <h3 className="font-medium">Summary and verdict</h3>
         <p className="mt-1 whitespace-pre-wrap text-muted">{e.verdict ?? "None. A person wrote this version."}</p>
       </section>
-      <p className="text-xs text-muted">Every run of this skill, including Claude&apos;s own test runs, is saved under Runs and can be replayed.</p>
+      <p className="text-xs text-muted">Every run of this skill, including Reenact&apos;s own test runs, is saved under Runs and can be replayed.</p>
     </div>
   );
 }
@@ -120,7 +120,7 @@ export function RunsPanel({ runs, current, onReplay, onRerun }: { runs: Simulati
         <li key={run.id} className={`rounded-control border p-3 text-sm ${run.id === current ? "border-primary" : "border-line"}`}>
           <div className="flex items-center justify-between">
             <span className="font-medium">
-              Run {run.id} <span className="font-normal text-muted">{run.kind === "verification" && "· Claude's test"}</span>
+              Run {run.id} <span className="font-normal text-muted">{run.kind === "verification" && "· Test run"}</span>
             </span>
             <span className="text-xs text-muted">{new Date(run.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
           </div>

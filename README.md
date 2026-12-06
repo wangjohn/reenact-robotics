@@ -9,7 +9,7 @@ An approved skill runs without a model. It calls Claude only when a step keeps f
 Claude can only pick a recovery from a fixed list.
 
 Five example scenes come with a hand-written skill each: put a pen in a tray, sort blocks by
-colour, pack an eight-part kit, stack four blocks, and build a Jenga tower.
+color, pack an eight-part kit, stack four blocks, and build a Jenga tower.
 
 ## Run it
 

@@ -93,7 +93,7 @@ class World:
 
     def is_on(self, name: str, ref: str, offset: tuple[float, float] = (0.0, 0.0)) -> bool:
         """Whether a thing rests where it was meant to go. For a bin or cup that is anywhere inside
-        it; for anything else it is within a centimetre of the place, and above it."""
+        it; for anything else it is within a centimeter of the place, and above it."""
         target = self.thing(ref.partition(".")[0])
         p, tp = self.position(name), self.position(target.name)
         if target.shape not in ("bin", "cup"):

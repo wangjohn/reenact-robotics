@@ -1,7 +1,7 @@
 "use client";
 
 // The cinematic view: the same scene, path traced. Light bounces for real, so shadows, reflections
-// and colour bleed are physically right. It takes seconds to settle, so it is for stills.
+// and color bleed are physically right. It takes seconds to settle, so it is for stills.
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { Matrix4 } from "three";

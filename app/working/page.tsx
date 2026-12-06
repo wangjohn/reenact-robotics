@@ -32,25 +32,25 @@ function Working() {
 
   useEffect(() => {
     if (!sessionId) return;
-    let cancelled = false;
+    let canceled = false;
     const poll = async () => {
-      while (!cancelled) {
+      while (!canceled) {
         try {
           // The whole log is small, and entries change in place (a tool line goes from running to done).
           const state = await api.session(sessionId);
-          if (cancelled) return;
+          if (canceled) return;
           setSession(state);
           setEntries(state.log);
           if (state.status !== "working") return;
         } catch (e) {
-          if (!cancelled) setError((e as Error).message);
+          if (!canceled) setError((e as Error).message);
           return;
         }
         await new Promise((resolve) => setTimeout(resolve, 700));
       }
     };
     void poll();
-    return () => void (cancelled = true);
+    return () => void (canceled = true);
   }, [sessionId]);
 
   useEffect(() => {
@@ -71,7 +71,7 @@ function Working() {
           )}
         </div>
         <h1 className="text-2xl font-semibold">
-          {!sessionId ? "Nothing in progress" : status === "ready" ? "Ready for you to review" : status === "stopped" ? "Stopped" : status === "declined" ? "Claude could not learn a skill from this video" : status === "error" ? "Something went wrong" : "Claude is working"}
+          {!sessionId ? "Nothing in progress" : status === "ready" ? "Ready for you to review" : status === "stopped" ? "Stopped" : status === "declined" ? "Reenact could not learn a skill from this video" : status === "error" ? "Something went wrong" : "Reenact is working"}
         </h1>
         {!sessionId && (
           <p className="text-sm text-muted">
@@ -82,7 +82,7 @@ function Working() {
         {sessionId && (
           <Card className="overflow-hidden" data-testid="scene-card">
             <CardHeader>Scene</CardHeader>
-            <div className="h-72">{sceneId ? <BenchView sceneId={sceneId} poses={poses} /> : <div className="grid h-full place-items-center text-sm text-muted">Claude has not built the scene yet.</div>}</div>
+            <div className="h-72">{sceneId ? <BenchView sceneId={sceneId} poses={poses} /> : <div className="grid h-full place-items-center text-sm text-muted">The scene is not built yet.</div>}</div>
             {status === "working" && (
               <form
                 className="flex gap-2 border-t border-line p-2"
@@ -92,7 +92,7 @@ function Working() {
                   void api.note(sessionId, note).then(() => setNote(""), (err: Error) => setError(err.message));
                 }}
               >
-                <Input placeholder="Tell Claude what is wrong. Example: the cup is further left." value={note} onChange={(e) => setNote(e.target.value)} />
+                <Input placeholder="Say what is wrong. Example: the cup is further left." value={note} onChange={(e) => setNote(e.target.value)} />
                 <Button type="submit" disabled={!note.trim()}>
                   Send
                 </Button>
@@ -117,7 +117,7 @@ function Working() {
 
       {frames.length > 0 && session && (
         <Card className="self-start">
-          <CardHeader>Frames Claude looked at</CardHeader>
+          <CardHeader>Frames from your video</CardHeader>
           <div className="grid grid-cols-2 gap-2 p-3">
             {frames.map((frame) => (
               <figure key={frame.image}>

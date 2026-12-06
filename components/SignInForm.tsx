@@ -91,7 +91,7 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
           <Input type="email" placeholder="Email" aria-label="Email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         )}
         {mode === "Enter your code" && (
-          <input className={`${inputClass} h-11`} inputMode="numeric" placeholder="Code from the email" aria-label="Code" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
+          <Input inputMode="numeric" placeholder="Code from the email" aria-label="Code" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
         )}
         {wantsPassword && (
           <Input

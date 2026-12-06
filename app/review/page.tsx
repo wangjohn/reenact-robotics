@@ -210,8 +210,8 @@ function Review() {
               if (correction.trim()) void requestChange();
             }}
           >
-            <Input placeholder="Tell Claude what to change" value={correction} onChange={(e) => setCorrection(e.target.value)} />
-            <Button type="submit" variant="primary" size="icon" aria-label="Send the change to Claude" disabled={!correction.trim() || running || busy}>
+            <Input placeholder="Say what to change" value={correction} onChange={(e) => setCorrection(e.target.value)} />
+            <Button type="submit" variant="primary" size="icon" aria-label="Send the change" disabled={!correction.trim() || running || busy}>
               <ArrowUp className="size-5" />
             </Button>
           </form>

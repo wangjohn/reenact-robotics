@@ -1,12 +1,12 @@
 ---
 name: sort-blocks
-description: Sort the blocks: red ones into the red bin, every other colour into the blue bin.
+description: Sort the blocks: red ones into the red bin, every other color into the blue bin.
 ---
 ## Goal
 For each block on the table: put it in the red bin if it is red, otherwise in the blue bin.
 
 ## Clarifications
-- Q: The video shows a red block going to the red bin. Where do the other colours go?
+- Q: The video shows a red block going to the red bin. Where do the other colors go?
   A: Everything that is not red goes in the blue bin.
 
 ## Preconditions

@@ -233,12 +233,13 @@ def parse_for_each(program: Program) -> str:
 
 _OPS = {">=": lambda a, b: a >= b, "<=": lambda a, b: a <= b, ">": lambda a, b: a > b,
         "<": lambda a, b: a < b, "==": lambda a, b: a == b, "!=": lambda a, b: a != b}
-_PROPERTIES = {"colour": lambda t: t.colour, "shape": lambda t: t.shape, "name": lambda t: t.name,
+_PROPERTIES = {"color": lambda t: t.color, "shape": lambda t: t.shape, "name": lambda t: t.name,
                "width": lambda t: min(t.size[:2]), "length": lambda t: max(t.size[:2]), "height": lambda t: t.size[2]}
 
 
 def evaluate(condition: str, scene: SceneSpec, item: str | None) -> bool:
-    """Evaluates `<thing>.<property> <op> <value>`, e.g. "item.colour == red" or "item.length >= 0.1"."""
+    """Evaluates `<thing>.<property> <op> <value>`, e.g. "item.color == red" or "item.length >= 0.1"."""
+    condition = condition.replace(".colour", ".color").replace("grey", "gray")  # skills saved with the old spelling
     match = re.fullmatch(r"\s*(\w+)\.(\w+)\s*(>=|<=|>|<|==|!=)\s*(-?[\w.]+)\s*", condition)
     if not match or match.group(2) not in _PROPERTIES:
         raise ValueError(f'Unsupported condition "{condition}". Properties: {", ".join(_PROPERTIES)}.')

@@ -7,7 +7,7 @@
     },
     {
       "op": "branch",
-      "if": "item.colour == red",
+      "if": "item.color == red",
       "then": [
         {
           "op": "place",

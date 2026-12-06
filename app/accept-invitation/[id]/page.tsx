@@ -47,7 +47,7 @@ function AcceptInvitation() {
           </>
         ) : !found ? (
           <p className="text-sm text-muted">
-            This invitation is not for {session.data.user.email}, or it has expired or been cancelled. Ask the person who invited you to send a new one.
+            This invitation is not for {session.data.user.email}, or it has expired or been canceled. Ask the person who invited you to send a new one.
           </p>
         ) : (
           <>
