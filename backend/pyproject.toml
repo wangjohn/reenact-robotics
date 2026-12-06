@@ -10,6 +10,7 @@ dependencies = [
   "mujoco>=3.3",
   "numpy>=2",
   "pillow>=11",
+  "psycopg[binary]>=3.2",
   "pydantic>=2.9",
   "pyjwt[crypto]>=2.10",
   "python-multipart>=0.0.12",

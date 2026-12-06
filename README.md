@@ -13,32 +13,26 @@ colour, pack an eight-part kit, stack four blocks, and build a Jenga tower.
 
 ## Run it
 
-Backend (Python 3.11+, [uv](https://docs.astral.sh/uv/)):
+You need [uv](https://docs.astral.sh/uv/) and Node 22. Then, from the repository root:
 
 ```bash
-cd backend
-./scripts/fetch_models.sh          # the UR5e model, about 30 MB, once
-uv sync
-export ANTHROPIC_API_KEY=...       # or `ant auth login`; only teaching needs it
-uv run uvicorn reenact.api:app --reload --port 8000
+make dev                           # http://localhost:3000
 ```
 
-Frontend (Node 22):
+It installs the Python and Node packages, fetches the UR5e arm model (about 30 MB, once), and
+starts the backend (port 8000) and the frontend together. Ctrl-C stops both.
 
-```bash
-npm install
-cp .env.example .env.local         # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
-npm run auth:migrate               # creates the account tables, once and after auth changes
-npm run dev                        # http://localhost:3000, proxies /api to the backend
-```
+The first run also writes `.env.local` and creates the account tables. Create an account on the
+sign-in page; the confirmation link is printed in this terminal instead of emailed.
 
+Teaching needs `ANTHROPIC_API_KEY` in your shell (`REENACT_ROBOTICS_CLAUDE_API_KEY` also works).
 Without an API key, everything except teaching works. Open any of the five skills, run it, shuffle
 the scene, replay saved runs, or run the stress test.
 
 If you have an older `backend/data/reenact.db`, delete it. The schema changed, and the next start
 rebuilds it with the examples.
 
-To build the backend as a container: `docker build -f backend/Dockerfile -t reenact-backend .`
+To put it on a server with Docker Compose, see [docs/deploy.md](docs/deploy.md).
 
 ## Accounts and organizations
 
@@ -48,7 +42,7 @@ create others and invite people from `/organization`. Accounts are by invitation
 sign up only if it has a pending invitation or is listed in `SIGNUP_ALLOWED` (put your own address
 there to create the first account, or `*` locally). `.env.example` lists every setting. Locally
 nothing else is needed: accounts go in a SQLite file, GitHub and Google buttons stay hidden until
-their credentials are set, and emails (confirm, invite, reset) are printed to the `npm run dev` log.
+their credentials are set, and emails (confirm, invite, reset) are printed to the `make dev` log.
 For a deployment set `AUTH_DATABASE_URL` to Postgres and `RESEND_API_KEY` to send real email.
 
 Nothing is public except signing in. `proxy.ts` sends a signed-out visitor to `/sign-in`, and turns

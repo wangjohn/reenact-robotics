@@ -135,7 +135,7 @@ export default function BenchScene({ sceneId, poses, interactive = true }: { sce
         {interactive && <OrbitControls makeDefault target={TARGET} maxPolarAngle={Math.PI / 2.05} minDistance={0.5} maxDistance={2.5} />}
       </Canvas>
       {interactive && (
-        <Button className="absolute top-20 left-4 h-9 shadow-float" aria-pressed={cinematic} onClick={() => setCinematic(!cinematic)}>
+        <Button size="sm" className="absolute top-5.5 right-4 shadow-float" aria-pressed={cinematic} onClick={() => setCinematic(!cinematic)}>
           <Clapperboard size={16} /> {cinematic ? "Back to live view" : "Cinematic"}
         </Button>
       )}

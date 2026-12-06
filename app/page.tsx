@@ -4,8 +4,9 @@ import { FileText, Film, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AccountMenu } from "@/components/AccountMenu";
-import { Button, Card, inputClass, Logo, StatusPill } from "@/components/ui";
+import { Button, Card, ErrorNote, inputClass, Logo, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
+import { title } from "@/lib/describe";
 import { useLoad } from "@/lib/hooks";
 
 /** Ready-made scenes, for trying it without a video. Each fills in the scene and a prompt. */
@@ -60,8 +61,8 @@ export default function ShowPage() {
         <AccountMenu />
       </div>
       <div>
-        <h1 className="text-2xl font-semibold">Show the robot what to do</h1>
-        <p className="mt-1 text-sm text-muted">Give it a video of someone doing a task on a table and say what you want. Claude builds the scene, asks if something is unclear, and tests its work in simulation.</p>
+        <h1 className="text-2xl font-semibold">Teach a skill</h1>
+        <p className="mt-1 text-sm text-muted">Give the robot a video of a task on a table and say what you want. Claude builds the scene, asks about anything unclear, and tests the skill in simulation.</p>
       </div>
 
       <Card className="flex flex-col gap-4 p-5">
@@ -74,7 +75,7 @@ export default function ShowPage() {
           className="flex cursor-pointer flex-col items-center gap-2 rounded-control border border-dashed border-line bg-ground px-4 py-8 text-center text-sm text-muted hover:border-primary"
         >
           <Upload className="size-5" />
-          Drop a video and, if you have one, the written protocol
+          Drop a video here. You can add written steps too.
           <input type="file" multiple accept="video/*,.txt,.md,text/*" className="sr-only" onChange={(e) => onFiles(e.target.files)} />
         </label>
         {(video || protocol) && (
@@ -114,11 +115,11 @@ export default function ShowPage() {
             {busy ? "Starting…" : "Teach"}
           </Button>
         </div>
-        {error && <p className="rounded-control bg-fail-soft px-3 py-2 text-sm text-fail">{error}</p>}
+        {error && <ErrorNote>{error}</ErrorNote>}
       </Card>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-muted">No video? Try one of these</h2>
+        <h2 className="text-sm font-medium text-muted">No video? Try an example</h2>
         <div className="flex flex-wrap gap-2">
           {EXAMPLES.map((example) => (
             <Button
@@ -137,7 +138,7 @@ export default function ShowPage() {
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium text-muted">Skills</h2>
         {skills.error ? (
-          <p className="rounded-control bg-fail-soft px-3 py-2 text-sm text-fail">{skills.error}</p>
+          <ErrorNote>{skills.error}</ErrorNote>
         ) : !skills.data ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : (
@@ -146,11 +147,11 @@ export default function ShowPage() {
               <button key={skill.id} onClick={() => router.push(`/review?skill=${skill.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-ground">
                 <span className="flex-1">
                   <span className="block text-sm font-medium">
-                    {skill.name} <span className="font-normal text-muted">v{skill.version}</span>
+                    {title(skill.name)} <span className="font-normal text-muted">Version {skill.version}</span>
                   </span>
                   <span className="block text-xs text-muted">{skill.description}</span>
                 </span>
-                <StatusPill tone={skill.approved ? "approved" : "pending"}>{skill.approved ? "Approved" : "Not approved"}</StatusPill>
+                <StatusPill tone={skill.approved ? "approved" : "pending"}>{skill.approved ? "Approved" : "Needs review"}</StatusPill>
               </button>
             ))}
           </Card>

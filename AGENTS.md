@@ -10,6 +10,7 @@ Read [README.md](README.md) for the code layout and how to run both servers, and
 
 ## Commands
 
+- `make dev` from the repository root installs what is missing and runs both servers.
 - `make check` from the repository root runs everything CI runs. Run it before opening a pull request.
 - `make check-backend` or `make check-frontend` runs one side.
 - While iterating: `cd backend && uv run pytest -q tests/test_executor.py` for one test file, and

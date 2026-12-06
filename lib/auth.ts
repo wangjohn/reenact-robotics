@@ -9,12 +9,12 @@ import { jwt, organization } from "better-auth/plugins";
 import { Pool } from "pg";
 
 const env = process.env;
-const baseURL = env.BETTER_AUTH_URL ?? "http://localhost:3000";
+const baseURL = env.BETTER_AUTH_URL || "http://localhost:3000";
 
 /** Postgres when AUTH_DATABASE_URL is set; otherwise a SQLite file, which is enough for local work. */
 function database() {
   if (env.AUTH_DATABASE_URL) return new Pool({ connectionString: env.AUTH_DATABASE_URL });
-  const folder = env.REENACT_DATA_DIR ?? join(process.cwd(), "backend", "data");
+  const folder = env.REENACT_DATA_DIR || join(process.cwd(), "backend", "data");
   mkdirSync(folder, { recursive: true });
   return new DatabaseSync(join(folder, "auth.db"));
 }
@@ -28,7 +28,7 @@ async function sendEmail(to: string, subject: string, text: string) {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: env.EMAIL_FROM ?? "Reenact <onboarding@resend.dev>", to, subject, text }),
+    body: JSON.stringify({ from: env.EMAIL_FROM || "Reenact <onboarding@resend.dev>", to, subject, text }),
   });
   if (!response.ok) console.error(`Email to ${to} failed: ${response.status} ${await response.text()}`);
 }

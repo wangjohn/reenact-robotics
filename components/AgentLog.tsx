@@ -2,7 +2,7 @@
 
 import { Check, CircleAlert, Loader2, MessageCircleQuestion } from "lucide-react";
 import { api, type LogEntry } from "@/lib/api";
-import { Tag } from "./ui";
+import { ErrorNote, Tag } from "./ui";
 
 /** The agent loop as it happens: one line per tool call, Claude's notes between them. */
 export function AgentLog({ sessionId, entries }: { sessionId: number; entries: LogEntry[] }) {
@@ -27,7 +27,7 @@ function render(entry: LogEntry, sessionId: number) {
           {entry.status !== "running" && entry.detail && <span className="truncate text-muted">{entry.detail}</span>}
           {entry.image && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={api.sessionImage(sessionId, entry.image)} alt="" className="ml-auto h-8 rounded border border-line" />
+            <img src={api.sessionImage(sessionId, entry.image)} alt="" className="ml-auto h-8 rounded-md border border-line" />
           )}
         </div>
       );
@@ -46,11 +46,11 @@ function render(entry: LogEntry, sessionId: number) {
         </div>
       );
     case "error":
-      return <p className="rounded-control bg-fail-soft px-3 py-2 text-sm text-fail">{entry.text}</p>;
+      return <ErrorNote>{entry.text}</ErrorNote>;
     case "done":
       return (
         <p className="flex items-center gap-2 px-1 text-sm font-medium">
-          <Tag kind="motion">done</Tag> {entry.text}
+          <Tag kind="motion">Done</Tag> {entry.text}
         </p>
       );
   }

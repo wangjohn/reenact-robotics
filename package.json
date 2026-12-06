@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "auth:migrate": "npx auth@1.7.29 migrate --yes"
+    "auth:migrate": "auth migrate --yes"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -34,6 +34,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.187.0",
+    "auth": "^1.7.29",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",

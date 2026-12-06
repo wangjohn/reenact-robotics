@@ -9,7 +9,7 @@ export function QuestionCard({ question, suggestions, onAnswer }: { question: st
   return (
     <Card className="flex flex-col gap-3 border-second p-4 shadow-float">
       <p className="text-xs font-medium text-second-ink">Claude has a question</p>
-      <p className="text-[15px] font-medium">{question}</p>
+      <p className="text-base font-medium">{question}</p>
       <div className="flex flex-wrap gap-2">
         {suggestions.map((suggestion) => (
           <Button key={suggestion} className="h-auto min-h-11 py-2 text-left" onClick={() => onAnswer(suggestion)}>
