@@ -36,3 +36,15 @@ Read [README.md](README.md) for the code layout and how to run both servers, and
 - Keep it simple enough to understand in one read.
 - Keep pull requests small.
 - Add a dependency or a new abstraction only with a stated reason.
+
+## How to test here
+
+- Test what a user or caller would notice. A test should fail when something that matters breaks, and
+  keep passing when code is only rearranged.
+- Prefer one test through the real path (the API, the simulator, the sign-in database) over many small
+  ones. Fake only what cannot run in a test, such as Claude's replies.
+- Every bug fix gets a test. New behaviour gets one test for the main path and one for each failure a
+  user could hit. No tests for wording variants or for what the type checker already rules out.
+- Never write a test to reach a number. The coverage minimums are a floor a few points under the current
+  figure: if new code is not worth testing, lower the minimum in the pull request and say why.
+- Keep `make check` fast. If the tests pass about three minutes, delete or merge some.
