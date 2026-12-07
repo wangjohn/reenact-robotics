@@ -80,3 +80,42 @@ body {
     transition-duration: 1ms !important;
   }
 }
+
+/* The homepage's stand-in while the robot loads (app/welcome/page.tsx): each stroke of the sketch draws itself, longest first, then the still develops over it. */
+.sketch path {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: pen 0.45s cubic-bezier(0.5, 0, 0.3, 1) forwards;
+}
+@keyframes pen {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.still {
+  animation: develop 0.5s ease-out 0.9s both;
+}
+@keyframes develop {
+  from {
+    opacity: 0;
+  }
+}
+[data-seen] .sketch {
+  display: none;
+}
+[data-seen] .still {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sketch {
+    display: none;
+  }
+  .still {
+    animation: none !important;
+  }
+}

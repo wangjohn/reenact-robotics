@@ -133,6 +133,13 @@ export type Stage = {
   shift: [number, number]; // where the table sits in the view, as a fraction of its width and height from the center
 };
 
+/** Says once that the view has drawn a couple of frames, so it can replace a picture of itself without a blank moment. */
+function Ready({ onReady }: { onReady: () => void }) {
+  const frames = useRef(0);
+  useFrame(() => void (++frames.current === 3 && onReady()));
+  return null;
+}
+
 /** Moves the picture inside the view without moving the camera, so the table can sit beside the page's words. */
 function Frame({ shift }: { shift: [number, number] }) {
   const { camera, size } = useThree();
@@ -147,7 +154,8 @@ function Frame({ shift }: { shift: [number, number] }) {
 /** The 3D view. It draws whatever poses the backend's simulator produced; it simulates nothing. */
 /** Pass `cinematic` to choose the view from outside. Without it, the scene shows its own Cinematic button. */
 /** `stage` is the public homepage's view: baked scene files, a plain backdrop, and a camera that can only look around a little. */
-export default function BenchScene(props: { sceneId: number; poses: RefObject<Float32Array | null>; interactive?: boolean; cinematic?: boolean; onStill?: (url: string) => void; stage?: Stage }) {
+/** `onReady` is told once the stage has drawn its first frames. */
+export default function BenchScene(props: { sceneId: number; poses: RefObject<Float32Array | null>; interactive?: boolean; cinematic?: boolean; onStill?: (url: string) => void; stage?: Stage; onReady?: () => void }) {
   const { sceneId, poses, interactive = true, onStill, stage } = props;
   const [state, setState] = useState<{ id: number; loaded: Loaded } | null>(null);
   const loaded = state?.id === sceneId ? state.loaded : null; // never draw one scene with another's poses
@@ -167,10 +175,10 @@ export default function BenchScene(props: { sceneId: number; poses: RefObject<Fl
   }, [sceneId, stage?.files]);
 
   if (stage) {
-    // No words while loading or on failure: the page's own words stand without the robot.
+    // No words while loading or on failure: the page's own words, sketch and still stand without the robot.
     if (!loaded) return null;
     return (
-      <Canvas className="animate-fade" camera={{ position: stage.camera, fov: 30, near: 0.5, far: 40 }} dpr={lite ? [1, 1.5] : [1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
+      <Canvas camera={{ position: stage.camera, fov: 30, near: 0.5, far: 40 }} dpr={lite ? [1, 1.5] : [1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
         <Lighting studio />
         <group rotation={[-Math.PI / 2, 0, 0]}>
           <Bodies loaded={loaded} poses={poses} />
@@ -178,6 +186,7 @@ export default function BenchScene(props: { sceneId: number; poses: RefObject<Fl
         <Lens focus={TARGET} studio lite={lite} />
         {watch}
         <Frame shift={stage.shift} />
+        {props.onReady && <Ready onReady={props.onReady} />}
         {/* Look around the table, not under it, behind it or away from it. */}
         <OrbitControls makeDefault target={TARGET} enablePan={false} enableDamping dampingFactor={0.08} rotateSpeed={0.5} zoomSpeed={0.5}
           minDistance={stage.distance * 0.75} maxDistance={stage.distance * 1.15}
