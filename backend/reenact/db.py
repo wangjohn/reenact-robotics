@@ -142,6 +142,7 @@ class Usage(Base):
     model: Mapped[str] = mapped_column(String(100))
     tokens: Mapped[dict] = mapped_column(JSON)
     dollars: Mapped[float] = mapped_column(Float)
+    session_id: Mapped[int | None] = mapped_column(index=True)  # the teaching session it was for, if any
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
 

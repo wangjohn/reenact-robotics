@@ -1,12 +1,14 @@
 """Teaching sessions: what the teacher can do while Claude works, and how a session ends when something goes wrong.
 Claude's replies are scripted, so every tool and route runs for real."""
 
+import json
 import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import anthropic
 import httpx
+import numpy as np
 import pytest
 from conftest import Block, Reply, Tokens
 from test_frames import make_video
@@ -161,6 +163,7 @@ def test_a_tool_that_cannot_run_tells_claude_why(client, claude):
 
 def test_claude_reads_the_video_the_protocol_and_a_chosen_scene(client, claude, tmp_path):
     seen = claude(use("read_document", "look_at_scene", "look_at_frame", look_at_frame={"time_s": 3}),
+                  use("look_at_frame", look_at_frame={"time_s": 1, "end_s": 3, "count": 3}),
                   Reply(content=[Block(type="thinking", thinking="Gray, then white."), Block(type="text", text="Nothing to do.")], stop_reason="end_turn"))
     make_video(tmp_path / "demo.MP4")
     with open(tmp_path / "demo.MP4", "rb") as video:
@@ -171,7 +174,9 @@ def test_claude_reads_the_video_the_protocol_and_a_chosen_scene(client, claude, 
     assert "Call look_at_scene" in seen[0]["content"] and "written protocol" in seen[0]["content"]
     protocol, scene, frame = (r["content"] for r in seen[1]["content"])
     assert protocol[0]["text"] == "Stack A on B." and "block_a" in scene[0]["text"] and frame[1]["type"] == "image"
-    assert [e["kind"] for e in state["log"]] == ["tool", "tool", "tool", "thinking", "note", "done"]
+    closer = seen[2]["content"][0]["content"]  # a time range comes back as one labeled grid
+    assert closer[0]["text"].startswith("3 moments from 1.0 s to 3.0 s, each with its time") and closer[1]["type"] == "image"
+    assert [e["kind"] for e in state["log"]] == ["tool", "tool", "tool", "tool", "thinking", "note", "done"]
 
     # The picture Claude looked at and the video are served; nothing else in the folder is.
     image = state["log"][2]["image"]
@@ -294,6 +299,8 @@ def test_teaching_pauses_when_the_months_money_is_spent(client, claude, monkeypa
     assert wait_until(client, session["id"])["status"] == "declined"  # Claude's own ending, not a cut-off
     state = client.get("/api/spend").json()
     assert state["spent"] == pytest.approx(before + 0.03) and "Your organization has used its" in state["paused"]
+    with db.SessionLocal() as s:  # each call is marked with its session, so a session's cost can be read
+        assert s.query(db.Usage).filter_by(session_id=session["id"]).count() == 2
     refused = client.post("/api/sessions", data={"prompt": "Again."})
     assert refused.status_code == 402 and refused.json()["detail"] == state["paused"]
     assert "This month's limit is reached" in loop.claude_recover(recover_request())["reason"]  # a run carries on without Claude
@@ -331,3 +338,29 @@ def test_a_reply_another_model_finished_is_priced_per_attempt():
     declined = SimpleNamespace(model="claude-opus-5-5", input_tokens=1_000_000, output_tokens=0)
     served = SimpleNamespace(model="claude-opus-4-8", input_tokens=0, output_tokens=1_000_000)
     assert spend.cost(SimpleNamespace(model="claude-opus-4-8", usage=SimpleNamespace(iterations=[declined, served]))) == 4 + 25
+
+
+def test_claude_measures_where_things_are_from_pixels(client, claude, tmp_path):
+    """A camera 45 cm back and 45 cm up looks down at a sheet of letter paper. Pointing at the right pixels
+    gives positions on the table to the millimeter, whatever the perspective."""
+
+    def pixel(x, y):  # where a point on the table, in meters from the paper's center, shows in a 1024 x 576 frame
+        eye, ahead = np.array([0, -0.45, 0.45]), np.array([0, 1, -1]) / np.sqrt(2)
+        right, down = np.array([1, 0, 0]), np.cross(ahead, [1, 0, 0])
+        v = np.array([x, y, 0]) - eye
+        return [512 + 900 * (v @ right) / (v @ ahead), 288 + 900 * (v @ down) / (v @ ahead)]
+
+    w, d = 0.2794 / 2, 0.2159 / 2
+    corners = [pixel(-w, -d), pixel(w, -d), pixel(w, d), pixel(-w, d)]
+    points = {"cube": [pixel(0.2, 0.15)], "pen": [pixel(-0.25, -0.05), pixel(-0.1, 0.03)]}
+    seen = claude(use("measure_table", measure_table={"corners": corners, "points": points}),
+                  use("measure_table", measure_table={"corners": corners[::-1], "points": points}), say("Done."))
+    make_video(tmp_path / "demo.mp4", width=1024, height=576)
+    with open(tmp_path / "demo.mp4", "rb") as video:
+        session = client.post("/api/sessions", data={"prompt": "Move the cube."}, files={"video": video}).json()
+    state = wait_until(client, session["id"])
+    measured = json.loads(seen[1]["content"][0]["content"][2]["text"])
+    assert measured == {"cube": {"pos": [0.2, 0.62]}, "pen": {"pos": [-0.175, 0.46], "length": 0.17}}
+    flipped = seen[2]["content"][0]
+    assert flipped["is_error"] and "near left, near right" in flipped["content"][0]["text"]
+    assert [e["status"] for e in state["log"] if e["kind"] == "tool"] == ["ok", "failed"]
