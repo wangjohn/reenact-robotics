@@ -49,7 +49,7 @@ export function WelcomeScene() {
   }, []);
 
   // The run starts once the live view has faded in over the still, so the arm starts moving where the picture left it.
-  // The phone clip beside the words (app/welcome/page.tsx) is the clock: the arm shows the frame that goes with the
+  // A phone clip beside the words (a <video data-clip> in app/welcome/page.tsx; off the page until a real clip is filmed) is the clock: the arm shows the frame that goes with the
   // clip's moment, so the two keep together even when the clip stalls to load. Without a clip that plays, a timer is.
   useEffect(() => {
     if (!ready || !frames) return;
