@@ -1,5 +1,5 @@
 /** Plain words for program steps and run events. Code is one tap away, not the first thing shown. */
-import type { RunEvent, Skill, Step } from "./api";
+import type { Program, RunEvent, Skill, Step } from "./api";
 
 export type StepKind = "motion" | "learned" | "sensing";
 
@@ -58,11 +58,11 @@ export function describeEvent(e: RunEvent): string | null {
     case "step_ok":
       return `${e.op ? opLabel[e.op] : ""}${e.detail ? `: ${words(e.detail)}` : ""}`;
     case "step_failed":
-      return `Failed, try ${e.attempt}: ${e.reason}`;
+      return `Failed, try ${e.attempt}${e.forced ? " (forced slip)" : ""}: ${e.reason}`;
     case "escalate":
       return "No tries left. Choosing a recovery.";
     case "recovery":
-      return `${e.source === "claude" ? "Reenact" : "Fixed policy"} chose "${e.recovery?.replace(/_/g, " ")}": ${e.reason}`;
+      return `${e.source === "claude" ? "Reenact" : "Fixed policy"} chose "${RECOVERY_LABELS[e.recovery ?? ""] ?? e.recovery}": ${e.reason}`;
     case "item_skipped":
       return `Skipped: ${e.reason}`;
     case "stopped":
@@ -74,3 +74,51 @@ export function describeEvent(e: RunEvent): string | null {
 
 /** An example ships with the app (written by hand, or a recorded session); every other skill was taught here. */
 export const isExample = (skill: Skill) => skill.session_id === null || !!skill.evidence.recorded;
+
+/** The only recoveries a run may carry out. The backend holds the same list. */
+export const RECOVERY_LABELS: Record<string, string> = {
+  retry: "Pick it up again and retry",
+  return_and_skip: "Put it back where it was and skip it",
+  stop: "Stop and call a person",
+};
+
+/** The path of the last learned step, the one a run is asked to make slip. Null when there is none. */
+export function lastLearnedPath(program: Program): string | null {
+  let found: string | null = null;
+  const walk = (steps: Step[], path: string) =>
+    steps.forEach((step, i) => {
+      if (step.learned) found = `${path}.${i}`;
+      if (step.op === "branch") {
+        walk(step.then ?? [], `${path}.${i}.then`);
+        walk(step.else ?? [], `${path}.${i}.else`);
+      }
+    });
+  walk(program.steps, "steps");
+  return found;
+}
+
+export type Recovery = { failed: string; forced: boolean; chosen: string | null; reason: string; outcome: string | null };
+
+/** The first time a run spent a step's retries: what failed, which recovery was chosen and by whom, and how it ended. */
+export function recoveryStory(events: RunEvent[]): Recovery | null {
+  const start = events.findIndex((e) => e.type === "escalate");
+  if (start < 0) return null;
+  const path = events[start].path;
+  const failures = events.slice(0, start).filter((e) => e.type === "step_failed" && e.path === path);
+  const story: Recovery = {
+    failed: `${capital(words(events[start].reason))} after ${failures.length} ${failures.length === 1 ? "try" : "tries"}.`,
+    forced: failures.some((e) => e.forced),
+    chosen: null,
+    reason: "",
+    outcome: null,
+  };
+  const chosen = events.slice(start).find((e) => e.type === "recovery");
+  if (!chosen) return story;
+  story.chosen = `${chosen.source === "claude" ? "Reenact" : "The fixed policy"} chose: ${RECOVERY_LABELS[chosen.recovery ?? ""] ?? chosen.recovery}`;
+  story.reason = chosen.reason ?? "";
+  const ended = events.slice(events.indexOf(chosen) + 1).find((e) => (e.type === "step_ok" && e.path === path) || e.type === "stopped" || e.type === "item_skipped");
+  if (ended?.type === "step_ok") story.outcome = "It worked, and the run carried on.";
+  if (ended?.type === "item_skipped") story.outcome = "Put back. The run carried on with the next one.";
+  if (ended?.type === "stopped") story.outcome = chosen.recovery === "stop" ? "The run stopped for a person." : "It failed again, so the run stopped.";
+  return story;
+}

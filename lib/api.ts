@@ -51,6 +51,7 @@ export type RunEvent = {
   item?: string;
   recovery?: string;
   source?: "policy" | "claude";
+  forced?: boolean; // a slip asked for when the run started
 };
 
 export type Score = { met: number; total: number };
@@ -61,7 +62,7 @@ export type Simulation = {
   scene_id: number;
   kind: "run" | "verification";
   status: "running" | "completed" | "stopped" | "failed";
-  options: { seed: number; policy_noise: number; checks_enabled: boolean };
+  options: { seed: number; policy_noise: number; checks_enabled: boolean; slip?: string | null };
   result: { status: string; reason: string | null; goals: Goal[]; skipped: string[]; score: Score } | null;
   fps: number;
   n_bodies: number;
@@ -170,7 +171,7 @@ export const api = {
   skills: () => json<Skill[]>("/skills"),
   skill: (id: number) => json<Skill>(`/skills/${id}`),
   approve: (id: number) => post<Skill>(`/skills/${id}/approve`),
-  startSimulation: (body: { skill_id: number; scene_id?: number; policy_noise?: number }) => post<Simulation>("/simulations", body),
+  startSimulation: (body: { skill_id: number; scene_id?: number; policy_noise?: number; slip?: string }) => post<Simulation>("/simulations", body),
   simulation: (id: number, afterEvent = 0) => json<Simulation>(`/simulations/${id}?after_event=${afterEvent}`),
   simulations: (skillId: number) => json<Simulation[]>(`/simulations?skill_id=${skillId}`),
   frames: (id: number, start = 0) => floats(`/simulations/${id}/frames?start=${start}`),

@@ -20,6 +20,8 @@ from .skill import RECOVERIES, Branch, Program, SkillInput
 # placement with this much random error (at noise = 1) added to where it lets go. Its success
 # rates show the mechanism (checks and retries around an unreliable step), nothing about real models.
 LEARNED_SIGMA_M = 0.006
+# A forced slip lets go this far from the aim: off center, but still resting on what it was put on.
+SLIP_M = 0.015
 
 
 class StepFailure(Exception):
@@ -83,22 +85,25 @@ def run_skill(
     seed: int = 1,
     recover: Recover = policy_recover,
     checks_enabled: bool = True,
+    slip: str | None = None,
     on_event: Callable[[dict], None] | None = None,
     should_stop: Callable[[], bool] = lambda: False,
 ) -> RunResult:
     """Run a skill. Verification runs test a skill before a person has approved it;
-    any other run requires approval."""
+    any other run requires approval. `slip` names a learned step (e.g. "steps.5") that misses on
+    every one of its tries the first time it runs, to show what happens when retries run out."""
     if not approved and not verification:
         raise NotApproved(f'Skill "{skill.name}" is not approved. Only verification runs are allowed.')
-    return _Run(skill, world, policy_noise, seed, recover, checks_enabled, on_event, should_stop).execute()
+    return _Run(skill, world, policy_noise, seed, recover, checks_enabled, slip, on_event, should_stop).execute()
 
 
 class _Run:
-    def __init__(self, skill, world, noise, seed, recover, checks, on_event, should_stop):
+    def __init__(self, skill, world, noise, seed, recover, checks, slip, on_event, should_stop):
         self.skill, self.world, self.noise = skill, world, noise
         self.driver = Driver(world)
         self.rng = random.Random(seed)
         self.recover, self.checks, self.on_event, self.should_stop = recover, checks, on_event, should_stop
+        self.slip = slip  # the path of the step to make slip; cleared once it has
         self.result = RunResult()
         self.item: str | None = None  # the thing the loop is on
         self.carrying: str | None = None  # the thing last picked
@@ -149,19 +154,22 @@ class _Run:
 
     def run_step(self, step, path: str) -> None:
         attempts = 1 + ((step.retries or 0) if self.checks else 0)
+        slip = path == self.slip and getattr(step, "learned", False)
+        if slip:
+            self.slip = None  # only the first time: a recovery's own try, and later items, run as usual
         reason = ""
         for attempt in range(1, attempts + 1):
             self.emit("step_start", path=path, op=step.op, attempt=attempt, attempts=attempts)
             try:
-                self.emit("step_ok", path=path, op=step.op, detail=self.attempt(step, again=attempt > 1))
+                self.emit("step_ok", path=path, op=step.op, detail=self.attempt(step, again=attempt > 1, slip=slip))
                 return
             except (StepFailure, DriverError, KeyError) as error:
                 reason = str(error).strip('"')
-                self.emit("step_failed", path=path, op=step.op, attempt=attempt, reason=reason)
+                self.emit("step_failed", path=path, op=step.op, attempt=attempt, attempts=attempts, reason=reason, **({"forced": True} if slip else {}))
         if self.checks:  # a bare policy carries on regardless
             self.escalate(step, path, reason)
 
-    def attempt(self, step, again: bool = False) -> str | None:
+    def attempt(self, step, again: bool = False, slip: bool = False) -> str | None:
         """One try at a step. Raises when it does not succeed."""
         w, d = self.world, self.driver
         if step.op == "pick":
@@ -180,6 +188,9 @@ class _Run:
         aim = w.point(step.on, step.offset or (0.0, 0.0))
         sigma = self.noise * LEARNED_SIGMA_M if step.learned else 0.0
         let_go_at = aim + np.array([self.rng.gauss(0, sigma), self.rng.gauss(0, sigma)])
+        if slip:
+            angle = self.rng.uniform(0, 2 * np.pi)
+            let_go_at = aim + SLIP_M * np.array([np.cos(angle), np.sin(angle)])
         into = target.shape in ("bin", "cup")
         d.place(let_go_at, step.yaw, drop_from=w.position(target.name)[2] + w.half_height(target.name) if into else None)
         if self.checks and name and not w.is_on(name, step.on, step.offset or (0.0, 0.0)):
