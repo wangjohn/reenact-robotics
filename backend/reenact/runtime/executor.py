@@ -154,7 +154,7 @@ class _Run:
 
     def run_step(self, step, path: str) -> None:
         attempts = 1 + ((step.retries or 0) if self.checks else 0)
-        slip = path == self.slip and getattr(step, "learned", False)
+        slip = path == self.slip and step.op == "place" and bool(step.learned)
         if slip:
             self.slip = None  # only the first time: a recovery's own try, and later items, run as usual
         reason = ""
@@ -165,7 +165,7 @@ class _Run:
                 return
             except (StepFailure, DriverError, KeyError) as error:
                 reason = str(error).strip('"')
-                self.emit("step_failed", path=path, op=step.op, attempt=attempt, attempts=attempts, reason=reason, **({"forced": True} if slip else {}))
+                self.emit("step_failed", path=path, op=step.op, attempt=attempt, reason=reason, forced=slip)
         if self.checks:  # a bare policy carries on regardless
             self.escalate(step, path, reason)
 

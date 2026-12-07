@@ -166,7 +166,7 @@ def test_a_forced_slip_spends_the_retries_and_the_chosen_recovery_finishes_the_t
     result = run_skill(STACK, World(STACK_SCENE), verification=True, policy_noise=0.5, slip="steps.7",
                        recover=lambda r: asked.append(r) or {"recovery": "retry", "reason": "It landed off center."})
     failed = [e for e in result.events if e["type"] == "step_failed"]
-    assert [(e["path"], e["attempt"], e.get("forced")) for e in failed] == [("steps.7", n, True) for n in (1, 2, 3)]
+    assert [(e["path"], e["attempt"], e["forced"]) for e in failed] == [("steps.7", n, True) for n in (1, 2, 3)]
     assert len(asked) == 1 and asked[0].reason == "block_d did not end up on block_c"
     assert result.status == "completed" and score(result) == {"met": 4, "total": 4}  # the recovery's own try is not forced
 
