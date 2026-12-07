@@ -34,7 +34,7 @@ export default function WelcomePage() {
           <p className="max-w-[26rem] text-base leading-relaxed text-muted sm:text-lg">
             Record a video of a task. Reenact figures out how a robot can do it and then shows it running in a simulation.
           </p>
-          {/* The video the robot reenacts. components/WelcomeScene.tsx plays it once the robot is ready, and keeps the robot in step. */}
+          {/* The video the robot reenacts. components/WelcomeScene.tsx plays it once the robot is ready, and keeps the robot in step; a click pauses both. */}
           <figure className="w-[min(18rem,42vw)] portrait:w-[min(13rem,36vw)] [@media(orientation:landscape)_and_(max-height:719px)]:hidden">
             <video
               data-clip
@@ -44,7 +44,8 @@ export default function WelcomePage() {
               playsInline
               preload="auto"
               aria-label="The video the robot learned the task from"
-              className="w-full rounded-xl bg-line shadow-float"
+              title="Click to pause"
+              className="pointer-events-auto w-full cursor-pointer rounded-xl bg-line shadow-float"
               style={{ aspectRatio: `${clip.width} / ${clip.height}` }}
             />
             <figcaption className="mt-2 font-mono text-xs text-muted">The video</figcaption>

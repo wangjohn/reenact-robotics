@@ -57,7 +57,8 @@ export function WelcomeScene() {
     const { all, stride } = frames;
     const count = all.length / stride;
     const show = (index: number) => (poses.current = all.subarray(index * stride, (index + 1) * stride));
-    const video = document.querySelector<HTMLVideoElement>("video[data-clip]");
+    const shown = document.querySelector<HTMLVideoElement>("video[data-clip]");
+    const video = shown?.offsetParent ? shown : null; // a hidden clip (a short landscape screen) may be paused by the browser, so the timer runs the arm
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       if (video) video.currentTime = clip.marks.at(-1)![0]; // the clip's last moment beside the finished tower
       return void show(count - 1); // for a visitor who asked for less motion
@@ -74,6 +75,8 @@ export function WelcomeScene() {
       );
     };
     const wait = video && setTimeout(play, SWAP);
+    const toggle = () => void (video!.paused ? video!.play().catch(() => {}) : video!.pause()); // a click on the clip pauses both it and the arm
+    video?.addEventListener("click", toggle);
     const tick = (now: number) => {
       if (stopped) return;
       const seconds = (now - started) / 1000;
@@ -94,6 +97,7 @@ export function WelcomeScene() {
       stopped = true;
       clearTimeout(wait || undefined);
       video?.pause();
+      video?.removeEventListener("click", toggle);
     };
   }, [ready, frames]);
 
