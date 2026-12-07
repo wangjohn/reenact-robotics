@@ -238,7 +238,7 @@ def main() -> None:
 
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=EVALS, check=False).stdout.strip()
     dirty = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True, cwd=EVALS, check=False).stdout.strip()
-    folder = EVALS / "runs" / f"{datetime.now():%Y-%m-%d-%H%M}-{commit}"
+    folder = EVALS / "runs" / f"{datetime.now():%Y-%m-%d-%H%M%S}-{commit}"
     folder.mkdir(parents=True)
     # Set up before the app is imported: its own database, no sign-in, and the cap as the site's spend limit.
     os.environ.update(REENACT_DATA_DIR=str(folder / "data"), AUTH_DISABLED="1", SITE_BUDGET_USD=str(args.cap), ORG_BUDGET_USD=str(args.cap))
