@@ -48,7 +48,7 @@ function Latest({ skill }: { skill: Skill }) {
         </ButtonLink>
       </div>
       <Card className="overflow-hidden">
-        <div className="h-[min(56dvh,460px)] bg-ground">
+        <div className="h-[min(56dvh,460px)] bg-studio">
           <BenchView sceneId={player.simulation?.scene_id ?? skill.scene_id} poses={player.poses} interactive={false} />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line p-5">
@@ -136,7 +136,7 @@ function Robot() {
   const { poses } = useSimulationPlayer(null, sceneId);
   return (
     <Card className="overflow-hidden">
-      <div className="h-[min(50dvh,400px)] bg-ground">{sceneId && <BenchView sceneId={sceneId} poses={poses} interactive={false} />}</div>
+      <div className="h-[min(50dvh,400px)] bg-studio">{sceneId && <BenchView sceneId={sceneId} poses={poses} interactive={false} />}</div>
       <div className="border-t border-line p-5">
         <h2 className="text-base font-semibold">UR5e in simulation</h2>
         <p className="text-sm text-muted">It has not learned a skill from you yet.</p>
