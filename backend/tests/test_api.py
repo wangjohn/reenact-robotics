@@ -323,3 +323,18 @@ def test_a_thing_dropped_on_another_rests_on_it_and_moves_with_it(client):
 
     near = client.post(f"/api/scenes/{back['id']}/move", json={"thing": other, "pos": [0.225, 0.4]})  # beside the stack, too close
     assert near.status_code == 422 and "overlap" in near.json()["detail"]
+
+
+def test_an_organization_gets_an_example_that_changed_since_its_first_visit(client):
+    old = skill_named(client, "stack-blocks")
+    stop = {"steps": [{**step, "on_fail": "stop"} for step in old["program"]["steps"]]}
+    before = SkillInput.model_validate({k: old[k] for k in ("name", "description", "intent", "goals")} | {"program": stop})
+    service.save_skill(before, old["scene_id"], evidence=service.HAND_WRITTEN)  # the copy an organization got before the change
+    service._seeded.clear()
+    client.get("/api/skills")
+    latest = skill_named(client, "stack-blocks")
+    assert latest["program"] == example("stack-blocks")[0].program.to_json() and latest["version"] == old["version"] + 2
+
+    service._seeded.clear()  # unchanged since: nothing new
+    client.get("/api/skills")
+    assert skill_named(client, "stack-blocks")["version"] == latest["version"]

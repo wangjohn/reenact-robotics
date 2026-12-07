@@ -18,12 +18,13 @@ export function Logo({ compact }: { compact?: boolean }) {
   );
 }
 
-type ButtonLook = { variant?: "primary" | "ink" | "secondary" | "ghost"; size?: "md" | "sm" | "icon" };
+/** Two heights, 40px and 32px, with the 14px text. An icon button is square at the same heights. */
+type ButtonLook = { variant?: "primary" | "ink" | "secondary" | "ghost"; size?: "md" | "sm" | "icon" | "icon-sm" };
 
 const buttonClass = ({ variant = "secondary", size = "md" }: ButtonLook, className?: string) =>
   cx(
     "inline-flex items-center justify-center gap-2 rounded-control text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-    size === "md" ? "h-11 px-4" : size === "sm" ? "h-9 px-3" : "size-11 shrink-0",
+    { md: "h-10 px-4", sm: "h-8 px-3", icon: "size-10 shrink-0", "icon-sm": "size-8 shrink-0" }[size],
     variant === "primary" && "bg-primary text-white hover:bg-primary-ink",
     variant === "ink" && "bg-ink text-white hover:bg-ink/85", // the quiet way in, where green would be the only color on the page
     variant === "secondary" && "border border-line bg-white text-ink hover:bg-ground",
@@ -141,7 +142,7 @@ const controlClass = "rounded-control border border-line bg-white px-3 text-sm p
 export const inputClass = `w-full ${controlClass}`;
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={cx(inputClass, "h-11", className)} />;
+  return <input {...props} className={cx(inputClass, "h-10", className)} />;
 }
 
 /**
@@ -151,7 +152,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
  */
 export function Select({ small, className, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { small?: boolean }) {
   // eslint-disable-next-line no-restricted-syntax -- the one allowed <select>
-  return <select {...props} className={cx(controlClass, "select-chevron truncate pr-9", small ? "h-9" : "h-11", className)} />;
+  return <select {...props} className={cx(controlClass, "select-chevron truncate pr-9", small ? "h-8" : "h-10", className)} />;
 }
 
 /**
@@ -161,7 +162,7 @@ export function Select({ small, className, ...props }: SelectHTMLAttributes<HTML
 export function BackCard({ title, detail, children }: { title: string; detail?: string; children?: ReactNode }) {
   return (
     <Card className={cx("flex min-w-0 items-center gap-2 p-1.5 shadow-float", !children && "pr-4")} data-testid="back-card">
-      <Link href="/skills" aria-label="Back to Skills" className="grid size-9 shrink-0 place-items-center rounded-control text-muted hover:bg-ground hover:text-ink">
+      <Link href="/skills" aria-label="Back to Skills" className="grid size-8 shrink-0 place-items-center rounded-control text-muted hover:bg-ground hover:text-ink">
         <ChevronLeft className="size-5" />
       </Link>
       <span className="flex min-w-0 items-center gap-2 text-sm">

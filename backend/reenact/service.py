@@ -55,9 +55,24 @@ def ensure_examples() -> None:
             for name in EXAMPLES:
                 skill, scene = example(name)
                 row = save_scene(scene, name.replace("-", " ").capitalize())
-                save_skill(skill, row.id, evidence={"taught_by": "Written by hand."})
+                save_skill(skill, row.id, evidence=HAND_WRITTEN)
+        else:
+            _update_examples(s)
         examples.install_recordings()
         _seeded.add(org)
+
+
+HAND_WRITTEN = {"taught_by": "Written by hand."}
+
+
+def _update_examples(s) -> None:
+    """When an example's folder has changed since an organization got its copy, add the new version,
+    unless the organization has made its own version since."""
+    for name in EXAMPLES:
+        skill, _ = example(name)
+        latest = s.scalars(select(db.Skill).where(db.Skill.name == name, db.Skill.org == db.current_org.get()).order_by(db.Skill.version.desc())).first()
+        if latest and latest.evidence == HAND_WRITTEN and skill_input(latest) != skill:
+            save_skill(skill, latest.scene_id, evidence=HAND_WRITTEN)
 
 
 def close_open_runs() -> None:
@@ -88,11 +103,16 @@ def shuffle_scene(scene_id: int, seed: int) -> db.Scene:
     return save_scene(scene_spec(scene_id).shuffled(seed), f"{name} (shuffled {seed})")
 
 
+def words(name: str) -> str:
+    """A thing's name as a person would say it: "red_bin" is "red bin"."""
+    return name.replace("_", " ")
+
+
 def move_thing(scene_id: int, name: str, pos: tuple[float, float]) -> db.Scene:
     """The same scene with one thing somewhere else, saved as a new scene: a teacher's correction.
     Dropped over another thing it rests on top of it, or inside it for a bin or cup. What rests on it moves along."""
     with db.SessionLocal() as s:
-        base = get(s, db.Scene, scene_id, "scene").name.split(" (moved")[0]
+        title = get(s, db.Scene, scene_id, "scene").name.split(" (moved")[0]
     spec = scene_spec(scene_id)
     thing = spec.thing(name)
     if thing is None:
@@ -110,13 +130,9 @@ def move_thing(scene_id: int, name: str, pos: tuple[float, float]) -> db.Scene:
         if other.name not in riders and other.on == on and math.dist(pos, other.pos) < (min(thing.size[:2]) + min(other.size[:2])) / 2:
             raise Invalid(f"The {words(name)} would overlap the {words(other.name)} there. Drop it on top or further away.")
     try:
-        return save_scene(spec.carried({name: (pos[0] - thing.pos[0], pos[1] - thing.pos[1])}, {name: on}), f"{base} (moved {name})")
+        return save_scene(spec.carried({name: (pos[0] - thing.pos[0], pos[1] - thing.pos[1])}, {name: on}), f"{title} (moved {name})")
     except ValueError as error:  # only the position changed, so the rule broken is the table's edge
         raise Invalid("That spot is off the table.") from error
-
-
-def words(name: str) -> str:
-    return name.replace("_", " ")
 
 
 # --- skills --------------------------------------------------------------------
@@ -194,6 +210,7 @@ def start_simulation(
     seed: int = 1,
     policy_noise: float = 0.0,
     checks_enabled: bool = True,
+    slip: str | None = None,
     initial_state: dict | None = None,
     recover: Recover = policy_recover,
     wait: bool = False,
@@ -211,7 +228,7 @@ def start_simulation(
     world = World.restore(initial_state, record=True) if initial_state else World(scene, record=True)
     with db.SessionLocal() as s:
         row = db.Simulation(skill_id=skill_id, scene_id=scene_id, kind=kind, initial_state=world.snapshot(), n_bodies=world.model.nbody,
-                            options={"seed": seed, "policy_noise": policy_noise, "checks_enabled": checks_enabled})
+                            options={"seed": seed, "policy_noise": policy_noise, "checks_enabled": checks_enabled, "slip": slip})
         s.add(row)
         s.commit()
         sim_id = row.id
@@ -223,7 +240,7 @@ def start_simulation(
     def work() -> None:
         try:
             result = run_skill(skill, world, approved=approved, verification=not approved or kind == "verification",
-                               policy_noise=policy_noise, seed=seed, recover=recover, checks_enabled=checks_enabled,
+                               policy_noise=policy_noise, seed=seed, recover=recover, checks_enabled=checks_enabled, slip=slip,
                                on_event=live.events.append, should_stop=live.stop.is_set)
         except Exception as error:  # noqa: BLE001 - a bug in the run should be recorded, not lost in a thread
             result = RunResult(status="failed", reason=f"{type(error).__name__}: {error}")
@@ -283,11 +300,11 @@ def simulation_frames(sim_id: int, start: int = 0) -> tuple[bytes, int]:
     return data.tobytes(), len(data)
 
 
-def rerun_simulation(sim_id: int) -> int:
+def rerun_simulation(sim_id: int, recover: Recover = policy_recover) -> int:
     """Run again from a saved run's starting state, with the same seed and options."""
     with db.SessionLocal() as s:
         row = get(s, db.Simulation, sim_id, "simulation")
-        return start_simulation(row.skill_id, row.scene_id, kind=row.kind, initial_state=row.initial_state, **row.options)
+        return start_simulation(row.skill_id, row.scene_id, kind=row.kind, initial_state=row.initial_state, recover=recover, **row.options)
 
 
 def _stress_run(job: tuple[str, str, float, int, bool]) -> tuple[bool, dict]:

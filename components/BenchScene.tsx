@@ -97,7 +97,7 @@ export type OnMove = (move: Move) => Promise<boolean>;
 
 /**
  * Moves each body to the pose in `poses` (7 floats per body: position, then quaternion w x y z).
- * With `onMove`, a thing on the table can be dragged across it. It stays where it was dropped until the scene changes.
+ * With `onMove`, a thing can be dragged across the table, onto another thing or into a bin. It stays where it was dropped until the scene changes.
  */
 function Bodies({ loaded, poses, onMove }: { loaded: Loaded; poses: RefObject<Float32Array | null>; onMove?: OnMove }) {
   const groups = useRef<(THREE.Group | null)[]>([]);
@@ -144,42 +144,44 @@ function Bodies({ loaded, poses, onMove }: { loaded: Loaded; poses: RefObject<Fl
     return [clamp(local.x, TABLE.x), clamp(local.y, TABLE.y)] as [number, number];
   };
 
-  const handlers = (body: number, i: number) =>
-    onMove && things.has(loaded.scene.bodies[body])
-      ? {
-          onPointerOver: (e: ThreeEvent<PointerEvent>) => (e.stopPropagation(), setHover(true)),
-          onPointerOut: () => setHover(false),
-          onPointerDown: (e: ThreeEvent<PointerEvent>) => {
-            const group = groups.current[i];
-            if (!group || e.button !== 0) return;
-            e.stopPropagation();
-            (e.target as Element).setPointerCapture(e.pointerId);
-            if (controls) controls.enabled = false; // the pointer moves the thing, not the camera
-            const middle = group.getWorldPosition(new THREE.Vector3());
-            const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -middle.y);
-            const hit = e.ray.intersectPlane(plane, new THREE.Vector3()) ?? middle;
-            drag.current = { body, i, plane, offset: middle.sub(hit), from: [group.position.x, group.position.y] };
-            document.body.style.cursor = "grabbing";
-          },
-          onPointerMove: (e: ThreeEvent<PointerEvent>) => {
-            if (drag.current?.body !== body) return;
-            const spot = onTable(e);
-            if (spot) moved.current.set(body, spot);
-          },
-          onPointerUp: (e: ThreeEvent<PointerEvent>) => {
-            const d = drag.current;
-            if (d?.body !== body) return;
-            (e.target as Element).releasePointerCapture(e.pointerId);
-            if (controls) controls.enabled = true;
-            drag.current = null;
-            document.body.style.cursor = "grab";
-            const to = moved.current.get(body);
-            if (!to || Math.hypot(to[0] - d.from[0], to[1] - d.from[1]) < 0.005) return void moved.current.delete(body); // a click, not a move
-            const thing = loaded.scene.bodies[body];
-            void onMove({ thing, from: d.from, to }).then((ok) => ok || moved.current.delete(body));
-          },
-        }
-      : {};
+  const handlers = (body: number, i: number) => {
+    if (!onMove || !things.has(loaded.scene.bodies[body])) return {};
+    // Ends a drag: hands the camera back and, unless the drag was canceled or was only a click, tells the page.
+    const release = (e: ThreeEvent<PointerEvent>, commit: boolean) => {
+      const d = drag.current;
+      if (!d) return;
+      (e.target as Element).releasePointerCapture(e.pointerId);
+      if (controls) controls.enabled = true;
+      drag.current = null;
+      document.body.style.cursor = hover ? "grab" : "";
+      const to = moved.current.get(d.body);
+      if (!commit || !to || Math.hypot(to[0] - d.from[0], to[1] - d.from[1]) < 0.005) return void moved.current.delete(d.body);
+      void onMove({ thing: loaded.scene.bodies[d.body], from: d.from, to }).then((ok) => ok || moved.current.delete(d.body));
+    };
+    return {
+      onPointerOver: (e: ThreeEvent<PointerEvent>) => (e.stopPropagation(), setHover(true)),
+      onPointerOut: () => setHover(false),
+      onPointerDown: (e: ThreeEvent<PointerEvent>) => {
+        const group = groups.current[i];
+        if (!group || e.button !== 0) return;
+        e.stopPropagation();
+        (e.target as Element).setPointerCapture(e.pointerId);
+        if (controls) controls.enabled = false; // the pointer moves the thing, not the camera
+        const middle = group.getWorldPosition(new THREE.Vector3());
+        const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -middle.y);
+        const hit = e.ray.intersectPlane(plane, new THREE.Vector3()) ?? middle;
+        drag.current = { body, i, plane, offset: middle.sub(hit), from: [group.position.x, group.position.y] };
+        document.body.style.cursor = "grabbing";
+      },
+      onPointerMove: (e: ThreeEvent<PointerEvent>) => {
+        if (drag.current?.body !== body) return;
+        const spot = onTable(e);
+        if (spot) moved.current.set(body, spot);
+      },
+      onPointerUp: (e: ThreeEvent<PointerEvent>) => release(e, true),
+      onPointerCancel: (e: ThreeEvent<PointerEvent>) => release(e, false), // the browser took the pointer, say for a scroll: put it back
+    };
+  };
 
   return (
     <>

@@ -1,7 +1,7 @@
 /** The plain words shown for program steps and run events. */
 import { expect, test } from "vitest";
 import type { RunEvent, Skill } from "@/lib/api";
-import { describeEvent, describeStep, isExample, moveNote, statusLine, stepKind, title } from "@/lib/describe";
+import { describeEvent, describeStep, isExample, lastLearnedPath, moveNote, recoveryStory, statusLine, stepKind, title } from "@/lib/describe";
 
 const event = (type: RunEvent["type"], more: Partial<RunEvent> = {}): RunEvent => ({ type, frame: 0, ...more });
 
@@ -50,8 +50,9 @@ test("each run event has a line in the log, except the ones that would only repe
   expect(describeEvent(event("step_ok", { op: "branch" }))).toBe("Check");
   expect(describeEvent(event("step_failed", { attempt: 2, reason: "it slipped" }))).toBe("Failed, try 2: it slipped");
   expect(describeEvent(event("escalate"))).toBe("No tries left. Choosing a recovery.");
-  expect(describeEvent(event("recovery", { source: "policy", recovery: "return_and_skip", reason: "Put it back." }))).toBe('Fixed policy chose "return and skip": Put it back.');
-  expect(describeEvent(event("recovery", { source: "claude", recovery: "retry", reason: "It only slipped." }))).toBe('Reenact chose "retry": It only slipped.');
+  expect(describeEvent(event("recovery", { source: "policy", recovery: "return_and_skip", reason: "Put it back." }))).toBe('Fixed policy chose "Put it back where it was and skip it": Put it back.');
+  expect(describeEvent(event("recovery", { source: "claude", recovery: "retry", reason: "It only slipped." }))).toBe('Reenact chose "Pick it up again and retry": It only slipped.');
+  expect(describeEvent(event("step_failed", { attempt: 1, reason: "it slipped", forced: true }))).toBe("Failed, try 1 (made to fail): it slipped");
   expect(describeEvent(event("item_skipped", { reason: "out of reach" }))).toBe("Skipped: out of reach");
   expect(describeEvent(event("stopped", { reason: "You stopped it" }))).toBe("Stopped: You stopped it");
   expect(describeEvent(event("completed"))).toBe("Finished");
@@ -69,4 +70,37 @@ test("a dragged thing becomes a note that says where it went and where it was", 
   const move = { thing: "red_block", from: [0.05, 0.5], to: [0.1234, 0.451] } as const satisfies Parameters<typeof moveNote>[0];
   expect(moveNote(move, scene(null))).toBe("I moved the red block to x 0.12 m, y 0.45 m (it was at x 0.05 m, y 0.50 m).");
   expect(moveNote(move, scene("blue_block"))).toBe("I moved the red block onto the blue block, at x 0.12 m, y 0.45 m (it was at x 0.05 m, y 0.50 m).");
+});
+
+test("the slip goes on the last learned step, wherever it sits", () => {
+  expect(lastLearnedPath({ steps: [{ op: "pick", object: "a" }, { op: "branch", if: "a.color == red" }] })).toBeNull();
+  const program = {
+    steps: [
+      { op: "place" as const, on: "mat", learned: true },
+      { op: "branch" as const, if: "item.color == red", then: [{ op: "place" as const, on: "red_bin" }], else: [{ op: "place" as const, on: "blue_bin", learned: true }] },
+    ],
+  };
+  expect(lastLearnedPath(program)).toBe("steps.1.else.0");
+});
+
+test("a recovery is told from the slip to how it ended", () => {
+  const failed = [1, 2, 3].map((attempt) => event("step_failed", { path: "steps.7", attempt, forced: true }));
+  const run = [
+    event("step_failed", { path: "steps.1", attempt: 1 }),
+    ...failed,
+    event("escalate", { path: "steps.7", reason: "block_d did not end up on block_c" }),
+  ];
+  expect(recoveryStory(run.slice(0, 2))).toBeNull();
+  expect(recoveryStory(run)).toEqual({ failed: "Block d did not end up on block c after 3 tries.", forced: true, chosen: null, reason: "", outcome: null });
+
+  const chose = (recovery: string, source: RunEvent["source"] = "claude") => [...run, event("recovery", { recovery, source, reason: "It landed off center." })];
+  const retried = recoveryStory([...chose("retry"), event("step_ok", { path: "steps.6" }), event("step_ok", { path: "steps.7" })]);
+  expect(retried).toMatchObject({ chosen: "Reenact chose: Pick it up again and retry", reason: "It landed off center.", outcome: "It worked, and the run carried on." });
+  expect(recoveryStory(chose("retry"))?.outcome).toBeNull(); // still trying
+  expect(recoveryStory([...chose("retry"), event("stopped")])?.outcome).toBe("It failed again, so the run stopped.");
+  expect(recoveryStory([...chose("stop", "policy"), event("stopped")])).toMatchObject({ chosen: "The fixed policy chose: Stop and call a person", outcome: "The run stopped for a person." });
+  expect(recoveryStory([...chose("return_and_skip"), event("item_skipped")])?.outcome).toBe("Put back. The run carried on with the next one.");
+
+  const once = [event("step_failed", { path: "steps.0", attempt: 1 }), event("escalate", { path: "steps.0", reason: "x" }), event("recovery", { recovery: "odd" })];
+  expect(recoveryStory(once)).toMatchObject({ failed: "X after 1 try.", forced: false, chosen: "The fixed policy chose: odd" });
 });
