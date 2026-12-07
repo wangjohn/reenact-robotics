@@ -21,7 +21,7 @@ export function Entry({ title, line, children }: { title: string; line?: string;
         </div>
         {/* The homepage's table, as a still: the same scene without the cost or the motion. Its backdrop is the studio ground, so it has no edge. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/welcome/still-wide.webp" alt="" className="hidden max-h-[72dvh] w-full animate-fade justify-self-center object-contain lg:block" />
+        <img src="/welcome/still-wide.webp" alt="" width={943} height={832} className="hidden max-h-[72dvh] w-full animate-fade justify-self-center object-contain lg:block" />
       </div>
       <footer className="text-sm text-muted">© 2026 Reenact Robotics</footer>
     </main>

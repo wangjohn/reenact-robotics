@@ -78,25 +78,25 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
   return (
     <Entry title={mode} line={mode === "Sign in" ? "Reenact is invite-only for now." : undefined}>
       {(mode === "Sign in" || mode === "Create account") && (github || google) && (
-        <div className="flex flex-col gap-3">
-          {github && (
-            <Button onClick={() => social("github")}>
-              <GitHubMark /> Continue with GitHub
-            </Button>
-          )}
-          {google && (
-            <Button onClick={() => social("google")}>
-              <GoogleMark /> Continue with Google
-            </Button>
-          )}
-        </div>
-      )}
-      {(mode === "Sign in" || mode === "Create account") && (github || google) && (
-        <div className="flex items-center gap-3 text-xs text-muted">
-          <span className="h-px flex-1 bg-ink/10" />
-          Or
-          <span className="h-px flex-1 bg-ink/10" />
-        </div>
+        <>
+          <div className="flex flex-col gap-3">
+            {github && (
+              <Button onClick={() => social("github")}>
+                <GitHubMark /> Continue with GitHub
+              </Button>
+            )}
+            {google && (
+              <Button onClick={() => social("google")}>
+                <GoogleMark /> Continue with Google
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center gap-3 text-xs text-muted">
+            <span className="h-px flex-1 bg-ink/10" />
+            Or
+            <span className="h-px flex-1 bg-ink/10" />
+          </div>
+        </>
       )}
       <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e)}>
         {mode === "Create account" && (
