@@ -170,15 +170,6 @@ class World:
             world.hold(snapshot["held"])
         return world
 
-    def pose_things(self, poses: np.ndarray) -> None:
-        """Puts every movable thing where one recorded frame ([bodies, 7]: position, quaternion) has it. The arm stays put."""
-        for t in self.scene.things:
-            if not t.fixed:
-                body = self.model.body(t.name).id
-                start = self.model.jnt_qposadr[self.model.body_jntadr[body]]
-                self.data.qpos[start : start + 7] = poses[body]
-        mujoco.mj_forward(self.model, self.data)
-
     def describe(self) -> list[dict]:
         """The things and where they are now, for the model."""
         return [

@@ -73,22 +73,13 @@ export function EvidencePanel({ skill }: { skill: Skill }) {
                   <li key={moment} className="flex items-baseline gap-2">
                     <Tag kind={check.matches ? "motion" : "fail"}>{check.matches ? "Pass" : "Fail"}</Tag>
                     <span>
-                      {moment === "start" ? "Starting scene and the first frame" : "End of the run and the last frame"}
+                      {moment === "start" ? "Starting scene and the first frame" : "What the run changed and what your video changed"}
                       {!check.matches && <span className="block whitespace-pre-wrap text-muted">{check.differences}</span>}
                     </span>
                   </li>
                 )
               );
             })}
-            {e.video_checks.moves?.map((move) => (
-              <li key={`move-${move.move}`} className="flex items-baseline gap-2" data-testid="move-check">
-                <Tag kind={move.matches ? "motion" : "fail"}>{move.matches ? "Pass" : "Fail"}</Tag>
-                <span>
-                  Move {move.move}, {title(move.what).toLowerCase()}, and the video at {move.t.toFixed(1)} s
-                  {!move.matches && <span className="block whitespace-pre-wrap text-muted">{move.differences}</span>}
-                </span>
-              </li>
-            ))}
           </ul>
         </section>
       )}

@@ -136,7 +136,7 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
         checks.append(request)
         if len(checks) == 1:
             raise ConnectionError
-        start = "first frame" in str(request["messages"])
+        start = request["system"] == loop.MATCH_SYSTEM
         return SimpleNamespace(parsed_output=loop._Match(matches=not start, differences="plate is further left" if start else "None"),
                                model="scripted", usage=Block(type="usage"))
 
@@ -157,6 +157,15 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
     assert state["scene_id"] and evidence["verdict"] == "It works."
     assert evidence["video_checks"] == {"start": {"matches": False, "differences": "plate is further left"}, "end": {"matches": True, "differences": "None"}}
     assert "first frame:\nplate is further left" in seen[4]["content"][0]["content"][-1]["text"]  # Claude is told, so it can fix the scene
+    # After the run, the change is judged: the simulation before and after it beside the video's first and last frames.
+    [change] = [r for r in checks if r["system"] == loop.CHANGE_SYSTEM]
+    things = json.loads(change["messages"][0]["content"][0]["text"])
+    cube = {when: next(t["position"] for t in things[f"things {when} the run"] if t["name"] == "cube") for when in ("before", "after")}
+    assert cube["before"][:2] == [0.1, 0.4] and abs(cube["after"][0] + 0.15) < 0.03
+    assert [b["text"] for b in change["messages"][0]["content"] if b["type"] == "text"][1:] == [
+        "The simulation before the run, from the front and from above:", "The video's first frame:",
+        "The simulation after the run, from the front and from above:", "The video's last frame:"]
+    assert sum(b["type"] == "image" for b in change["messages"][0]["content"]) == 6
     assert any("Note from the teacher: The plate is further left." in str(message) for message in seen)
     assert seen[2]["content"][0]["is_error"] and "ghost" in str(seen[2])  # the bad skill came back as an error to fix
     tools = [e for e in state["log"] if e["kind"] == "tool"]

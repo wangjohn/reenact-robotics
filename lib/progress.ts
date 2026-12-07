@@ -1,5 +1,5 @@
 /** Turns a teaching session's log into what the progress page shows: four stages, one headline, one live sentence. */
-import type { LogEntry, MoveCheck, TeachingSession } from "./api";
+import type { LogEntry, TeachingSession, VideoCheck } from "./api";
 import { title } from "./describe";
 
 const STAGES = [
@@ -21,8 +21,8 @@ const TOOLS: Record<string, { stage: number; now: string; done: string }> = {
   run_simulation: { stage: 3, now: "Running the skill", done: "Ran the skill" },
 };
 
-/** A check against the video: the video's frame and what to call it, beside the simulation's picture. */
-export type Compare = { matches: boolean; differences: string; frame: string; caption: string; image?: string | null };
+/** A check against the video, with the simulation's picture to show beside the video's frame. */
+export type Compare = VideoCheck & { image?: string | null };
 
 /** One line inside a stage. `fixed` marks a failure that a later try put right. */
 export type Line = {
@@ -55,8 +55,6 @@ export type Progress = {
   live: string;
   stages: StageView[];
   checks: { start: CheckState; end: CheckState };
-  /** The moves of the newest test run that were checked against the video, unless the scene or skill changed after it. */
-  moves: MoveCheck[];
   /** The test run the stage should show: the newest one, unless the scene or skill changed after it. */
   run: number | null;
   /** That run is still going. */
@@ -74,10 +72,11 @@ const ENDED: Record<Exclude<TeachingSession["status"], "working">, string> = {
 };
 
 const isTool = (e: LogEntry, tool: string, status = "ok") => e.kind === "tool" && e.tool === tool && e.status === status;
-const frameWord = (moment: "start" | "end") => (moment === "start" ? "first" : "last");
-
-/** "2 of 3 checked moves match your video." */
-export const movesWords = (moves: MoveCheck[]) => `${moves.filter((m) => m.matches).length} of ${moves.length} checked moves match your video.`;
+/** What a check says, passed or failed: the scene against the first frame, or what a run changed against what the video changed. */
+const CHECKED = {
+  start: { matches: "Matches your first frame.", differs: "Does not match your first frame." },
+  end: { matches: "Matches the change in your video.", differs: "Does not match the change in your video." },
+};
 
 export function progress(session: TeachingSession): Progress {
   const log = session.log;
@@ -120,25 +119,13 @@ export function progress(session: TeachingSession): Progress {
       const fixed = !entry.passed && later(entry, (e) => isTool(e, "run_simulation") && !!e.passed);
       line = { id, mark: entry.passed ? "ok" : "failed", label: `Run ${n} ${entry.passed ? "passed" : "failed"}`, detail: entry.detail, fixed, run: entry.simulation_id };
     }
-    // The check against the video belongs to the line that made the scene or ran the skill, and each checked move gets a line below a run.
-    const moves = (entry.moves ?? []).map((move) => moveLine(entry, move));
+    // The check against the video belongs to the line that made the scene or ran the skill.
     const check = entry.check;
-    if (!check) return [line, ...moves];
-    const which = frameWord(check.moment);
+    if (!check) return [line];
     const fixed = later(entry, (e) => e.check?.moment === check.moment && e.check.matches);
-    const words = check.matches ? `Matches your ${which} frame.` : `Does not match your ${which} frame. ${check.differences}`;
+    const words = check.matches ? CHECKED[check.moment].matches : `${CHECKED[check.moment].differs} ${check.differences}`;
     return [{ ...line, mark: check.matches ? line.mark : "failed", fixed: line.fixed || (!check.matches && fixed),
-              detail: [line.detail && `${line.detail}.`, words].filter(Boolean).join(" "),
-              compare: { ...check, caption: `Your video, ${which} frame`, image: entry.image } }, ...moves];
-  }
-
-  function moveLine(entry: LogEntry, move: MoveCheck): Line {
-    const at = `${move.t.toFixed(1)} s`;
-    const fixed = !move.matches && later(entry, (e) => !!e.moves?.some((m) => m.move === move.move && m.matches));
-    return { id: `${entry.id}-move-${move.move}`, mark: move.matches ? "ok" : "failed", fixed,
-             label: `Move ${move.move} of ${move.of} ${move.matches ? "matches" : "does not match"} your video`,
-             detail: [`${title(move.what)}, against your video at ${at}.`, !move.matches && move.differences].filter(Boolean).join(" "),
-             compare: { ...move, caption: `Your video at ${at}` } };
+              detail: [line.detail && `${line.detail}.`, words].filter(Boolean).join(" "), compare: { ...check, image: entry.image } }];
   }
 
   // The newest check of each kind still stands unless the scene or skill changed after it.
@@ -151,13 +138,12 @@ export function progress(session: TeachingSession): Progress {
   const checkState = (entry: LogEntry | undefined, tool: string): CheckState =>
     working && log.some((e) => isTool(e, tool, "running")) ? "checking" : entry?.check ? (entry.check.matches ? "matches" : "differs") : "waiting";
   const checks = { start: checkState(lastBuild, "build_scene"), end: checkState(stale ? undefined : lastRun, "run_simulation") };
-  const moves = (!stale && lastRun?.moves) || [];
 
   const summaries = [
     session.keyframes.length ? `${session.keyframes.length} frames from your video.` : "",
     [lastBuild?.detail && `${title(lastBuild.detail)}.`, checks.start === "matches" && "Matches your first frame."].filter(Boolean).join(" "),
     writes.length ? `${lines(writes.at(-1)!)[0].detail}.` : "",
-    [runs.length && `${runs.length} ${runs.length === 1 ? "run" : "runs"}.`, moves.length && movesWords(moves), checks.end === "matches" && "Matches your last frame."].filter(Boolean).join(" "),
+    [runs.length && `${runs.length} ${runs.length === 1 ? "run" : "runs"}.`, checks.end === "matches" && CHECKED.end.matches].filter(Boolean).join(" "),
   ];
 
   const starts = groups.map((group, i) => (i === first ? 0 : (group[0]?.t ?? null)));
@@ -188,7 +174,6 @@ export function progress(session: TeachingSession): Progress {
     live,
     stages,
     checks,
-    moves,
     run: stale ? null : (lastRun?.simulation_id ?? null),
     runIsLive: !stale && lastRun?.status === "running",
   };

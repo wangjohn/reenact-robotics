@@ -19,14 +19,10 @@ import os
 import threading
 import time
 import uuid
-import zlib
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import anthropic
-import numpy as np
-from PIL import Image
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import or_, select, update
 
@@ -38,7 +34,7 @@ from ..sim.scene import SceneSpec
 from ..sim.world import World
 from ..viewer import CAMERAS, render
 from . import frames, ground
-from .prompt import AGENT_SYSTEM, MATCH_SYSTEM, MODEL, MOVES_SYSTEM, RECOVER_SYSTEM, TOOLS
+from .prompt import AGENT_SYSTEM, CHANGE_SYSTEM, MATCH_SYSTEM, MODEL, RECOVER_SYSTEM, TOOLS
 
 MAX_TURNS = 40
 EFFORT = os.environ.get("REENACT_EFFORT", "high")  # for teaching; the evals compare others
@@ -84,10 +80,6 @@ class _Match(BaseModel):
     differences: str
 
 
-class _Moves(BaseModel):
-    done: list[int | None]  # for each keyframe in order: the robot's first n moves are what it shows done, or None when it shows no table the robot has
-
-
 ToolResult = tuple[list[dict], str, dict]
 
 
@@ -118,7 +110,7 @@ class AgentSession:
         self.dir = db.DATA_DIR / "sessions" / str(session_id)
         self.dir.mkdir(parents=True, exist_ok=True)
         self.skill_scene: int | None = state.get("skill_scene")  # the scene the current skill was saved for
-        self.video_checks: dict[str, dict] = state.get("video_checks", {})  # "start", "end" and "moves": whether the simulation matched the video there
+        self.video_checks: dict[str, dict] = state.get("video_checks", {})  # "start" and "end": whether the simulation matched the video there
         self.images = state.get("images", 0)
         self.notes_read = 0  # how much of the inbox this step has used; the checkpoint clears that much
         self.answer_read = False
@@ -181,101 +173,44 @@ class AgentSession:
         """Pictures of the world from each camera. Empty when the server has no OpenGL."""
         return [image for image in (render(world, camera) for camera in CAMERAS) if image is not None]
 
-    def judge(self, world: World, views: list, said: str, frame) -> dict:
-        """A second Claude, which sees only the pictures, judges whether the simulated table is arranged as the video frame shows."""
-        spend.check(spend.GRACE)
-        response = client().messages.parse(
-            model=MODEL,
-            max_tokens=4000,
-            system=MATCH_SYSTEM,
-            output_config={"effort": "low"},
-            output_format=_Match,
-            messages=[{"role": "user", "content": [_text({"things": world.describe()}), _text("The simulation, from the front and from above:"),
-                                                   *map(_image, views), _text(said), _image(frame)]}],
-        )
-        spend.record(response, self.id)
-        return response.parsed_output.model_dump()
-
-    def check_against_video(self, moment: str, world: World, views: list) -> tuple[list[dict], dict]:
-        """Judges whether the simulated table matches the video's first ("start") or last ("end") frame.
+    def check_against_video(self, moment: str, world: World, views: list, before: World | None = None) -> tuple[list[dict], dict]:
+        """Has a second Claude, which sees only the pictures, judge the simulation against the video. At the "start" it judges
+        whether the scene is arranged as the video's first frame. At the "end" of a run it judges the change: whether the run
+        moved the same things to the same places as the video did between its first and last frames, and nothing else. How
+        and in what order the person got there is left out, so slips along the way and the order of the moves do not count.
         Returns (content for Claude, what to add to the log line)."""
         self.video_checks.pop(moment, None)
         if not self.video or not views:
             return [], {}
         which = "first" if moment == "start" else "last"
-        said = f"The {which} frame of the video:"
         try:
             _, frame = frames.frame_at(self.video, 0 if moment == "start" else float("inf"))
-            check = self.video_checks[moment] = self.judge(world, views, said, frame)
+            if moment == "start":
+                system, content = MATCH_SYSTEM, [_text({"things": world.describe()}), _text("The simulation, from the front and from above:"),
+                                                 *map(_image, views), _text("The first frame of the video:"), _image(frame)]
+            else:
+                _, first = frames.frame_at(self.video, 0)
+                system, content = CHANGE_SYSTEM, [
+                    _text({"things before the run": before.describe(), "things after the run": world.describe()}),
+                    _text("The simulation before the run, from the front and from above:"), *map(_image, self.views(before)),
+                    _text("The video's first frame:"), _image(first),
+                    _text("The simulation after the run, from the front and from above:"), *map(_image, views),
+                    _text("The video's last frame:"), _image(frame)]
+            spend.check(spend.GRACE)
+            response = client().messages.parse(model=MODEL, max_tokens=4000, system=system, output_config={"effort": "low"},
+                                               output_format=_Match, messages=[{"role": "user", "content": content}])
+            spend.record(response, self.id)
+            check = self.video_checks[moment] = response.parsed_output.model_dump()
         except Exception:  # noqa: BLE001 - the check is a second opinion; teaching goes on without it
             return [], {}
-        verdict = f"matches the video's {which} frame" if check["matches"] else f"does not match the video's {which} frame:\n{check['differences']}"
+        if moment == "start":
+            verdict = "matches the video's first frame" if check["matches"] else f"does not match the video's first frame:\n{check['differences']}"
+        else:
+            verdict = ("made the same change as the video, from its first frame to its last" if check["matches"]
+                       else f"did not make the same change as the video, from its first frame to its last:\n{check['differences']}")
         # The page shows the video's frame beside the simulation's picture.
-        return [_text(said), _image(frame), _text(f"A separate check found that the simulation {verdict}")], {"check": {**check, "moment": moment, "frame": self.save_image(frame)}}
-
-    def check_moves(self, run: db.Simulation) -> tuple[list[dict], dict]:
-        """Checks the run against the video move by move, not only at the end. A second Claude says how many of the run's
-        moves the person has finished at each keyframe; the simulation is then judged at each move that a keyframe shows done.
-        The last move is left to the check of the last frame. Returns (content for Claude, what to add to the log line)."""
-        self.video_checks.pop("moves", None)
-        moves = [e for e in run.events if e["type"] == "step_ok" and e.get("op") == "place"]
-        with db.SessionLocal() as s:
-            keyframes = s.get(db.Session, self.id).keyframes[1:-1]  # the first and last frames have checks of their own
-        if not self.video or len(moves) < 2 or not keyframes or run.frames is None:
-            return [], {}
-        pictures = {k["image"]: Image.open(self.dir / k["image"]) for k in keyframes}
-        try:
-            spend.check(spend.GRACE)
-            listed = "\n".join(f"{n}. {move['detail']}" for n, move in enumerate(moves, 1))
-            response = client().messages.parse(
-                model=MODEL, max_tokens=2000, system=MOVES_SYSTEM, output_config={"effort": "low"}, output_format=_Moves,
-                messages=[{"role": "user", "content": [_text(f"The robot's moves, in order:\n{listed}"),
-                                                       *[b for k in keyframes for b in (_text(f"t = {k['t']:.1f} s"), _image(pictures[k["image"]]))]]}],
-            )
-            spend.record(response, self.id)
-            done = response.parsed_output.done
-        except Exception:  # noqa: BLE001 - a second opinion, as above
-            return [], {}
-        if len(done) != len(keyframes):  # out of step with the keyframes, so no answer can be trusted
-            return [], {}
-        # The latest keyframe of each move. The last move of a finished run is the last frame's check.
-        last = len(moves) - (run.status == "completed")
-        shown = {n: k for k, n in zip(keyframes, done, strict=True) if n is not None and 1 <= n <= last}
-        poses = np.frombuffer(zlib.decompress(run.frames), np.float32).reshape(-1, run.n_bodies, 7)
-        tasks = []
-        for n, keyframe in sorted(shown.items()):
-            world = World.restore(run.initial_state)
-            world.pose_things(poses[max(moves[n - 1]["frame"] - 1, 0)])
-            views = self.views(world)
-            if views:
-                tasks.append((n, keyframe, world, views))
-
-        def judge(task):
-            _, keyframe, world, views = task
-            try:
-                return self.judge(world, views, f"The video at {keyframe['t']:.1f} s:", pictures[keyframe["image"]])
-            except Exception:  # noqa: BLE001
-                return None
-
-        with ThreadPoolExecutor(4) as pool:  # each in its own copy of the context, which says whose spending it is
-            verdicts = list(pool.map(lambda task: contextvars.copy_context().run(judge, task), tasks))
-        checks, content = [], []
-        for (n, keyframe, _, views), verdict in zip(tasks, verdicts, strict=True):
-            if verdict is None:
-                continue
-            checks.append({"move": n, "of": len(moves), "what": moves[n - 1]["detail"], "t": keyframe["t"], **verdict,
-                           "frame": keyframe["image"], "image": self.save_image(views[0])})
-            line = f"Move {n} ({checks[-1]['what']}) against the video at {keyframe['t']:.1f} s: "
-            if verdict["matches"]:
-                content.append(_text(line + "matches."))
-            else:
-                content += [_text(line + f"does not match:\n{verdict['differences']}\nThe video then, and the simulation after that move:"),
-                            _image(pictures[keyframe["image"]]), *map(_image, views)]
-        if not checks:
-            return [], {}
-        self.video_checks["moves"] = [{k: c[k] for k in ("move", "what", "t", "matches", "differences")} for c in checks]
-        intro = "A separate check also compared the table after each move with the moment of the video that shows it. If a difference comes from a slip in the video, do not copy it:"
-        return [_text(intro), *content], {"moves": checks}
+        return [_text(f"The video's {which} frame:"), _image(frame), _text(f"A separate check found that the simulation {verdict}")], \
+            {"check": {**check, "moment": moment, "frame": self.save_image(frame)}}
 
     # --- tools -------------------------------------------------------------------
 
@@ -384,8 +319,7 @@ class AgentSession:
         except service.Invalid as error:
             raise ToolError(f"The skill does not fit the scene:\n{error}") from error
         self.skill_id, self.skill_scene = row.id, self.scene_id
-        self.video_checks.pop("end", None)  # those checks were of the skill this one replaces
-        self.video_checks.pop("moves", None)
+        self.video_checks.pop("end", None)  # that check was of the skill this one replaces
         self._update(skill_id=row.id)
         return [_text(f"Saved {row.name}, version {row.version}.")], f"{row.name} v{row.version}", {}
 
@@ -400,19 +334,17 @@ class AgentSession:
         status = service.simulation_status(sim_id)
         with db.SessionLocal() as s:
             run = s.get(db.Simulation, sim_id)
-            s.expunge(run)
-        world = World.restore(run.final_state)
+            before, world = World.restore(run.initial_state), World.restore(run.final_state)
         events = [json.dumps({k: v for k, v in e.items() if k not in ("frame", "t")}) for e in status["events"] if e["type"] != "step_start"]
         result = status["result"]
         views = self.views(world)
-        check, checked = self.check_against_video("end", world, views)
-        moves, checked_moves = self.check_moves(run)
+        check, checked = self.check_against_video("end", world, views, before=before)
         content = [_text({k: result[k] for k in ("status", "reason", "goals", "skipped")}), _text("Event log:\n" + "\n".join(events)),
-                   *map(_image, views), *check, *moves]
+                   *map(_image, views), *check]
         score = result["score"]
         passed = result["status"] == "completed" and score["met"] == score["total"]
         summary = f"{score['met']} of {score['total']} goals met" + (f". {result['reason']}" if result["reason"] else "")
-        return content, summary, {"passed": passed, **self.picture(views), **checked, **checked_moves}
+        return content, summary, {"passed": passed, **self.picture(views), **checked}
 
     # --- the loop ----------------------------------------------------------------
 

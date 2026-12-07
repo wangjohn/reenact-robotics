@@ -25,8 +25,8 @@ export type Skill = {
   scene_id: number;
   evidence: {
     video?: string | null; prompt?: string; keyframes?: number[]; verdict?: string | null; taught_by?: string; session_id?: number;
-    /** Whether the simulation matched the video's first frame (start) and last frame (end). */
-    video_checks?: Partial<Record<"start" | "end", { matches: boolean; differences: string }>> & { moves?: Omit<MoveCheck, "of" | "frame" | "image">[] };
+    /** Whether the scene matched the video's first frame (start), and whether a run made the same change as the video from its first frame to its last (end). */
+    video_checks?: Partial<Record<"start" | "end", { matches: boolean; differences: string }>>;
     /** Taught in a recorded session that ships with the app, not by this organization. */
     recorded?: boolean;
   };
@@ -74,10 +74,6 @@ export type Simulation = {
 /** Whether the simulation matched the video's first ("start") or last ("end") frame. `frame` is the video frame's picture. */
 export type VideoCheck = { moment: "start" | "end"; matches: boolean; differences: string; frame: string };
 
-/** Whether the table after one move of a test run matched the keyframe of the video that shows that move done.
- * `what` is the move ("cube on plate"), `t` the keyframe's time in seconds, `frame` its picture and `image` the simulation's. */
-export type MoveCheck = { move: number; of: number; what: string; t: number; matches: boolean; differences: string; frame: string; image: string };
-
 export type LogEntry = {
   id: number;
   kind: "note" | "thinking" | "tool" | "question" | "error" | "done";
@@ -92,8 +88,6 @@ export type LogEntry = {
   simulation_id?: number;
   passed?: boolean;
   check?: VideoCheck;
-  /** For a test run: the checks of its moves against the video. */
-  moves?: MoveCheck[];
 };
 
 export type TeachingSession = {

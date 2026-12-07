@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { BenchView } from "@/components/BenchView";
-import { CheckLine, MovesLine } from "@/components/ProgressRail";
+import { CheckLine } from "@/components/ProgressRail";
 import { EvidencePanel, LogPanel, RunsPanel, SkillPanel, StressPanel } from "@/components/ReviewPanels";
 import { BackCard, Button, Card, Input, Logo, Menu, Note, StatusPill, Tabs } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -115,7 +115,6 @@ function Review() {
               <div className="flex flex-col gap-1 px-1 pt-2 pb-1">
                 {checks.start && <CheckLine moment="start" state={checks.start.matches ? "matches" : "differs"} />}
                 {checks.end && <CheckLine moment="end" state={checks.end.matches ? "matches" : "differs"} />}
-                <MovesLine moves={checks.moves ?? []} />
               </div>
             )}
           </Card>
