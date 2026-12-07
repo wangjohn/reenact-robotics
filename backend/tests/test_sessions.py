@@ -344,7 +344,9 @@ def test_claude_measures_where_things_are_from_pixels(client, claude, tmp_path):
     assert [e["status"] for e in state["log"] if e["kind"] == "tool"] == ["ok", "failed"]
 
 
-def test_each_move_of_a_run_is_checked_against_the_keyframe_that_shows_it(client, claude, monkeypatch, tmp_path):
+def two_moves(client, claude, monkeypatch, tmp_path, done):
+    """A real session whose skill makes two moves, from a video with a still moment between them. done is what the
+    keyframe matcher says of that moment. Returns the session's state, what Claude was sent, and what was judged."""
     scene = {"things": [{"name": "cube", "size": [0.03, 0.03, 0.03], "pos": [0.1, 0.4]}, {"name": "dice", "size": [0.03, 0.03, 0.03], "pos": [0.2, 0.4]},
                         {"name": "plate", "shape": "cylinder", "size": [0.12, 0.12, 0.006], "pos": [-0.15, 0.45], "fixed": True},
                         {"name": "tray", "shape": "box", "size": [0.12, 0.12, 0.006], "pos": [0.0, 0.6], "fixed": True}]}
@@ -356,10 +358,10 @@ def test_each_move_of_a_run_is_checked_against_the_keyframe_that_shows_it(client
     create = loop.client().beta.messages.create
     judged = []
 
-    def parse(**request):  # the keyframe between the two moves shows the first one done; there the dice is off
+    def parse(**request):  # the matcher says `done`; a keyframe judged against a move does not match
         if request["system"] == loop.MOVES_SYSTEM:
             assert "1. cube on plate\n2. dice on tray" in request["messages"][0]["content"][0]["text"]
-            return SimpleNamespace(parsed_output=loop._Moves(done=[1]), model="scripted", usage=Tokens())
+            return SimpleNamespace(parsed_output=loop._Moves(done=done), model="scripted", usage=Tokens())
         judged.append(request)
         middle = "The video at" in str(request["messages"])
         return SimpleNamespace(parsed_output=loop._Match(matches=not middle, differences="the white block is further left" if middle else "None"),
@@ -371,11 +373,16 @@ def test_each_move_of_a_run_is_checked_against_the_keyframe_that_shows_it(client
         session = client.post("/api/sessions", data={"prompt": "Cube on the plate, dice on the tray."}, files={"video": video}).json()
     state = wait_until(client, session["id"])
     assert state["status"] == "ready", state["log"]
+    return state, seen, judged
+
+
+def test_each_move_of_a_run_is_checked_against_the_keyframe_that_shows_it(client, claude, monkeypatch, tmp_path):
+    state, seen, judged = two_moves(client, claude, monkeypatch, tmp_path, [1])
     run = next(e for e in state["log"] if e.get("tool") == "run_simulation")
     middle = state["keyframes"][1]
     [move] = run["moves"]
     assert move.items() >= {"move": 1, "of": 2, "what": "cube on plate", "t": middle["t"], "matches": False, "frame": middle["image"]}.items()
-    assert client.get(f"/api/sessions/{session['id']}/images/{move['image']}").status_code == 200
+    assert client.get(f"/api/sessions/{state['id']}/images/{move['image']}").status_code == 200
     # The simulation was judged as it stood after the first move: the cube on the plate, the dice not yet moved.
     [at_move] = [r for r in judged if "The video at" in str(r["messages"])]
     things = {t["name"]: t["position"] for t in json.loads(at_move["messages"][0]["content"][0]["text"])["things"]}
@@ -383,3 +390,14 @@ def test_each_move_of_a_run_is_checked_against_the_keyframe_that_shows_it(client
     assert "Move 1 (cube on plate) against the video at" in str(seen[4]) and "the white block is further left" in str(seen[4])
     evidence = client.get(f"/api/skills/{state['skill_id']}").json()["evidence"]
     assert evidence["video_checks"]["moves"] == [{"move": 1, "what": "cube on plate", "t": middle["t"], "matches": False, "differences": "the white block is further left"}]
+
+
+@pytest.mark.parametrize("done", [[None], [], [1, 1], [2]], ids=["a slip in the video", "no answer", "out of step", "the last move"])
+def test_a_moment_the_robot_never_reaches_is_not_held_against_it(client, claude, monkeypatch, tmp_path, done):
+    """The person fumbled or did things in another order, so the keyframe matches no move of the robot's, or the matcher's
+    answer cannot be trusted: no move is checked and nothing fails. The last move is the last frame's to check."""
+    state, seen, judged = two_moves(client, claude, monkeypatch, tmp_path, done)
+    run = next(e for e in state["log"] if e.get("tool") == "run_simulation")
+    assert "moves" not in run and run["passed"] and "Move 1" not in str(seen[4])
+    assert all("The video at" not in str(r["messages"]) for r in judged)
+    assert "moves" not in client.get(f"/api/skills/{state['skill_id']}").json()["evidence"]["video_checks"]

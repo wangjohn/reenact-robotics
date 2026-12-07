@@ -85,7 +85,7 @@ class _Match(BaseModel):
 
 
 class _Moves(BaseModel):
-    done: list[int]  # for each keyframe in order, how many of the robot's moves the person has finished by then
+    done: list[int | None]  # for each keyframe in order: the robot's first n moves are what it shows done, or None when it shows no table the robot has
 
 
 ToolResult = tuple[list[dict], str, dict]
@@ -236,7 +236,11 @@ class AgentSession:
             done = response.parsed_output.done
         except Exception:  # noqa: BLE001 - a second opinion, as above
             return [], {}
-        shown = {n: k for k, n in zip(keyframes, done, strict=False) if 1 <= n < len(moves)}  # the latest keyframe of each move
+        if len(done) != len(keyframes):  # out of step with the keyframes, so no answer can be trusted
+            return [], {}
+        # The latest keyframe of each move. The last move of a finished run is the last frame's check.
+        last = len(moves) - (run.status == "completed")
+        shown = {n: k for k, n in zip(keyframes, done, strict=True) if n is not None and 1 <= n <= last}
         poses = np.frombuffer(zlib.decompress(run.frames), np.float32).reshape(-1, run.n_bodies, 7)
         tasks = []
         for n, keyframe in sorted(shown.items()):
@@ -270,7 +274,8 @@ class AgentSession:
         if not checks:
             return [], {}
         self.video_checks["moves"] = [{k: c[k] for k in ("move", "what", "t", "matches", "differences")} for c in checks]
-        return [_text("A separate check also compared the table after each move with the video:"), *content], {"moves": checks}
+        intro = "A separate check also compared the table after each move with the moment of the video that shows it. If a difference comes from a slip in the video, do not copy it:"
+        return [_text(intro), *content], {"moves": checks}
 
     # --- tools -------------------------------------------------------------------
 
