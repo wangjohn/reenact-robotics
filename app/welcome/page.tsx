@@ -1,7 +1,9 @@
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { WelcomeScene } from "@/components/WelcomeScene";
+import { TALL, WIDE, type View } from "@/components/welcomeViews";
 import { ButtonLink, Logo } from "@/components/ui";
+import sketch from "./sketch.json"; // written by backend/scripts/bake_welcome_still.py, with the stills in public/welcome
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://reenactrobotics.com"),
@@ -14,6 +16,7 @@ export const metadata: Metadata = {
 export default function WelcomePage() {
   return (
     <main className="relative h-dvh min-h-[560px] overflow-hidden bg-studio">
+      <Standin />
       <WelcomeScene />
 
       {/* The words lie over the robot's view; only the links take clicks, so a drag anywhere else turns the table. */}
@@ -34,9 +37,64 @@ export default function WelcomePage() {
 
         <footer className="portrait:mt-auto landscape:mt-12 flex items-center justify-between text-sm text-muted">
           <span>© 2026 Reenact Robotics</span>
-          <span className="font-mono text-xs max-sm:hidden">Skill running in simulation. Drag to look around.</span>
+          <span className="font-mono text-xs opacity-0 transition-opacity duration-500 max-sm:hidden [[data-scene=live]_&]:opacity-100">
+            Skill running in simulation. Drag to look around.
+          </span>
         </footer>
       </div>
     </main>
+  );
+}
+
+const NOTHING = "data:image/gif;base64,R0lGODlhAQABAAAAACw="; // a blank 1×1 picture
+
+type Baked = { frame: number[]; box: number[]; paths: string[] };
+
+/**
+ * Where a baked picture goes so it lands exactly where the live view will draw the same thing.
+ * The live camera's picture scales with the screen's height and is pushed sideways by the view's shift,
+ * so the place is a fraction of the width plus a length in screen heights (cqh).
+ */
+function place({ shift }: View, { frame, box }: Baked) {
+  const [fw, fh] = frame;
+  const [x, y, w, h] = box;
+  const across = (x + w / 2 - fw / 2) / fh - (shift[0] * fw) / fh;
+  const down = (y + h / 2 - fh / 2) / fh - shift[1];
+  return {
+    left: `calc(${50 + shift[0] * 100}% + ${across * 100}cqh)`,
+    top: `calc(${50 + shift[1] * 100}% + ${down * 100}cqh)`,
+    height: `${(h / fh) * 100}cqh`,
+    aspectRatio: `${w} / ${h}`,
+  };
+}
+
+/**
+ * What stands in for the robot while the live view loads. A pen sketch of the bench draws itself from the
+ * first paint, a still of the live view's first frame develops over it, and the live view fades in over that.
+ * A second visit in the same tab, or a visitor who asked for less motion, gets the still at once.
+ */
+function Standin() {
+  const views = [
+    { view: WIDE, baked: sketch.wide, src: "/welcome/still-wide.webp", only: "portrait:hidden", other: "(orientation: portrait)" },
+    { view: TALL, baked: sketch.tall, src: "/welcome/still-tall.webp", only: "landscape:hidden", other: "(orientation: landscape)" },
+  ];
+  return (
+    <div className="pointer-events-none absolute inset-0 [container-type:size]" aria-hidden>
+      <script dangerouslySetInnerHTML={{ __html: `try{sessionStorage.seen&&(document.documentElement.dataset.seen="");sessionStorage.seen=1}catch{}` }} />
+      {views.map(({ view, baked, src, only, other }) => (
+        <div key={src} className={`absolute -translate-1/2 ${only}`} style={place(view, baked)}>
+          <svg className="sketch absolute inset-0 size-full" viewBox={baked.box.join(" ")}>
+            {baked.paths.map((d, i) => (
+              <path key={i} d={d} pathLength={1} style={{ animationDelay: `${((i / baked.paths.length) * 0.5).toFixed(3)}s` }} />
+            ))}
+          </svg>
+          <picture>
+            {/* A hidden picture still downloads, so the other orientation's gets an empty one instead. */}
+            <source media={other} srcSet={NOTHING} />
+            <img className="still absolute inset-0 size-full" src={src} alt="" fetchPriority="high" />
+          </picture>
+        </div>
+      ))}
+    </div>
   );
 }

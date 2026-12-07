@@ -140,6 +140,13 @@ export type Stage = {
   shift: [number, number]; // where the table sits in the view, as a fraction of its width and height from the center
 };
 
+/** Says once that the view has drawn a couple of frames, so it can replace a picture of itself without a blank moment. */
+function Ready({ onReady }: { onReady: () => void }) {
+  const frames = useRef(0);
+  useFrame(() => void (++frames.current === 3 && onReady()));
+  return null;
+}
+
 /** Moves the picture inside the view without moving the camera, so the table can sit beside the page's words. */
 function Frame({ shift }: { shift: [number, number] }) {
   const { camera, size } = useThree();
@@ -163,6 +170,7 @@ export default function BenchScene(props: {
   onStill?: (url: string) => void;
   stage?: Stage;
   view?: keyof typeof VIEWS;
+  onReady?: () => void; // told once the stage has drawn its first frames
 }) {
   const { sceneId, poses, interactive = true, onStill, stage } = props;
   const view = VIEWS[props.view ?? "bench"];
@@ -184,10 +192,10 @@ export default function BenchScene(props: {
   }, [sceneId, stage?.files]);
 
   if (stage) {
-    // No words while loading or on failure: the page's own words stand without the robot.
+    // No words while loading or on failure: the page's own words, sketch and still stand without the robot.
     if (!loaded) return null;
     return (
-      <Canvas className="animate-fade" camera={{ position: stage.camera, fov: 30, near: 0.5, far: 40 }} dpr={lite ? [1, 1.5] : [1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
+      <Canvas camera={{ position: stage.camera, fov: 30, near: 0.5, far: 40 }} dpr={lite ? [1, 1.5] : [1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
         <Lighting />
         <group rotation={[-Math.PI / 2, 0, 0]}>
           <Bodies loaded={loaded} poses={poses} />
@@ -195,6 +203,7 @@ export default function BenchScene(props: {
         <Lens focus={TARGET} lite={lite} />
         {watch}
         <Frame shift={stage.shift} />
+        {props.onReady && <Ready onReady={props.onReady} />}
         {/* Look around the table, not under it, behind it or away from it. */}
         <OrbitControls makeDefault target={TARGET} enablePan={false} enableDamping dampingFactor={0.08} rotateSpeed={0.5} zoomSpeed={0.5}
           minDistance={stage.distance * 0.75} maxDistance={stage.distance * 1.15}
