@@ -1,5 +1,6 @@
 import os
 import tempfile
+from types import SimpleNamespace
 
 # Each test run gets its own empty database and data folder.
 os.environ["REENACT_DATA_DIR"] = tempfile.mkdtemp(prefix="reenact-test-")
@@ -40,3 +41,26 @@ class Reply(BaseModel):
     stop_reason: str = "tool_use"
     model: str = "scripted"
     usage: Tokens = Tokens()
+
+
+@pytest.fixture
+def claude(monkeypatch):
+    """Scripts Claude. Call it with the replies (or exceptions) to give in order; it returns the messages Claude was sent."""
+    from reenact.agent import loop
+
+    monkeypatch.setattr(loop, "POLL", 0.01)
+
+    def install(*script):
+        seen, replies = [], iter(script)
+
+        def create(**request):
+            seen.append(request["messages"][-1])
+            reply = next(replies)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply(request) if callable(reply) else reply
+
+        monkeypatch.setattr(loop, "client", lambda: SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create))))
+        return seen
+
+    return install

@@ -40,3 +40,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 !.env.example
+
+# eval runs and the demonstration videos rendered for them (evals/run.py)
+/evals/runs/
+/evals/.cache/
+/evals/__pycache__/

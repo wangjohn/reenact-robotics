@@ -1,0 +1,10 @@
+{
+  "steps": [
+    {"op": "pick", "object": "block_1"},
+    {"op": "place", "on": "red_bin"},
+    {"op": "pick", "object": "block_3"},
+    {"op": "place", "on": "red_bin"},
+    {"op": "pick", "object": "block_6"},
+    {"op": "place", "on": "red_bin"}
+  ]
+}

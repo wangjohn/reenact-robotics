@@ -33,28 +33,6 @@ def say(text):
     return Reply(content=[Block(type="text", text=text)], stop_reason="end_turn")
 
 
-@pytest.fixture
-def claude(monkeypatch):
-    """Scripts Claude. Call it with the replies (or exceptions) to give in order; it returns the messages Claude was sent."""
-
-    monkeypatch.setattr(loop, "POLL", 0.01)
-
-    def install(*script):
-        seen, replies = [], iter(script)
-
-        def create(**request):
-            seen.append(request["messages"][-1])
-            reply = next(replies)
-            if isinstance(reply, Exception):
-                raise reply
-            return reply(request) if callable(reply) else reply
-
-        monkeypatch.setattr(loop, "client", lambda: SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create))))
-        return seen
-
-    return install
-
-
 def wait_until(client, session_id, done=lambda state: state["status"] != "working"):
     for _ in range(400):
         state = client.get(f"/api/sessions/{session_id}").json()

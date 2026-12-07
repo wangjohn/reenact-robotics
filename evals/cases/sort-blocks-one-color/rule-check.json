@@ -1,0 +1,111 @@
+{
+  "note": "Four blocks, other names, another mix of colors: a skill that follows the rule still sorts them.",
+  "scene": {
+    "things": [
+      {
+        "name": "cube_a",
+        "size": [
+          0.03,
+          0.03,
+          0.03
+        ],
+        "pos": [
+          -0.12,
+          0.36
+        ],
+        "color": "yellow",
+        "group": "blocks"
+      },
+      {
+        "name": "cube_b",
+        "size": [
+          0.03,
+          0.03,
+          0.03
+        ],
+        "pos": [
+          0.0,
+          0.34
+        ],
+        "color": "red",
+        "group": "blocks"
+      },
+      {
+        "name": "cube_c",
+        "size": [
+          0.03,
+          0.03,
+          0.03
+        ],
+        "pos": [
+          0.1,
+          0.38
+        ],
+        "color": "red",
+        "group": "blocks"
+      },
+      {
+        "name": "cube_d",
+        "size": [
+          0.03,
+          0.03,
+          0.03
+        ],
+        "pos": [
+          -0.05,
+          0.44
+        ],
+        "color": "blue",
+        "group": "blocks"
+      },
+      {
+        "name": "red_bin",
+        "shape": "bin",
+        "size": [
+          0.13,
+          0.13,
+          0.05
+        ],
+        "pos": [
+          -0.3,
+          0.58
+        ],
+        "color": "red",
+        "fixed": true
+      },
+      {
+        "name": "blue_bin",
+        "shape": "bin",
+        "size": [
+          0.13,
+          0.13,
+          0.05
+        ],
+        "pos": [
+          0.3,
+          0.58
+        ],
+        "color": "blue",
+        "fixed": true
+      }
+    ]
+  },
+  "goals": [
+    {
+      "object": "cube_a",
+      "on": "blue_bin"
+    },
+    {
+      "object": "cube_b",
+      "on": "red_bin"
+    },
+    {
+      "object": "cube_c",
+      "on": "red_bin"
+    },
+    {
+      "object": "cube_d",
+      "on": "blue_bin"
+    }
+  ]
+}

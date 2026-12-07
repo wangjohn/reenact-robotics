@@ -9,3 +9,4 @@ backend/.venv
 backend/data
 backend/models
 **/__pycache__
+evals

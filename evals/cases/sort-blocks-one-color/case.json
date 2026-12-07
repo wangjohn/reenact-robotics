@@ -1,0 +1,18 @@
+{
+  "kind": "rendered",
+  "steps": 6,
+  "prompt": "Sort these.",
+  "render": {"example": "sort-blocks", "program": "demo-program.json"},
+  "scene": "Sort blocks",
+  "must_ask": true,
+  "answer": "Red blocks go in the red bin. Everything else goes in the blue bin.",
+  "goals": [
+    {"object": "block_1", "on": "red_bin"},
+    {"object": "block_2", "on": "blue_bin"},
+    {"object": "block_3", "on": "red_bin"},
+    {"object": "block_4", "on": "blue_bin"},
+    {"object": "block_5", "on": "blue_bin"},
+    {"object": "block_6", "on": "red_bin"}
+  ],
+  "rule_check": "rule-check.json"
+}

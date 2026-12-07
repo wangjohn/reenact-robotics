@@ -1,0 +1,10 @@
+{
+  "kind": "rendered",
+  "steps": 9,
+  "prompt": "Build the tower like this.",
+  "render": {"example": "jenga-tower"},
+  "scene": "Jenga tower",
+  "must_ask": false,
+  "interchangeable": true,
+  "goals": [{"object": "block_1", "on": "base", "offset": [0, -0.026]}, {"object": "block_2", "on": "base", "offset": [0, 0]}, {"object": "block_3", "on": "base", "offset": [0, 0.026]}, {"object": "block_4", "on": "base", "offset": [-0.026, 0]}, {"object": "block_5", "on": "base", "offset": [0, 0]}, {"object": "block_6", "on": "base", "offset": [0.026, 0]}, {"object": "block_7", "on": "base", "offset": [0, -0.026]}, {"object": "block_8", "on": "base", "offset": [0, 0]}, {"object": "block_9", "on": "base", "offset": [0, 0.026]}]
+}
