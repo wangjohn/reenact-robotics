@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
-import { Button, Card, Logo, Note } from "@/components/ui";
+import { Entry } from "@/components/Entry";
+import { Button, ButtonLink, Note } from "@/components/ui";
 import { authClient } from "@/lib/auth-client";
 import { useLoad } from "@/lib/hooks";
 
@@ -32,38 +32,32 @@ function AcceptInvitation() {
 
   const found = invitation.data?.data;
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-col gap-6 px-6 py-16">
-      <Logo />
-      <Card className="flex flex-col gap-4 p-5">
-        <h1 className="text-2xl font-semibold">You have been invited</h1>
-        {session.isPending || !invitation.data ? null : !session.data ? (
-          <>
-            <p className="text-sm text-muted">Sign in or create an account with the email address the invitation was sent to.</p>
-            <Link href={`/sign-in?next=/accept-invitation/${id}`}>
-              <Button variant="primary" className="w-full">
-                Sign in to continue
-              </Button>
-            </Link>
-          </>
-        ) : !found ? (
+    <Entry title="You have been invited">
+      {session.isPending || !invitation.data ? null : !session.data ? (
+        <>
+          <p className="text-sm text-muted">Sign in or create an account with the email address the invitation was sent to.</p>
+          <ButtonLink href={`/sign-in?next=/accept-invitation/${id}`} variant="ink">
+            Sign in to continue
+          </ButtonLink>
+        </>
+      ) : !found ? (
+        <p className="text-sm text-muted">
+          This invitation is not for {session.data.user.email}, or it has expired or been canceled. Ask the person who invited you to send a new one.
+        </p>
+      ) : (
+        <>
           <p className="text-sm text-muted">
-            This invitation is not for {session.data.user.email}, or it has expired or been canceled. Ask the person who invited you to send a new one.
+            {found.inviterEmail} invited you to join <span className="font-medium text-ink">{found.organizationName}</span> as {found.role}.
           </p>
-        ) : (
-          <>
-            <p className="text-sm text-muted">
-              {found.inviterEmail} invited you to join <span className="font-medium text-ink">{found.organizationName}</span> as {found.role}.
-            </p>
-            <div className="flex gap-2">
-              <Button variant="primary" className="flex-1" onClick={() => void answer(true)}>
-                Join
-              </Button>
-              <Button onClick={() => void answer(false)}>Decline</Button>
-            </div>
-          </>
-        )}
-        {error && <Note>{error}</Note>}
-      </Card>
-    </main>
+          <div className="flex gap-2">
+            <Button variant="ink" className="flex-1" onClick={() => void answer(true)}>
+              Join
+            </Button>
+            <Button onClick={() => void answer(false)}>Decline</Button>
+          </div>
+        </>
+      )}
+      {error && <Note>{error}</Note>}
+    </Entry>
   );
 }

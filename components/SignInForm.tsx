@@ -3,7 +3,9 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
-import { Button, Card, Input, Note } from "./ui";
+import { ArrowRight } from "lucide-react";
+import { Entry } from "./Entry";
+import { Button, Input, Note } from "./ui";
 
 /** Where to go after signing in: the asked-for page if it is on this site, otherwise the front page. */
 function samePage(asked: string | null): string {
@@ -68,19 +70,18 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
   const wantsEmail = mode !== "Choose a new password" && mode !== "Enter your code";
   const wantsPassword = mode !== "Reset password" && mode !== "Enter your code";
   const switchTo = (to: Mode) => (
-    <button type="button" className="font-medium text-primary hover:underline" onClick={() => (setMode(to), setError(null), setNotice(null))}>
+    <button type="button" className="font-medium text-ink hover:underline" onClick={() => (setMode(to), setError(null), setNotice(null))}>
       {to}
     </button>
   );
 
   return (
-    <Card className="flex flex-col gap-4 p-5">
-      <h1 className="text-2xl font-semibold">{mode}</h1>
+    <Entry title={mode} line={mode === "Sign in" ? "Reenact is invite-only for now." : undefined}>
       {(mode === "Sign in" || mode === "Create account") && (github || google) && (
         <>
           {github && <Button onClick={() => social("github")}>Continue with GitHub</Button>}
           {google && <Button onClick={() => social("google")}>Continue with Google</Button>}
-          <p className="text-center text-xs text-muted">or use your email</p>
+          <p className="text-xs text-muted">or use your email</p>
         </>
       )}
       <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e)}>
@@ -105,8 +106,9 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
             onChange={(e) => setPassword(e.target.value)}
           />
         )}
-        <Button variant="primary" type="submit" disabled={busy}>
+        <Button variant="ink" type="submit" disabled={busy} className="mt-1">
           {busy ? "One moment…" : mode === "Reset password" ? "Send reset link" : mode === "Enter your code" ? "Confirm" : mode}
+          {!busy && <ArrowRight size={16} aria-hidden />}
         </Button>
       </form>
       {error && <Note>{error}</Note>}
@@ -121,6 +123,6 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
           <span>Have an account? {switchTo("Sign in")}</span>
         )}
       </p>
-    </Card>
+    </Entry>
   );
 }
