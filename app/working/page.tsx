@@ -64,8 +64,11 @@ function Working() {
 
   const view = session && progress(session);
   // The stage shows the run being replayed, else the newest test run, live while it is going.
-  const player = useSimulationPlayer(replay?.run ?? view?.run ?? null, session?.scene_id ?? null);
-  const sceneId = player.simulation?.scene_id ?? session?.scene_id ?? null;
+  // After a drag the stage shows the scene as moved, until Reenact builds its own from the note.
+  const [moved, setMoved] = useState<{ from: number; id: number } | null>(null);
+  const restScene = moved && moved.from === session?.scene_id ? moved.id : (session?.scene_id ?? null);
+  const player = useSimulationPlayer(replay?.run ?? view?.run ?? null, restScene);
+  const sceneId = player.simulation?.scene_id ?? restScene;
   const skill = useLoad(() => (session?.skill_id ? api.skill(session.skill_id) : Promise.resolve(null)), [session?.skill_id]);
   const asking = session?.status === "working" && session.question;
   const live = session?.status === "working" && !playback.playing;
@@ -99,8 +102,9 @@ function Working() {
   // The backend checks the spot (and saves it as a scene), so a drop off the table or onto another thing goes back.
   const move = async (m: Move) => {
     try {
-      await api.moveThing(sceneId!, m.thing, m.to);
-      await api.note(session.id, moveNote(m));
+      const next = await api.moveThing(sceneId!, m.thing, m.to);
+      await api.note(session.id, moveNote(m, next));
+      setMoved({ from: session.scene_id!, id: next.id });
       setError(null);
       return true;
     } catch (e) {

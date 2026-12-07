@@ -85,7 +85,7 @@ function Review() {
     await act(async () => {
       const next = await api.moveThing(scene ?? s.scene_id, m.thing, m.to);
       setSceneId(next.id);
-      setCorrection((text) => `${text.trim()} ${moveNote(m)}`.trim());
+      setCorrection((text) => `${text.trim()} ${moveNote(m, next)}`.trim());
       moved = true;
     });
     return moved;

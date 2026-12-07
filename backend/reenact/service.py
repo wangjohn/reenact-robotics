@@ -17,7 +17,7 @@ from . import db, examples
 from .runtime.executor import Recover, RunResult, policy_recover, run_skill, validate_skill
 from .runtime.reference import EXAMPLES, example
 from .runtime.skill import SkillInput, export_files, export_zip
-from .sim.scene import SceneSpec
+from .sim.scene import WALL, SceneSpec
 from .sim.world import World
 
 
@@ -89,22 +89,34 @@ def shuffle_scene(scene_id: int, seed: int) -> db.Scene:
 
 
 def move_thing(scene_id: int, name: str, pos: tuple[float, float]) -> db.Scene:
-    """The same scene with one thing somewhere else on the table, saved as a new scene: a teacher's correction."""
+    """The same scene with one thing somewhere else, saved as a new scene: a teacher's correction.
+    Dropped over another thing it rests on top of it, or inside it for a bin or cup. What rests on it moves along."""
     with db.SessionLocal() as s:
         base = get(s, db.Scene, scene_id, "scene").name.split(" (moved")[0]
     spec = scene_spec(scene_id)
     thing = spec.thing(name)
     if thing is None:
         raise NotFound(f"No thing named {name}")
-    moved = thing.model_copy(update={"pos": (round(pos[0], 3), round(pos[1], 3))})
+    pos = (round(pos[0], 3), round(pos[1], 3))
+    # What it could land on: anything under that spot, except itself and what rides on it. The highest resting height wins.
+    riders = {name, *(t.name for t in spec.resting_on(name))}
+    under = [t for t in spec.things if t.name not in riders and t.covers(pos)]
+    support = max(under, key=lambda t: spec.base(t) + (WALL if t.shape in ("bin", "cup") else t.size[2]), default=None)
+    if support is not None and thing.fixed:
+        raise Invalid(f"The {words(name)} stays on the table. Put it beside the {words(support.name)}.")
+    on = support.name if support else None
     for other in spec.things:
-        # Footprints that certainly overlap: the circles inside each one, not around it, so things can stand close.
-        if other.name != name and math.dist(moved.pos, other.pos) < (min(moved.size[:2]) + min(other.size[:2])) / 2:
-            raise Invalid(f"That spot is on top of the {other.name.replace('_', ' ')}. Put the {name.replace('_', ' ')} beside it.")
+        # Beside a thing at the same level, but so close the two would be inside each other.
+        if other.name not in riders and other.on == on and math.dist(pos, other.pos) < (min(thing.size[:2]) + min(other.size[:2])) / 2:
+            raise Invalid(f"The {words(name)} would overlap the {words(other.name)} there. Drop it on top or further away.")
     try:
-        return save_scene(SceneSpec(things=[moved if t.name == name else t for t in spec.things]), f"{base} (moved {name})")
-    except ValueError as error:  # pydantic's error says which rule, such as off the table
+        return save_scene(spec.carried({name: (pos[0] - thing.pos[0], pos[1] - thing.pos[1])}, {name: on}), f"{base} (moved {name})")
+    except ValueError as error:  # only the position changed, so the rule broken is the table's edge
         raise Invalid("That spot is off the table.") from error
+
+
+def words(name: str) -> str:
+    return name.replace("_", " ")
 
 
 # --- skills --------------------------------------------------------------------

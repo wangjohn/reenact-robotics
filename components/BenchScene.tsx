@@ -89,6 +89,7 @@ function Geom({ geom, geometries }: { geom: SceneGeom; geometries: THREE.BufferG
 
 /** Where a dragged thing may go: the table's top, in meters (the same limits the backend checks). */
 const TABLE = { x: [-0.55, 0.55], y: [0.2, 0.75] } as const;
+const LIFT = 0.04;
 const clamp = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, v));
 
 /** Tells the page where a thing was dragged. Resolves false if it cannot go there, and the thing goes back. */
@@ -127,7 +128,8 @@ function Bodies({ loaded, poses, onMove }: { loaded: Loaded; poses: RefObject<Fl
       const o = body * 7;
       if (!group || o + 7 > p.length) return;
       const drop = moved.current.get(body);
-      group.position.set(drop?.[0] ?? p[o], drop?.[1] ?? p[o + 1], p[o + 2]);
+      const lift = drag.current?.body === body ? LIFT : 0; // held up while dragged, so it can pass over other things
+      group.position.set(drop?.[0] ?? p[o], drop?.[1] ?? p[o + 1], p[o + 2] + lift);
       group.quaternion.set(p[o + 4], p[o + 5], p[o + 6], p[o + 3]);
     });
   });

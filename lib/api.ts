@@ -35,7 +35,7 @@ export type Skill = {
 };
 
 export type Goal = { object: string; on: string; offset?: [number, number]; met?: boolean };
-export type Scene = { id: number; name: string; spec: { things: { name: string }[] } };
+export type Scene = { id: number; name: string; spec: { things: { name: string; on?: string | null }[] } };
 
 export type RunEvent = {
   type: "item_start" | "step_start" | "step_ok" | "step_failed" | "escalate" | "recovery" | "item_done" | "item_skipped" | "stopped" | "completed";
