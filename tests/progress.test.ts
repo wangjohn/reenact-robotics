@@ -12,7 +12,7 @@ const end = { moment: "end" as const, matches: true, differences: "None", frame:
 
 // One whole teaching run: a scene rebuilt after its check failed, a question, and a skill fixed after a failed test.
 const WHOLE: LogEntry[] = [
-  tool(1, 2, "sample_frames", { detail: "8 frames" }),
+  tool(1, 2, "sample_frames", { detail: "8 frames", image: "overview.jpg" }),
   { id: 2, t: 5, kind: "thinking", text: "Three blocks and a pad." },
   tool(3, 14, "build_scene", { detail: "5 things", image: "a.jpg", check: start(false) }),
   tool(4, 20, "build_scene", { detail: "5 things", image: "b.jpg", check: start(true) }),
@@ -51,6 +51,8 @@ describe("progress", () => {
       ["failed", "Run 1 failed", true], ["you", "You said", false], ["ok", "Changed the skill", false],
       ["ok", "Run 2 passed", false], ["words", "It stacks all three.", false],
     ]);
+    // The overview sheet of the whole video can be opened from its line.
+    expect(view.stages[0].lines[0]).toMatchObject({ label: "Picked 8 frames", picture: "overview.jpg" });
     expect(view.stages[3].lines[0].run).toBe(11);
     expect(view.stages[1].lines[0]).toMatchObject({ detail: "5 things. Does not match your first frame. The pad is too far right.", compare: { frame: "f.jpg", image: "a.jpg" } });
     expect(view.stages[3].lines.at(-2)?.detail).toBe("3 of 3 goals met. Matches your last frame.");

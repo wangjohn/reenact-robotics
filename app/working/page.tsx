@@ -12,7 +12,7 @@ import { api, type TeachingSession } from "@/lib/api";
 import { statusLine, title } from "@/lib/describe";
 import { useLoad } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
-import { progress, type Compare } from "@/lib/progress";
+import { progress, type Compare, type Line } from "@/lib/progress";
 
 export default function WorkingPage() {
   return (
@@ -33,6 +33,7 @@ function Working() {
   const [note, setNote] = useState("");
   const [replay, setReplay] = useState<{ run: number; label: string } | null>(null);
   const [compare, setCompare] = useState<Compare | null>(null);
+  const [seen, setSeen] = useState<Line | null>(null);
   const stage = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -66,8 +67,8 @@ function Working() {
 
   // On a phone the stage scrolls away: bring it back when a line's evidence is shown on it.
   useEffect(() => {
-    if (replay || compare) stage.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [replay, compare]);
+    if (replay || compare || seen) stage.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [replay, compare, seen]);
 
   // Someone who switched tabs sees that Reenact is waiting for them, or is done.
   useEffect(() => {
@@ -153,6 +154,25 @@ function Working() {
           </Card>
         )}
 
+        {seen?.picture && (
+          <Card className="absolute inset-4 z-10 flex flex-col overflow-hidden shadow-float" role="dialog" aria-label="What Reenact saw">
+            <CardHeader>
+              <h2>What Reenact saw</h2>
+              <Button variant="ghost" size="icon" aria-label="Close" className="-mr-3" onClick={() => setSeen(null)}>
+                <X className="size-4" />
+              </Button>
+            </CardHeader>
+            <figure className="flex-1 overflow-y-auto p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={picture(seen.picture)} alt={seen.label} className="w-full rounded-control border border-line" />
+              <figcaption className="pt-2 text-sm font-medium">
+                {seen.label}
+                {seen.detail && <span className="text-muted">, {seen.detail}</span>}
+              </figcaption>
+            </figure>
+          </Card>
+        )}
+
         <div className="absolute inset-x-4 bottom-4 flex flex-col gap-2">
           {error && <Note className="shadow-float">{error}</Note>}
           {replay ? (
@@ -191,7 +211,14 @@ function Working() {
         runStatus={replay ? "" : status}
         replaying={replay?.run ?? null}
         onReplay={(run, label) => setReplay({ run, label })}
-        onCompare={setCompare}
+        onCompare={(c) => {
+          setSeen(null);
+          setCompare(c);
+        }}
+        onPicture={(line) => {
+          setCompare(null);
+          setSeen(line);
+        }}
         onStop={() => act(api.stopSession(session.id))}
         question={asking && <QuestionCard {...asking} onAnswer={(text) => act(api.answer(session.id, text))} />}
       />

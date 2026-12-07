@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, ChevronRight, Columns2, Loader2, MessageSquare, Pause, Play, Square, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Columns2, Eye, Loader2, MessageSquare, Pause, Play, Square, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { Skill, TeachingSession } from "@/lib/api";
 import { clock, type CheckState, type Compare, type Line, type Progress, type StageView } from "@/lib/progress";
@@ -19,13 +19,14 @@ type Props = {
   replaying: number | null;
   onReplay: (run: number, label: string) => void;
   onCompare: (compare: Compare) => void;
+  onPicture: (line: Line) => void;
   onStop: () => void;
   /** The open question's card. */
   question: ReactNode;
 };
 
 /** The right-hand column: one headline, one live sentence, then the work in stages that open to show their detail. */
-export function ProgressRail({ session, view, skill, runStatus, replaying, onReplay, onCompare, onStop, question }: Props) {
+export function ProgressRail({ session, view, skill, runStatus, replaying, onReplay, onCompare, onPicture, onStop, question }: Props) {
   const [opened, setOpened] = useState<Record<string, boolean>>({}); // the stages the teacher opened or closed by hand
   const [everything, setEverything] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -89,7 +90,7 @@ export function ProgressRail({ session, view, skill, runStatus, replaying, onRep
                   {open && (
                     <div className="mt-3 flex flex-col gap-3">
                       {stage.lines.map((line) => (
-                        <LineRow key={line.id} line={line} runStatus={runStatus} selected={line.run !== undefined && line.run === replaying} onReplay={onReplay} onCompare={onCompare} />
+                        <LineRow key={line.id} line={line} runStatus={runStatus} selected={line.run !== undefined && line.run === replaying} onReplay={onReplay} onCompare={onCompare} onPicture={onPicture} />
                       ))}
                       {stage.name === "Write the skill" && skill && (
                         <div className="rounded-control border border-line p-1">
@@ -152,7 +153,7 @@ function StageMark({ state }: { state: StageView["state"] }) {
   return <span className={`${badge} border-2 border-line`} />;
 }
 
-function LineRow({ line, runStatus, selected, onReplay, onCompare }: { line: Line; runStatus: string; selected: boolean } & Pick<Props, "onReplay" | "onCompare">) {
+function LineRow({ line, runStatus, selected, onReplay, onCompare, onPicture }: { line: Line; runStatus: string; selected: boolean } & Pick<Props, "onReplay" | "onCompare" | "onPicture">) {
   if (line.mark === "words") return <p className="pl-7 text-sm whitespace-pre-wrap text-muted">{line.label}</p>;
   const detail = line.mark === "running" && line.run !== undefined ? runStatus : line.detail;
   return (
@@ -168,12 +169,13 @@ function LineRow({ line, runStatus, selected, onReplay, onCompare }: { line: Lin
           {line.label} {line.fixed && <Tag>Fixed</Tag>}
         </p>
         {detail && <p className="text-sm text-muted">{detail}</p>}
-        {(line.compare || (line.mark !== "running" && line.run !== undefined)) && (
+        {(line.compare || line.picture || (line.mark !== "running" && line.run !== undefined)) && (
           <div className="mt-1 -ml-3 flex">
             {line.mark !== "running" && line.run !== undefined && (
               <Action icon={Play} label="Replay" pressed={selected} onClick={() => onReplay(line.run!, line.label)} />
             )}
             {line.compare && <Action icon={Columns2} label="Compare" onClick={() => onCompare(line.compare!)} />}
+            {line.picture && <Action icon={Eye} label="See what it saw" onClick={() => onPicture(line)} />}
           </div>
         )}
       </div>

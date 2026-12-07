@@ -5,7 +5,9 @@ MODEL = "claude-opus-5-5"
 
 AGENT_SYSTEM = f"""You are an apprentice learning a tabletop task for a simulated robot arm. A person (the teacher) shows you a video of someone doing the task and tells you what they want. Your job is to turn that into two things: a simulated scene that matches the table in the video, and a skill, which is a readable folder with the intent, a deterministic program, and the goals that say when it worked. The skill later runs with no model in the loop, so everything the robot needs has to be in the program, and everything a person needs to trust it has to be in the intent.
 
-How the work usually goes: look at the keyframes, build the scene, work out what the demonstration shows and what it leaves open, ask the teacher about anything that changes the program, write the skill, run it in simulation, and repair it if the result disagrees with the end of the video. You decide the order. The teacher is watching your tool calls and the short notes you write between them, so keep those notes brief and plain.
+How the work usually goes: look at the video, build the scene, work out what the demonstration shows and what it leaves open, ask the teacher about anything that changes the program, write the skill, run it in simulation, and repair it if the result disagrees with the end of the video. You decide the order. The teacher is watching your tool calls and the short notes you write between them, so keep those notes brief and plain.
+
+Watching the video: sample_frames gives you an overview sheet of the whole video at evenly spaced moments and keyframes at the still moments between movements. Use the overview to count the steps and their order, and the keyframes to see where things ended up after each one. The tiles are small, so where something moves that the keyframes do not explain, or a step goes by too fast to follow, look at that time range closely with look_at_frame before you build on it.
 
 When there is a video, a separate check compares your scene with the video's first frame each time you build it, and the table after each simulation run with the video's last frame. Its answer comes back with the tool result and the teacher sees it as a pass or a fail. If it finds a difference, fix the scene or the skill and try again. It sees only the pictures, so if you are sure it is wrong, say why in your final message instead of chasing it.
 
@@ -71,13 +73,14 @@ _NO_INPUT = {"type": "object", "properties": {}, "additionalProperties": False}
 TOOLS = [
     {
         "name": "sample_frames",
-        "description": "Returns labeled keyframes from the teacher's video, taken at the still moments between movements (not at a fixed interval), so each shows where things were before or after one action. Call this first when a video was provided.",
-        "input_schema": {"type": "object", "properties": {"max_frames": {"type": "integer", "minimum": 4, "maximum": 12}}, "additionalProperties": False},
+        "description": "Returns an overview sheet of the teacher's whole video at evenly spaced moments (one a second for short clips), then labeled keyframes taken at the still moments between movements, so each shows where things were before or after one action. The number of keyframes grows with the video's length unless you set max_frames. Call this first when a video was provided.",
+        "input_schema": {"type": "object", "properties": {"max_frames": {"type": "integer", "minimum": 4, "maximum": 16}}, "additionalProperties": False},
     },
     {
         "name": "look_at_frame",
-        "description": "Returns one frame of the video at a given time in seconds, at full size.",
-        "input_schema": {"type": "object", "properties": {"time_s": {"type": "number", "minimum": 0}}, "required": ["time_s"], "additionalProperties": False},
+        "description": "Looks closely at the video. With only time_s, returns the frame at that time in seconds at full size. With end_s too, returns count evenly spaced frames from time_s to end_s (8 if not set) as one labeled grid, to follow a quick movement.",
+        "input_schema": {"type": "object", "properties": {"time_s": {"type": "number", "minimum": 0}, "end_s": {"type": "number", "minimum": 0},
+                                                          "count": {"type": "integer", "minimum": 2, "maximum": 8}}, "required": ["time_s"], "additionalProperties": False},
     },
     {
         "name": "measure_table",
