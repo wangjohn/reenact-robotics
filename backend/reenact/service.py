@@ -69,10 +69,10 @@ def _update_examples(s) -> None:
     unless the organization has made its own version since."""
     for name in EXAMPLES:
         skill, _ = example(name)
-        # The organization's copy is the first hand-written version by that name; a skill it taught that happens
-        # to share the name is a different skill.
-        firsts = s.scalars(select(db.Skill).where(db.Skill.name == name, db.Skill.version == 1, db.Skill.org == db.current_org.get()).order_by(db.Skill.id))
-        first = next((k for k in firsts if k.evidence == HAND_WRITTEN), None)
+        # The organization's copy is the first skill by that name written outside a teaching session; a skill it
+        # taught that happens to share the name is a different skill.
+        first = s.scalars(select(db.Skill).where(db.Skill.name == name, db.Skill.version == 1, db.Skill.session_id.is_(None),
+                                                 db.Skill.org == db.current_org.get()).order_by(db.Skill.id)).first()
         latest = first and s.scalars(select(db.Skill).where(db.Skill.root_id == first.root_id).order_by(db.Skill.version.desc())).first()
         if latest and latest.evidence == HAND_WRITTEN and skill_input(latest) != skill:
             save_skill(skill, latest.scene_id, evidence=HAND_WRITTEN, version_of=latest.id)
