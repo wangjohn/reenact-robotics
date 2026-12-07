@@ -87,7 +87,7 @@ export default function ShowPage() {
               type="button"
               aria-label="Remove the video"
               onClick={() => (video ? setVideo(null) : setExample(null))}
-              className="absolute top-3 right-3 flex size-9 items-center justify-center rounded-control bg-code/75 text-white hover:bg-code"
+              className="absolute top-3 right-3 flex size-8 items-center justify-center rounded-control bg-code/75 text-white hover:bg-code"
             >
               <X className="size-4" />
             </button>
@@ -126,7 +126,7 @@ export default function ShowPage() {
           />
           <div className="flex items-center gap-1 p-1.5 sm:p-2">
             {protocol ? (
-              <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-control bg-ground pr-1 pl-3 text-sm font-medium">
+              <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control bg-ground pr-1 pl-3 text-sm font-medium">
                 <FileText className="size-4 text-primary" />
                 <span className="max-w-24 truncate sm:max-w-40">{protocol.name}</span>
                 <button type="button" aria-label="Remove the steps" onClick={() => setProtocol(null)} className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-white hover:text-ink">
@@ -134,15 +134,14 @@ export default function ShowPage() {
                 </button>
               </span>
             ) : (
-              <label title="Add written steps" className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-sm font-medium text-muted hover:bg-ground hover:text-ink">
+              <label title="Add written steps" className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-sm font-medium text-muted hover:bg-ground hover:text-ink">
                 <Plus className="size-4" />
                 <span className="max-sm:sr-only">Add written steps</span>
                 <input type="file" accept=".txt,.md,text/*" className="sr-only" onChange={(e) => onFiles(e.target.files)} />
               </label>
             )}
-            {/* On a phone only the choice shows, so the row fits beside the send arrow. */}
             <label className="flex min-w-0 items-center text-sm font-medium text-muted">
-              <span className="pl-2 max-sm:sr-only">Scene:</span>
+              <span className="pl-2">Scene:</span>
               <Select small className="min-w-0 border-transparent px-2 font-medium text-muted hover:bg-ground hover:text-ink max-sm:pr-7" value={sceneId ?? ""} onChange={(e) => setSceneId(Number(e.target.value) || null)}>
                 <option value="">From video</option>
                 {(scenes.data ?? []).map((scene) => (
@@ -152,7 +151,7 @@ export default function ShowPage() {
                 ))}
               </Select>
             </label>
-            <Button variant="primary" size="icon" className="ml-auto" aria-label="Teach" disabled={!ready} onClick={() => void teach()}>
+            <Button variant="primary" size="icon-sm" className="ml-auto" aria-label="Teach" disabled={!ready} onClick={() => void teach()}>
               {busy ? <LoaderCircle className="size-5 animate-spin" /> : <ArrowUp className="size-5" />}
             </Button>
           </div>
