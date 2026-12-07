@@ -1,15 +1,15 @@
 "use client";
 
-import { ArrowUp, Clapperboard, Download, FlaskConical, Shuffle, X } from "lucide-react";
+import { ArrowUp, Clapperboard, Download, FlaskConical, Shuffle, X, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { CheckLine } from "@/components/ProgressRail";
-import { EvidencePanel, LogPanel, RunsPanel, SkillPanel, StressPanel } from "@/components/ReviewPanels";
+import { EvidencePanel, LogPanel, RecoveryCard, RunsPanel, SkillPanel, StressPanel } from "@/components/ReviewPanels";
 import { BackCard, Button, Card, Input, Logo, Menu, Note, StatusPill, Tabs } from "@/components/ui";
 import { api } from "@/lib/api";
-import { statusLine, title } from "@/lib/describe";
+import { lastLearnedPath, statusLine, title } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
 
@@ -63,7 +63,10 @@ function Review() {
   }
   const s = skill.data;
 
-  const run = () => act(async () => setSimId((await api.startSimulation({ skill_id: s.id, scene_id: scene ?? undefined, policy_noise: noise })).id));
+  // "Make a step fail": the last learned step misses on every try, so the run has to choose a recovery.
+  const slipPath = lastLearnedPath(s.program);
+  const run = (slip?: string) =>
+    act(async () => setSimId((await api.startSimulation({ skill_id: s.id, scene_id: scene ?? undefined, policy_noise: noise, slip })).id));
   const shuffle = () =>
     act(async () => {
       const next = await api.shuffleScene(scene ?? s.scene_id);
@@ -122,6 +125,7 @@ function Review() {
 
         <div className="absolute inset-x-4 bottom-4 flex flex-col gap-2">
           {(error || player.error) && <Note className="shadow-float">{error ?? player.error}</Note>}
+          {simId !== null && <RecoveryCard events={player.events} />}
           {simId !== null && (
             // Only once there is a run: before that there is nothing to report, and "Ready" beside Approve read like a status.
             <Card className="flex items-center gap-3 p-2 pl-4 shadow-float" data-testid="status-line">
@@ -167,6 +171,7 @@ function Review() {
             <Menu
               items={[
                 { label: "Stress test", icon: FlaskConical, onSelect: () => setView("Stress test") },
+                ...(slipPath ? [{ label: "Make a step fail", icon: Zap, onSelect: () => void run(slipPath), disabled: running || busy }] : []),
                 { label: "Shuffle the scene", icon: Shuffle, onSelect: () => void shuffle(), disabled: running || busy },
                 { label: "Cinematic view", icon: Clapperboard, onSelect: () => setCinematic(!cinematic), checked: cinematic },
               ]}

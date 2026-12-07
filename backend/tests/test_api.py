@@ -272,3 +272,18 @@ def test_runs_left_open_by_a_restart_are_closed(client):
         sim_id = row.id
     service.close_open_runs()
     assert client.get(f"/api/simulations/{sim_id}").json()["status"] == "failed"
+
+
+def test_an_organization_gets_an_example_that_changed_since_its_first_visit(client):
+    old = skill_named(client, "stack-blocks")
+    stop = {"steps": [{**step, "on_fail": "stop"} for step in old["program"]["steps"]]}
+    before = SkillInput.model_validate({k: old[k] for k in ("name", "description", "intent", "goals")} | {"program": stop})
+    service.save_skill(before, old["scene_id"], evidence=service.HAND_WRITTEN)  # the copy an organization got before the change
+    service._seeded.clear()
+    client.get("/api/skills")
+    latest = skill_named(client, "stack-blocks")
+    assert latest["program"] == example("stack-blocks")[0].program.to_json() and latest["version"] == old["version"] + 2
+
+    service._seeded.clear()  # unchanged since: nothing new
+    client.get("/api/skills")
+    assert skill_named(client, "stack-blocks")["version"] == latest["version"]

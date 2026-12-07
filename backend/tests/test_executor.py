@@ -63,10 +63,7 @@ def test_recover_is_called_only_after_retries_and_is_obeyed():
         calls.append(request)
         return {"recovery": "stop", "reason": "Call a person."}
 
-    skill = STACK.model_copy(deep=True)
-    for step in skill.program.steps:
-        step.on_fail = "escalate"
-    result = run_skill(skill, World(STACK_SCENE), verification=True, policy_noise=5, recover=recover)
+    result = run_skill(STACK, World(STACK_SCENE), verification=True, policy_noise=5, recover=recover)
     assert result.status == "stopped"
     assert len(calls) == 1 and calls[0].step["op"] == "place"
     types = [(e["type"], e.get("attempt")) for e in result.events]
@@ -74,10 +71,7 @@ def test_recover_is_called_only_after_retries_and_is_obeyed():
 
 
 def test_a_recovery_off_the_list_is_ignored():
-    skill = STACK.model_copy(deep=True)
-    for step in skill.program.steps:
-        step.on_fail = "escalate"
-    result = run_skill(skill, World(STACK_SCENE), verification=True, policy_noise=5, recover=lambda r: {"recovery": "throw_it", "reason": "?"})
+    result = run_skill(STACK, World(STACK_SCENE), verification=True, policy_noise=5, recover=lambda r: {"recovery": "throw_it", "reason": "?"})
     assert result.status == "stopped"
 
 
@@ -152,15 +146,8 @@ def test_a_run_is_reproducible_from_its_seed():
     assert a.snapshot() == b.snapshot()
 
 
-def escalating(skill):
-    skill = skill.model_copy(deep=True)
-    for step in skill.program.steps:
-        step.on_fail = "escalate"
-    return skill
-
-
 def test_a_retry_recovery_gets_one_more_try_and_then_the_run_stops():
-    result = run_skill(escalating(STACK), World(STACK_SCENE), verification=True, policy_noise=5, recover=lambda r: {"recovery": "retry", "reason": "Again."})
+    result = run_skill(STACK, World(STACK_SCENE), verification=True, policy_noise=5, recover=lambda r: {"recovery": "retry", "reason": "Again."})
     recoveries = [e for e in result.events if e["type"] == "recovery"]
     assert [r["recovery"] for r in recoveries] == ["retry"]  # it does not loop
     assert result.status == "stopped" and 'after recovery "retry"' in result.reason
@@ -169,9 +156,19 @@ def test_a_retry_recovery_gets_one_more_try_and_then_the_run_stops():
 def test_return_and_skip_puts_the_thing_back_where_it_was_picked_up():
     world = World(STACK_SCENE)
     start = world.position("block_a")[:2]
-    result = run_skill(escalating(STACK), world, verification=True, policy_noise=5, recover=lambda r: {"recovery": "return_and_skip", "reason": "Back."})
+    result = run_skill(STACK, world, verification=True, policy_noise=5, recover=lambda r: {"recovery": "return_and_skip", "reason": "Back."})
     assert result.status == "stopped" and world.held is None  # outside a for_each there is no next item to move on to
     assert world.position("block_a")[:2] == pytest.approx(start, abs=0.01)
+
+
+def test_a_forced_slip_spends_the_retries_and_the_chosen_recovery_finishes_the_tower():
+    asked = []
+    result = run_skill(STACK, World(STACK_SCENE), verification=True, policy_noise=0.5, slip="steps.7",
+                       recover=lambda r: asked.append(r) or {"recovery": "retry", "reason": "It landed off center."})
+    failed = [e for e in result.events if e["type"] == "step_failed"]
+    assert [(e["path"], e["attempt"], e["forced"]) for e in failed] == [("steps.7", n, True) for n in (1, 2, 3)]
+    assert len(asked) == 1 and asked[0].reason == "block_d did not end up on block_c"
+    assert result.status == "completed" and score(result) == {"met": 4, "total": 4}  # the recovery's own try is not forced
 
 
 def test_a_step_marked_stop_never_asks_for_a_recovery():

@@ -177,6 +177,7 @@ class SimulationRequest(BaseModel):
     seed: int | None = None
     policy_noise: float = Field(default=0.0, ge=0, le=5)
     checks_enabled: bool = True
+    slip: str | None = None  # a learned step's path, e.g. "steps.7": it misses on every try, the first time it runs
     use_claude_recovery: bool = True
 
 
@@ -184,7 +185,7 @@ class SimulationRequest(BaseModel):
 def create_simulation(request: SimulationRequest) -> dict:
     sim_id = service.start_simulation(
         request.skill_id, request.scene_id, seed=request.seed or random.randrange(1, 10**6),
-        policy_noise=request.policy_noise, checks_enabled=request.checks_enabled,
+        policy_noise=request.policy_noise, checks_enabled=request.checks_enabled, slip=request.slip,
         recover=agent.claude_recover if request.use_claude_recovery else policy_recover,
     )
     return service.simulation_status(sim_id)
@@ -227,7 +228,7 @@ def stop_simulation(sim_id: int) -> dict:
 @app.post("/api/simulations/{sim_id}/rerun")
 def rerun(sim_id: int) -> dict:
     """Run again from the saved starting state with the same seed and options."""
-    return service.simulation_status(service.rerun_simulation(sim_id))
+    return service.simulation_status(service.rerun_simulation(sim_id, recover=agent.claude_recover))
 
 
 class StressRequest(BaseModel):
