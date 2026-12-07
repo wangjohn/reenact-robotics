@@ -37,6 +37,7 @@ Read [README.md](README.md) for the code layout and how to run both servers, and
 - Keep it simple enough to understand in one read.
 - Keep pull requests small.
 - Add a dependency or a new abstraction only with a stated reason.
+- Build screens from `components/ui.tsx`. Never a raw `<select>`: use `Select` (lint enforces it).
 
 ## Testing best practices
 
