@@ -114,7 +114,8 @@ export function Tabs<T extends string>({ value, options, onChange }: { value: T;
   );
 }
 
-const controlClass = "rounded-control border border-line bg-white px-3 text-sm placeholder:text-muted/70 focus:border-primary focus:outline-none";
+// One focus ring for every control: the border turns green and thickens. The page-wide outline is off here so it does not draw a second ring.
+const controlClass = "rounded-control border border-line bg-white px-3 text-sm placeholder:text-muted/70 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-50";
 /** For a textarea. Use `Input` and `Select` for the rest. */
 export const inputClass = `w-full ${controlClass}`;
 
@@ -122,7 +123,12 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return <input {...props} className={cx(inputClass, "h-11", className)} />;
 }
 
-/** A dropdown as wide as its content. Pass `w-full` to fill the row, `small` to sit beside small buttons. */
+/**
+ * A dropdown as wide as its content. Pass `w-full` to fill the row, `small` to sit beside small buttons.
+ * The only place a `<select>` is drawn (lint enforces it). The browser's arrow is hidden and ours
+ * (`select-chevron` in app/globals.css) sits inside the same padding as the text, in every browser.
+ */
 export function Select({ small, className, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { small?: boolean }) {
-  return <select {...props} className={cx(controlClass, small ? "h-9" : "h-11", className)} />;
+  // eslint-disable-next-line no-restricted-syntax -- the one allowed <select>
+  return <select {...props} className={cx(controlClass, "select-chevron truncate pr-9", small ? "h-9" : "h-11", className)} />;
 }
