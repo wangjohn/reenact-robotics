@@ -51,6 +51,7 @@ export function ProgressRail({ session, view, skill, runStatus, replaying, onRep
               <div className="mt-3 flex flex-col gap-1">
                 <CheckLine moment="start" state={view.checks.start} />
                 <CheckLine moment="end" state={view.checks.end} />
+                <MovesLine moves={view.moves} />
               </div>
             )}
             <ButtonLink variant="primary" className="mt-4 w-full" href={`/review?skill=${session.skill_id}`}>
@@ -197,6 +198,23 @@ const CHECK_WORDS: Record<"start" | "end", Record<CheckState, string>> = {
   start: { matches: "matches your first frame", differs: "does not match your first frame yet", checking: "checking your first frame", waiting: "checked when the scene is built" },
   end: { matches: "matches your last frame", differs: "does not match your last frame yet", checking: "checked when this run ends", waiting: "checked after a test run" },
 };
+
+/** How many of a run's moves matched the moments of the video that show them, in one line. Nothing when none were checked. */
+export function MovesLine({ moves }: { moves: { matches: boolean }[] }) {
+  if (!moves.length) return null;
+  const matched = moves.filter((m) => m.matches).length;
+  return (
+    <p className="flex items-start gap-2 text-sm" data-testid="check-moves">
+      <span className="mt-0.5">{matched === moves.length ? <Check className="size-4 text-primary" /> : <X className="size-4 text-fail" />}</span>
+      <span>
+        <span className="font-semibold">Moves</span>{" "}
+        <span className="text-muted">
+          {matched} of {moves.length} checked match your video
+        </span>
+      </span>
+    </p>
+  );
+}
 
 /** Whether the simulation matches the video at its start or its end, in one line. */
 export function CheckLine({ moment, state }: { moment: "start" | "end"; state: CheckState }) {

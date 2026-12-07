@@ -342,3 +342,44 @@ def test_claude_measures_where_things_are_from_pixels(client, claude, tmp_path):
     flipped = seen[2]["content"][0]
     assert flipped["is_error"] and "near left, near right" in flipped["content"][0]["text"]
     assert [e["status"] for e in state["log"] if e["kind"] == "tool"] == ["ok", "failed"]
+
+
+def test_each_move_of_a_run_is_checked_against_the_keyframe_that_shows_it(client, claude, monkeypatch, tmp_path):
+    scene = {"things": [{"name": "cube", "size": [0.03, 0.03, 0.03], "pos": [0.1, 0.4]}, {"name": "dice", "size": [0.03, 0.03, 0.03], "pos": [0.2, 0.4]},
+                        {"name": "plate", "shape": "cylinder", "size": [0.12, 0.12, 0.006], "pos": [-0.15, 0.45], "fixed": True},
+                        {"name": "tray", "shape": "box", "size": [0.12, 0.12, 0.006], "pos": [0.0, 0.6], "fixed": True}]}
+    skill = {**SKILL, "program": {"steps": [{"op": "pick", "object": "cube"}, {"op": "place", "on": "plate"},
+                                            {"op": "pick", "object": "dice"}, {"op": "place", "on": "tray"}]},
+             "goals": [{"object": "cube", "on": "plate"}, {"object": "dice", "on": "tray"}]}
+    seen = claude(use("sample_frames"), use("build_scene", build_scene={"name": "Two moves", **scene}), use("write_skill", write_skill=skill),
+                  use("run_simulation"), say("Done."))
+    create = loop.client().beta.messages.create
+    judged = []
+
+    def parse(**request):  # the keyframe between the two moves shows the first one done; there the dice is off
+        if request["system"] == loop.MOVES_SYSTEM:
+            assert "1. cube on plate\n2. dice on tray" in request["messages"][0]["content"][0]["text"]
+            return SimpleNamespace(parsed_output=loop._Moves(done=[1]), model="scripted", usage=Tokens())
+        judged.append(request)
+        middle = "The video at" in str(request["messages"])
+        return SimpleNamespace(parsed_output=loop._Match(matches=not middle, differences="the white block is further left" if middle else "None"),
+                               model="scripted", usage=Tokens())
+
+    monkeypatch.setattr(loop, "client", lambda: SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)), messages=SimpleNamespace(parse=parse)))
+    make_video(tmp_path / "demo.mp4", seconds=6, shades=(60, 130, 200))  # three still stretches: before, between and after the two moves
+    with open(tmp_path / "demo.mp4", "rb") as video:
+        session = client.post("/api/sessions", data={"prompt": "Cube on the plate, dice on the tray."}, files={"video": video}).json()
+    state = wait_until(client, session["id"])
+    assert state["status"] == "ready", state["log"]
+    run = next(e for e in state["log"] if e.get("tool") == "run_simulation")
+    middle = state["keyframes"][1]
+    [move] = run["moves"]
+    assert move.items() >= {"move": 1, "of": 2, "what": "cube on plate", "t": middle["t"], "matches": False, "frame": middle["image"]}.items()
+    assert client.get(f"/api/sessions/{session['id']}/images/{move['image']}").status_code == 200
+    # The simulation was judged as it stood after the first move: the cube on the plate, the dice not yet moved.
+    [at_move] = [r for r in judged if "The video at" in str(r["messages"])]
+    things = {t["name"]: t["position"] for t in json.loads(at_move["messages"][0]["content"][0]["text"])["things"]}
+    assert abs(things["cube"][0] + 0.15) < 0.03 and abs(things["dice"][0] - 0.2) < 0.01
+    assert "Move 1 (cube on plate) against the video at" in str(seen[4]) and "the white block is further left" in str(seen[4])
+    evidence = client.get(f"/api/skills/{state['skill_id']}").json()["evidence"]
+    assert evidence["video_checks"]["moves"] == [{"move": 1, "what": "cube on plate", "t": middle["t"], "matches": False, "differences": "the white block is further left"}]

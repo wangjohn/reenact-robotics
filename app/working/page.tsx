@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { BenchView } from "@/components/BenchView";
-import { CheckLine, ProgressRail } from "@/components/ProgressRail";
+import { CheckLine, MovesLine, ProgressRail } from "@/components/ProgressRail";
 import { QuestionCard } from "@/components/QuestionCard";
 import { BackCard, Button, Card, CardHeader, Input, Logo, Note } from "@/components/ui";
 import { api, type TeachingSession } from "@/lib/api";
@@ -118,6 +118,7 @@ function Working() {
               <div className="flex flex-col gap-1 px-1 pt-2 pb-1 max-sm:hidden">
                 <CheckLine moment="start" state={view.checks.start} />
                 <CheckLine moment="end" state={view.checks.end} />
+                <MovesLine moves={view.moves} />
               </div>
             ) : (
               <div className="flex gap-1.5 pt-2">
@@ -140,7 +141,7 @@ function Working() {
             </CardHeader>
             <div className="flex-1 overflow-y-auto p-4">
               <div className="grid gap-4 sm:grid-cols-2">
-                {[{ name: compare.frame, caption: `Your video, ${compare.moment === "start" ? "first" : "last"} frame` }, { name: compare.image, caption: "The simulation" }].map(
+                {[{ name: compare.frame, caption: compare.caption }, { name: compare.image, caption: "The simulation" }].map(
                   ({ name, caption }) =>
                     name && (
                       <figure key={caption}>

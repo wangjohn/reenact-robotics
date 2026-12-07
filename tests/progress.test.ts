@@ -8,6 +8,7 @@ const session = (log: LogEntry[], more: Partial<TeachingSession> = {}): Teaching
   scene_id: null, skill_id: null, keyframes: [], log, n_log: log.length, question: null, elapsed: log.at(-1)?.t ?? 0, ...more,
 });
 const start = (matches: boolean) => ({ moment: "start" as const, matches, differences: matches ? "None" : "The pad is too far right.", frame: "f.jpg" });
+const move = (matches: boolean) => ({ move: 1, of: 3, what: "red_block on pad", t: 4.2, matches, differences: matches ? "None" : "The red block is off the pad.", frame: "k2.jpg", image: "m.jpg" });
 const end = { moment: "end" as const, matches: true, differences: "None", frame: "l.jpg" };
 
 // One whole teaching run: a scene rebuilt after its check failed, a question, and a skill fixed after a failed test.
@@ -20,10 +21,10 @@ const WHOLE: LogEntry[] = [
   tool(6, 31, "ask_teacher", { detail: "Yes" }),
   tool(7, 35, "write_skill", { status: "failed", detail: "The skill is not valid:\n- goals: missing" }),
   tool(8, 40, "write_skill", { detail: "stack-blocks v1" }),
-  tool(9, 53, "run_simulation", { detail: "2 of 3 goals met. green_block fell", passed: false, simulation_id: 11, image: "c.jpg" }),
+  tool(9, 53, "run_simulation", { detail: "2 of 3 goals met. green_block fell", passed: false, simulation_id: 11, image: "c.jpg", moves: [move(false)] }),
   { id: 10, t: 55, kind: "note", text: "You: Lower it slowly." },
   tool(11, 60, "write_skill", { detail: "stack-blocks v2" }),
-  tool(12, 62, "run_simulation", { detail: "3 of 3 goals met", passed: true, simulation_id: 12, image: "d.jpg", check: end }),
+  tool(12, 62, "run_simulation", { detail: "3 of 3 goals met", passed: true, simulation_id: 12, image: "d.jpg", check: end, moves: [move(true)] }),
   { id: 13, t: 84, kind: "note", text: "It stacks all three." },
   { id: 14, t: 84, kind: "done", text: "Ready for you to review" },
 ];
@@ -37,7 +38,7 @@ describe("progress", () => {
       ["Watch the video", "done", "8 frames from your video.", 14],
       ["Build the scene", "done", "5 things. Matches your first frame.", 21],
       ["Write the skill", "done", "Stack blocks, version 2.", 18],
-      ["Test in simulation", "done", "2 runs. Matches your last frame.", 31],
+      ["Test in simulation", "done", "2 runs. 1 of 1 checked moves match your video. Matches your last frame.", 31],
     ]);
     expect(view.checks).toEqual({ start: "matches", end: "matches" });
     expect(view.run).toBe(12);
@@ -48,14 +49,18 @@ describe("progress", () => {
     ]);
     expect(write).toEqual([["failed", "Writing the steps and goals did not work", true], ["ok", "Wrote the skill", false]]);
     expect(test).toEqual([
-      ["failed", "Run 1 failed", true], ["you", "You said", false], ["ok", "Changed the skill", false],
-      ["ok", "Run 2 passed", false], ["words", "It stacks all three.", false],
+      ["failed", "Run 1 failed", true], ["failed", "Move 1 of 3 does not match your video", true], ["you", "You said", false], ["ok", "Changed the skill", false],
+      ["ok", "Run 2 passed", false], ["ok", "Move 1 of 3 matches your video", false], ["words", "It stacks all three.", false],
     ]);
+    // Each checked move of a run has its own line, to compare with the moment of the video that shows it.
+    expect(view.stages[3].lines[1]).toMatchObject({
+      detail: "Red block on pad, against your video at 4.2 s. The red block is off the pad.", compare: { frame: "k2.jpg", image: "m.jpg", caption: "Your video at 4.2 s" },
+    });
     // The overview sheet of the whole video can be opened from its line.
     expect(view.stages[0].lines[0]).toMatchObject({ label: "Picked 8 frames", picture: "overview.jpg" });
     expect(view.stages[3].lines[0].run).toBe(11);
     expect(view.stages[1].lines[0]).toMatchObject({ detail: "5 things. Does not match your first frame. The pad is too far right.", compare: { frame: "f.jpg", image: "a.jpg" } });
-    expect(view.stages[3].lines.at(-2)?.detail).toBe("3 of 3 goals met. Matches your last frame.");
+    expect(view.stages[3].lines.at(-3)?.detail).toBe("3 of 3 goals met. Matches your last frame.");
   });
 
   it("says what is happening now and what comes next while it works", () => {

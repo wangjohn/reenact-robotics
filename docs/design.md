@@ -31,7 +31,7 @@ sample tubes by a reader's value. The demo beats below still use it as their exa
 |---|---|---|---|
 | 1 | Teach | Pick a bundled video. Keyframes appear. Claude asks: "The video shows the tube going to the left rack after the reading. What decides that, and what happens otherwise?" You answer. | One demonstration underdetermines intent; an apprentice asks |
 | 2 | Save | The skill appears in three tabs: intent, program, checks | Output is readable and editable, not weights |
-| 3 | Verify | The arm runs the skill in simulation. Claude compares the result with the video's last frame and gives a verdict | Self-checking before a human approves |
+| 3 | Verify | The arm runs the skill in simulation. Claude compares the table after each move with the keyframe that shows it, and the end with the video's last frame, and gives a verdict | Self-checking before a human approves |
 | 4 | Reuse | Press "Shuffle bench". Racks and reader move. The same skill runs correctly | Skill, not replay |
 | 5 | Fail and recover | The learned "seat tube" step leaves the tube tilted. The check fails, the program retries. When retries run out, Claude reads the intent and picks an approved recovery | Code runs; the model handles exceptions |
 | 6 | Reliability | Drag "policy noise", press "Run 20". Success with and without checks is shown side by side | Why the hybrid beats a bare learned policy |

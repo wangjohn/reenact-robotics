@@ -6,13 +6,13 @@ import numpy as np
 from reenact.agent import frames
 
 
-def make_video(path, seconds=4, fps=10, width=160, height=96):
-    """A gray clip with one sudden change at half time."""
+def make_video(path, seconds=4, fps=10, width=160, height=96, shades=(60, 200)):
+    """A gray clip that changes shade suddenly, at evenly spaced times: by default once, at half time."""
     with av.open(str(path), "w") as container:
         stream = container.add_stream("mpeg4", rate=fps)
         stream.width, stream.height, stream.pix_fmt = width, height, "yuv420p"
         for i in range(seconds * fps):
-            image = np.full((height, width, 3), 60 if i < seconds * fps // 2 else 200, np.uint8)
+            image = np.full((height, width, 3), shades[i * len(shades) // (seconds * fps)], np.uint8)
             for packet in stream.encode(av.VideoFrame.from_ndarray(image, format="rgb24")):
                 container.mux(packet)
         for packet in stream.encode():

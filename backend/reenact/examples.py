@@ -49,6 +49,7 @@ def _pictures(row: db.Session) -> set[str]:
     names = {k["image"] for k in row.keyframes}
     for entry in row.log:
         names |= {n for n in (entry.get("image"), (entry.get("check") or {}).get("frame")) if n}
+        names |= {m[k] for m in entry.get("moves", []) for k in ("frame", "image")}
     return names
 
 
