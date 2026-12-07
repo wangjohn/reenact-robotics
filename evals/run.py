@@ -97,6 +97,7 @@ def teach(client, case: dict) -> dict:
     from sqlalchemy import func, select
 
     from reenact import db
+    from reenact.agent.loop import TOOL_LABELS
 
     scenes: dict[str, int] = {}
     for scene in client.get("/api/scenes").json():  # oldest first: the examples, before any scene Reenact built and named the same
@@ -135,7 +136,8 @@ def teach(client, case: dict) -> dict:
         skill_id = row.skill_id or row.base_skill_id  # a correction may end by keeping the skill it started from
         skill = s.get(db.Skill, skill_id) if skill_id else None
         verdict = (skill.evidence or {}).get("verdict") if skill else None
-        images = [e["image"] for e in row.log if e.get("image") and e.get("detail", "").split(":")[0] in ("completed", "stopped", "failed")]
+        runs = TOOL_LABELS["run_simulation"]
+        images = [e["image"] for e in row.log if e.get("image") and e["text"] == runs]  # the table after each simulation run
         errors = [e["text"] for e in row.log if e["kind"] == "error"]
     return {"session": session["id"], "status": state["status"], "skill_id": skill_id, "turns": turns,
             "questions": calls.count("ask_teacher"), "builds": calls.count("build_scene"), "sims": calls.count("run_simulation"),
