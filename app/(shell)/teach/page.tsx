@@ -1,14 +1,16 @@
 "use client";
 
-import { FileText, Film, Play, Upload, X } from "lucide-react";
+import { ArrowUp, FileText, Film, LoaderCircle, Play, Plus, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Button, Card, Note, Select, inputClass } from "@/components/ui";
+import { useEffect, useMemo, useState } from "react";
+import { Button, Card, Note, Select } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
 
-/** Screen 1, Show: gather what the teacher has. Nothing else happens here. */
+const isSteps = (file: File) => file.type.startsWith("text/") || /\.(md|txt)$/i.test(file.name);
+
+/** Screen 1, Show: one composer. A video, what to do, and two small choices. Nothing else happens here. */
 export default function ShowPage() {
   const router = useRouter();
   const [video, setVideo] = useState<File | null>(null);
@@ -24,17 +26,23 @@ export default function ShowPage() {
   const chosen = examples?.videos.find((v) => v.name === example);
   const paused = useLoad(api.spend, []).data?.paused; // said before a video is uploaded, not after
 
+  // The clip the teacher added plays where they dropped it.
+  const videoUrl = useMemo(() => (video ? URL.createObjectURL(video) : null), [video]);
+  useEffect(() => () => void (videoUrl && URL.revokeObjectURL(videoUrl)), [videoUrl]);
+  const clip = videoUrl ? { src: videoUrl, name: video!.name } : chosen ? { src: api.exampleVideo(chosen.name), name: chosen.title } : null;
+
   const onFiles = (files: FileList | null) => {
     for (const file of Array.from(files ?? [])) {
       if (file.type.startsWith("video/")) {
         setVideo(file);
         setExample(null);
-      }
-      else if (file.type.startsWith("text/") || /\.(md|txt)$/i.test(file.name)) setProtocol(file);
+      } else if (isSteps(file)) setProtocol(file);
     }
   };
 
+  const ready = !busy && !paused && (!!prompt.trim() || !!clip);
   const teach = async () => {
+    if (!ready) return;
     setBusy(true);
     setError(null);
     const form = new FormData();
@@ -53,91 +61,120 @@ export default function ShowPage() {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-10">
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-10">
       <div>
         <h1 className="text-2xl font-semibold">Teach a skill</h1>
-        <p className="mt-1 text-sm text-muted">Give the robot a video of a task on a table and say what you want. Reenact builds the scene, asks about anything unclear, and tests the skill in simulation.</p>
+        <p className="mt-1 text-sm text-muted">Show Reenact a task on a table and say what you want.</p>
       </div>
 
       {paused && <p className="rounded-control bg-second-soft px-3 py-2 text-sm text-second-ink">{paused}</p>}
-      <Card className="flex flex-col gap-4 p-5">
-        {chosen ? (
-          <figure className="flex flex-col gap-2" data-testid="example-video">
-            <video src={api.exampleVideo(chosen.name)} muted autoPlay loop playsInline controls className="aspect-video w-full rounded-control bg-code" />
-            <figcaption className="flex items-center gap-2 text-sm">
-              <Film className="size-4 text-primary" /> {chosen.title}
-              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setExample(null)}>
-                <X className="size-4" /> Remove
-              </Button>
+      <Card
+        className="flex flex-col gap-3 p-3 sm:gap-4 sm:p-5"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          onFiles(e.dataTransfer.files);
+        }}
+      >
+        {clip ? (
+          <figure className="relative aspect-video overflow-hidden rounded-control bg-code sm:aspect-auto sm:h-72">
+            <video key={clip.src} src={clip.src} muted autoPlay loop playsInline controls className="size-full object-contain" />
+            <figcaption className="absolute top-3 left-3 flex max-w-[calc(100%-4.5rem)] items-center gap-2 rounded-lg bg-code/75 px-2.5 py-1.5 text-xs font-medium text-white">
+              <Film className="size-3.5 shrink-0" />
+              <span className="truncate">{clip.name}</span>
             </figcaption>
+            <button
+              type="button"
+              aria-label="Remove the video"
+              onClick={() => (video ? setVideo(null) : setExample(null))}
+              className="absolute top-3 right-3 flex size-9 items-center justify-center rounded-control bg-code/75 text-white hover:bg-code"
+            >
+              <X className="size-4" />
+            </button>
           </figure>
         ) : (
-          <label
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              onFiles(e.dataTransfer.files);
-            }}
-            className="flex cursor-pointer flex-col items-center gap-2 rounded-control border border-dashed border-line bg-ground px-4 py-8 text-center text-sm text-muted hover:border-primary"
-          >
-            <Upload className="size-5" />
-            Drop a video here. You can add written steps too.
+          <label className="flex h-48 cursor-pointer flex-col items-center justify-center gap-3 rounded-control border-[1.5px] border-dashed border-muted/30 bg-ground text-center hover:border-primary sm:h-72">
+            <span className="flex size-14 items-center justify-center rounded-full border border-line bg-white text-primary">
+              <Upload className="size-6" />
+            </span>
+            <span className="text-base font-medium">
+              <span className="sm:hidden">Add a video of the task</span>
+              <span className="max-sm:hidden">Drop a video of the task</span>
+            </span>
+            <span className="text-sm text-muted max-sm:hidden">
+              or <span className="font-medium text-primary-ink underline">choose a file</span>
+            </span>
             <input type="file" multiple accept="video/*,.txt,.md,text/*" className="sr-only" onChange={(e) => onFiles(e.target.files)} />
           </label>
         )}
-        {(video || protocol) && (
-          <ul className="flex flex-col gap-1 text-sm">
-            {video && (
-              <li className="flex items-center gap-2">
-                <Film className="size-4 text-primary" /> {video.name}
-              </li>
+
+        {/* One box, like a chat composer: the instruction on top, its choices and the send arrow under it. */}
+        <div className="flex flex-col rounded-card border border-line focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
+          <textarea
+            aria-label="What should it do?"
+            rows={2}
+            placeholder="What should the robot do?"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void teach();
+              }
+            }}
+            className="field-sizing-content max-h-60 min-h-[calc(2lh+1rem)] resize-none bg-transparent px-4 pt-3.5 pb-0.5 text-base placeholder:text-muted/70 focus:outline-none sm:text-sm"
+          />
+          <div className="flex items-center gap-1 p-1.5 sm:p-2">
+            {protocol ? (
+              <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-control bg-ground pr-1 pl-3 text-sm font-medium">
+                <FileText className="size-4 text-primary" />
+                <span className="max-w-24 truncate sm:max-w-40">{protocol.name}</span>
+                <button type="button" aria-label="Remove the steps" onClick={() => setProtocol(null)} className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-white hover:text-ink">
+                  <X className="size-3.5" />
+                </button>
+              </span>
+            ) : (
+              <label title="Add written steps" className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-sm font-medium text-muted hover:bg-ground hover:text-ink">
+                <Plus className="size-4" />
+                <span className="max-sm:sr-only">Add written steps</span>
+                <input type="file" accept=".txt,.md,text/*" className="sr-only" onChange={(e) => onFiles(e.target.files)} />
+              </label>
             )}
-            {protocol && (
-              <li className="flex items-center gap-2">
-                <FileText className="size-4 text-primary" /> {protocol.name}
-              </li>
-            )}
-          </ul>
-        )}
-
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          What should it do?
-          <textarea className={`${inputClass} min-h-24 py-2.5`} placeholder="Pick up the pen and put it in the tray." value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-        </label>
-
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Scene
-          <Select className="w-full" value={sceneId ?? ""} onChange={(e) => setSceneId(Number(e.target.value) || null)}>
-            <option value="">Build it from my video</option>
-            {(scenes.data ?? []).map((scene) => (
-              <option key={scene.id} value={scene.id}>
-                {scene.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-
-        <div className="flex items-center gap-3">
-          <Button variant="primary" className="ml-auto" disabled={busy || !!paused || (!prompt.trim() && !video && !example)} onClick={() => void teach()}>
-            {busy ? "Starting…" : "Teach"}
-          </Button>
+            {/* On a phone only the choice shows, so the row fits beside the send arrow. */}
+            <label className="flex min-w-0 items-center text-sm font-medium text-muted">
+              <span className="pl-2 max-sm:sr-only">Scene:</span>
+              <Select small className="min-w-0 border-transparent px-2 font-medium text-muted hover:bg-ground hover:text-ink max-sm:pr-7" value={sceneId ?? ""} onChange={(e) => setSceneId(Number(e.target.value) || null)}>
+                <option value="">From video</option>
+                {(scenes.data ?? []).map((scene) => (
+                  <option key={scene.id} value={scene.id}>
+                    {scene.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <Button variant="primary" size="icon" className="ml-auto" aria-label="Teach" disabled={!ready} onClick={() => void teach()}>
+              {busy ? <LoaderCircle className="size-5 animate-spin" /> : <ArrowUp className="size-5" />}
+            </Button>
+          </div>
         </div>
         {error && <Note>{error}</Note>}
       </Card>
 
       {!!examples?.videos.length && (
         <section className="flex flex-col gap-3" aria-labelledby="examples">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="examples" className="text-sm font-semibold text-muted">
-              No video yet? Try one of ours
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="examples" className="text-sm font-semibold">
+              Examples
             </h2>
             {recording && (
-              <Link href={`/working?session=${recording.session_id}&play=1`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-                <Play className="size-3.5" /> Watch one being taught, 1 min
+              <Link href={`/working?session=${recording.session_id}&play=1`} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-ink hover:underline">
+                <Play className="size-3.5" />
+                <span className="sm:hidden">Watch one</span>
+                <span className="max-sm:hidden">Watch one being taught</span>
               </Link>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
             {examples.videos.map((v) => (
               <button
                 key={v.name}
@@ -149,10 +186,10 @@ export default function ShowPage() {
                   setPrompt(v.prompt);
                   setSceneId(null); // Reenact builds the scene from the video
                 }}
-                className={`overflow-hidden rounded-control border bg-white text-left transition hover:border-primary ${v.name === example ? "border-primary ring-2 ring-primary/25" : "border-line"}`}
+                className={`overflow-hidden rounded-xl border bg-white text-left transition hover:border-primary ${v.name === example ? "border-primary ring-2 ring-primary/25" : "border-line"}`}
               >
                 <video src={`${api.exampleVideo(v.name)}#t=1`} muted playsInline preload="metadata" className="pointer-events-none aspect-video w-full bg-ground object-cover" />
-                <span className="block px-3 py-2 text-sm font-medium">{v.title}</span>
+                <span className="block px-3 py-2.5 text-sm font-medium">{v.title}</span>
               </button>
             ))}
           </div>
