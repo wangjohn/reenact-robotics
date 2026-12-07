@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 /** The public homepage: one screen that says what Reenact is, and a way in. Shown at "/" to a visitor who is not signed in. */
 export default function WelcomePage() {
   return (
-    <main className="relative h-dvh min-h-[560px] overflow-hidden">
+    <main className="relative h-dvh min-h-[560px] overflow-hidden bg-studio">
       <WelcomeScene />
 
       {/* The words lie over the robot's view; only the links take clicks, so a drag anywhere else turns the table. */}

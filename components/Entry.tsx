@@ -1,0 +1,24 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Logo } from "./ui";
+
+/** The frame of the pages before the app (signing in, an invitation): the homepage's ground, logo and footer, so the way in looks like the homepage. */
+export function Entry({ title, line, children }: { title: string; line?: string; children: ReactNode }) {
+  return (
+    <main className="flex min-h-dvh flex-col bg-studio px-5 py-4 sm:px-12 sm:py-7">
+      <header className="flex h-11 items-center">
+        <Link href="/">
+          <Logo />
+        </Link>
+      </header>
+      <div className="my-auto flex w-full max-w-sm animate-rise flex-col gap-6 py-12">
+        <div>
+          <h1 className="text-5xl leading-[1.05] font-medium tracking-[-0.04em] sm:text-6xl">{title}</h1>
+          {line && <p className="mt-3 text-base text-muted">{line}</p>}
+        </div>
+        {children}
+      </div>
+      <footer className="text-sm text-muted">© 2026 Reenact Robotics</footer>
+    </main>
+  );
+}
