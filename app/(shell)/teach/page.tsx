@@ -8,15 +8,6 @@ import { Button, Card, Note, Select, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
 
-/** Ready-made scenes, for trying it without a video. Each fills in the scene and a prompt. */
-const EXAMPLES = [
-  { scene: "Pen to tray", prompt: "Pick up the pen and put it in the tray." },
-  { scene: "Sort blocks", prompt: "Sort the blocks by color into the bins." },
-  { scene: "Pack kit", prompt: "Pack every part into its place in the kit tray." },
-  { scene: "Stack blocks", prompt: "Stack the four blocks into a tower on the mat." },
-  { scene: "Jenga tower", prompt: "Build a Jenga tower on the base, three blocks to a layer, each layer across the one below." },
-];
-
 /** Screen 1, Show: gather what the teacher has. Nothing else happens here. */
 export default function ShowPage() {
   const router = useRouter();
@@ -66,30 +57,34 @@ export default function ShowPage() {
       <div>
         <h1 className="text-2xl font-semibold">Teach a skill</h1>
         <p className="mt-1 text-sm text-muted">Give the robot a video of a task on a table and say what you want. Reenact builds the scene, asks about anything unclear, and tests the skill in simulation.</p>
-        {recording && (
-          <p className="mt-3 text-sm">
-            <Link href={`/working?session=${recording.session_id}&play=1`} className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline">
-              <Play className="size-4" /> Watch Reenact teach one
-            </Link>{" "}
-            <span className="text-muted">from start to finish, in about a minute.</span>
-          </p>
-        )}
       </div>
 
       {paused && <p className="rounded-control bg-second-soft px-3 py-2 text-sm text-second-ink">{paused}</p>}
       <Card className="flex flex-col gap-4 p-5">
-        <label
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            onFiles(e.dataTransfer.files);
-          }}
-          className="flex cursor-pointer flex-col items-center gap-2 rounded-control border border-dashed border-line bg-ground px-4 py-8 text-center text-sm text-muted hover:border-primary"
-        >
-          <Upload className="size-5" />
-          Drop a video here. You can add written steps too.
-          <input type="file" multiple accept="video/*,.txt,.md,text/*" className="sr-only" onChange={(e) => onFiles(e.target.files)} />
-        </label>
+        {chosen ? (
+          <figure className="flex flex-col gap-2" data-testid="example-video">
+            <video src={api.exampleVideo(chosen.name)} muted autoPlay loop playsInline controls className="aspect-video w-full rounded-control bg-code" />
+            <figcaption className="flex items-center gap-2 text-sm">
+              <Film className="size-4 text-primary" /> {chosen.title}
+              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setExample(null)}>
+                <X className="size-4" /> Remove
+              </Button>
+            </figcaption>
+          </figure>
+        ) : (
+          <label
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              onFiles(e.dataTransfer.files);
+            }}
+            className="flex cursor-pointer flex-col items-center gap-2 rounded-control border border-dashed border-line bg-ground px-4 py-8 text-center text-sm text-muted hover:border-primary"
+          >
+            <Upload className="size-5" />
+            Drop a video here. You can add written steps too.
+            <input type="file" multiple accept="video/*,.txt,.md,text/*" className="sr-only" onChange={(e) => onFiles(e.target.files)} />
+          </label>
+        )}
         {(video || protocol) && (
           <ul className="flex flex-col gap-1 text-sm">
             {video && (
@@ -104,55 +99,6 @@ export default function ShowPage() {
             )}
           </ul>
         )}
-
-        {chosen && (
-          <figure className="flex flex-col gap-2" data-testid="example-video">
-            <video src={api.exampleVideo(chosen.name)} muted autoPlay loop playsInline controls className="aspect-video w-full rounded-control bg-code" />
-            <figcaption className="flex items-center gap-2 text-sm">
-              <Film className="size-4 text-primary" /> {chosen.title}
-              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setExample(null)}>
-                <X className="size-4" /> Remove
-              </Button>
-            </figcaption>
-          </figure>
-        )}
-
-        {!!examples?.videos.length && (
-          <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
-            No video? Use one of ours:
-            {examples.videos.map((v) => (
-              <Button
-                key={v.name}
-                size="sm"
-                onClick={() => {
-                  setExample(v.name);
-                  setVideo(null);
-                  setPrompt(v.prompt);
-                  setSceneId(null); // Reenact builds the scene from the video
-                }}
-              >
-                {v.title}
-              </Button>
-            ))}
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
-          {examples?.videos.length ? "Or start from a ready-made scene:" : "No video? Try an example:"}
-          {EXAMPLES.map((example) => (
-            <Button
-              key={example.scene}
-              size="sm"
-              onClick={() => {
-                setPrompt(example.prompt);
-                setExample(null);
-                setSceneId(scenes.data?.find((scene) => scene.name === example.scene)?.id ?? null);
-              }}
-            >
-              {example.scene}
-            </Button>
-          ))}
-        </div>
 
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           What should it do?
@@ -178,6 +124,40 @@ export default function ShowPage() {
         </div>
         {error && <Note>{error}</Note>}
       </Card>
+
+      {!!examples?.videos.length && (
+        <section className="flex flex-col gap-3" aria-labelledby="examples">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="examples" className="text-sm font-semibold text-muted">
+              No video yet? Try one of ours
+            </h2>
+            {recording && (
+              <Link href={`/working?session=${recording.session_id}&play=1`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+                <Play className="size-3.5" /> Watch one being taught, 1 min
+              </Link>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {examples.videos.map((v) => (
+              <button
+                key={v.name}
+                type="button"
+                aria-pressed={v.name === example}
+                onClick={() => {
+                  setExample(v.name);
+                  setVideo(null);
+                  setPrompt(v.prompt);
+                  setSceneId(null); // Reenact builds the scene from the video
+                }}
+                className={`overflow-hidden rounded-control border bg-white text-left transition hover:border-primary ${v.name === example ? "border-primary ring-2 ring-primary/25" : "border-line"}`}
+              >
+                <video src={`${api.exampleVideo(v.name)}#t=1`} muted playsInline preload="metadata" className="pointer-events-none aspect-video w-full bg-ground object-cover" />
+                <span className="block px-3 py-2 text-sm font-medium">{v.title}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }
