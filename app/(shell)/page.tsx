@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { SkillStatus } from "@/components/SkillCard";
-import { Button, ButtonLink, Card, Note } from "@/components/ui";
+import { Button, ButtonLink, Card, Note, Page, PageHeader } from "@/components/ui";
 import { api, type Skill } from "@/lib/api";
-import { statusLine, title } from "@/lib/describe";
+import { isExample, statusLine, title } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
 
@@ -22,14 +22,16 @@ export default function HomePage() {
   const skills = useLoad(api.skills, []);
   if (skills.error) {
     return (
-      <main className="mx-auto flex w-full max-w-5xl flex-col items-start gap-4 px-6 py-10">
+      <Page>
         <Note>{skills.error}</Note>
-        <ButtonLink href="/teach">Teach a skill</ButtonLink>
-      </main>
+        <ButtonLink href="/teach" className="self-start">
+          Teach a skill
+        </ButtonLink>
+      </Page>
     );
   }
   if (!skills.data) return null;
-  const latest = skills.data.findLast((skill) => skill.session_id !== null && !skill.evidence.recorded); // examples are not yours
+  const latest = skills.data.findLast((skill) => !isExample(skill)); // examples are not yours
   return latest ? <Latest key={latest.id} skill={latest} /> : <FirstVisit />;
 }
 
@@ -40,13 +42,12 @@ function Latest({ skill }: { skill: Skill }) {
   const watch = () => act(async () => setRunId((await api.startSimulation({ skill_id: skill.id })).id));
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl animate-rise flex-col gap-6 px-6 py-10">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Latest skill</h1>
+    <Page>
+      <PageHeader title="Latest skill">
         <ButtonLink href="/teach" variant="primary">
           Teach a skill
         </ButtonLink>
-      </div>
+      </PageHeader>
       <Card className="overflow-hidden">
         <div className="h-[min(56dvh,460px)] bg-ground">
           <BenchView sceneId={player.simulation?.scene_id ?? skill.scene_id} poses={player.poses} interactive={false} />
@@ -70,18 +71,15 @@ function Latest({ skill }: { skill: Skill }) {
         </div>
       </Card>
       {(error ?? player.error) && <Note>{error ?? player.error}</Note>}
-    </main>
+    </Page>
   );
 }
 
 function FirstVisit() {
   const recording = useLoad(api.examples, []).data?.recordings[0];
   return (
-    <main className="mx-auto flex w-full max-w-5xl animate-rise flex-col gap-6 px-6 py-10">
-      <div>
-        <h1 className="text-2xl font-semibold">Welcome to Reenact</h1>
-        <p className="mt-1 text-sm text-muted">Show the robot a task once. Reenact turns it into a skill you can read, test and approve.</p>
-      </div>
+    <Page>
+      <PageHeader title="Welcome to Reenact" line="Show the robot a task once. Reenact turns it into a skill you can read, test and approve." />
       {recording ? <Watch session={recording.session_id} prompt={recording.prompt} /> : <Robot />}
       <div className="flex flex-wrap items-center gap-3">
         <ButtonLink href="/teach" variant="primary">
@@ -106,7 +104,7 @@ function FirstVisit() {
           </li>
         ))}
       </ol>
-    </main>
+    </Page>
   );
 }
 

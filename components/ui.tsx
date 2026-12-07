@@ -37,6 +37,24 @@ export function ButtonLink({ variant, size, className, ...props }: ComponentProp
   return <Link {...props} className={buttonClass({ variant, size }, className)} />;
 }
 
+/** A page in the sidebar app. Every one has the same column, so its left edge stays put from page to page. */
+export function Page({ children }: { children: ReactNode }) {
+  return <main className="mx-auto flex w-full max-w-5xl animate-rise flex-col gap-6 px-6 py-10">{children}</main>;
+}
+
+/** The top of a page: its title, one line under it, and an action on the right if there is one. The title sits at the same height on every page. */
+export function PageHeader({ title, line, children }: { title: string; line?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-semibold">{title}</h1>
+        {line && <p className="mt-1 text-sm text-muted">{line}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 export function Card({ className, children, ...props }: HTMLAttributes<HTMLDivElement> & { children: ReactNode }) {
   return (
     <div {...props} className={cx("rounded-card border border-line bg-white", className)}>
