@@ -60,7 +60,7 @@ test("nobody can create an account unless SIGNUP_ALLOWED lists them", async () =
   expect(emails).toHaveLength(3);
 });
 
-test("a new account must confirm its email, then gets its own workspace and a token that names it", async () => {
+test("a new account must confirm its email, then gets its own organization and a token that names it", async () => {
   process.env.SIGNUP_ALLOWED = "linus@example.com";
   const { user } = await signUp("linus@example.com", "Linus");
   await expect(auth.api.signInEmail({ body: { email: "linus@example.com", password } })).rejects.toThrow("Email not verified");
@@ -69,7 +69,7 @@ test("a new account must confirm its email, then gets its own workspace and a to
   expect(others).toEqual([]);
   expect(member.role).toBe("owner");
   const headers = await signIn("linus@example.com");
-  expect((await auth.api.getFullOrganization({ headers }))?.name).toBe("Linus's workspace");
+  expect((await auth.api.getFullOrganization({ headers }))?.name).toBe("Linus's organization");
 
   // The backend trusts this token's `org`, so it must be the organization the user belongs to, and nothing once they leave it.
   const claims = decodeJwt((await auth.api.getToken({ headers })).token);
@@ -84,7 +84,7 @@ test("an invitation lets its address join without being listed, and only that or
   await signUp("owner@example.com", "Olive");
   const owner = await signIn("owner@example.com");
   const invitation = await auth.api.createInvitation({ headers: owner, body: { email: "guest@elsewhere.net", role: "member" } });
-  expect(emails.at(-1)).toContain(`Olive invited you to Olive's workspace on Reenact`);
+  expect(emails.at(-1)).toContain(`Olive invited you to Olive's organization on Reenact`);
   expect(linkIn(emails.at(-1)!)).toBe(`http://localhost:3000/accept-invitation/${invitation.id}`);
 
   expect(await joins("other@elsewhere.net")).toBe(false);
@@ -93,7 +93,7 @@ test("an invitation lets its address join without being listed, and only that or
   await auth.api.acceptInvitation({ headers: guest, body: { invitationId: invitation.id } });
   expect((await membersOf(user.id)).map((member) => member.role).sort()).toEqual(["member", "owner"]); // Olive's, and their own
 
-  // A member of Olive's workspace cannot invite people into it.
+  // A member of Olive's organization cannot invite people into it.
   await auth.api.setActiveOrganization({ headers: guest, body: { organizationId: invitation.organizationId } });
   await expect(auth.api.createInvitation({ headers: guest, body: { email: "friend@elsewhere.net", role: "member" } })).rejects.toThrow();
 });

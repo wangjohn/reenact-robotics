@@ -1,7 +1,10 @@
+"use client";
+
 /** The component kit: the small pieces every screen is built from. */
+import { Check, ChevronLeft, Ellipsis, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import type { ButtonHTMLAttributes, ComponentProps, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
@@ -35,6 +38,24 @@ export function Button({ variant, size, className, ...props }: ButtonHTMLAttribu
 /** A link to another page that looks like a button. */
 export function ButtonLink({ variant, size, className, ...props }: ComponentProps<typeof Link> & ButtonLook) {
   return <Link {...props} className={buttonClass({ variant, size }, className)} />;
+}
+
+/** A page in the sidebar app. Every one has the same column, so its left edge stays put from page to page. */
+export function Page({ children }: { children: ReactNode }) {
+  return <main className="mx-auto flex w-full max-w-5xl animate-rise flex-col gap-6 px-6 py-10">{children}</main>;
+}
+
+/** The top of a page: its title, one line under it, and an action on the right if there is one. The title sits at the same height on every page. */
+export function PageHeader({ title, line, children }: { title: string; line?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-semibold">{title}</h1>
+        {line && <p className="mt-1 text-sm text-muted">{line}</p>}
+      </div>
+      {children}
+    </div>
+  );
 }
 
 export function Card({ className, children, ...props }: HTMLAttributes<HTMLDivElement> & { children: ReactNode }) {
@@ -131,4 +152,78 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
 export function Select({ small, className, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { small?: boolean }) {
   // eslint-disable-next-line no-restricted-syntax -- the one allowed <select>
   return <select {...props} className={cx(controlClass, "select-chevron truncate pr-9", small ? "h-9" : "h-11", className)} />;
+}
+
+/**
+ * The card in the top-left corner of a full-screen page: a way back to Skills, where you are, then any actions.
+ * The same on progress and Review, so the way out is always in the same place.
+ */
+export function BackCard({ title, detail, children }: { title: string; detail?: string; children?: ReactNode }) {
+  return (
+    <Card className={cx("flex min-w-0 items-center gap-2 p-1.5 shadow-float", !children && "pr-4")} data-testid="back-card">
+      <Link href="/skills" aria-label="Back to Skills" className="grid size-9 shrink-0 place-items-center rounded-control text-muted hover:bg-ground hover:text-ink">
+        <ChevronLeft className="size-5" />
+      </Link>
+      <span className="flex min-w-0 items-center gap-2 text-sm">
+        <span className="text-muted max-sm:hidden">Skills</span>
+        <span className="text-line max-sm:hidden">/</span>
+        <span className="truncate font-medium">
+          {title} {detail && <span className="font-normal text-muted max-sm:hidden">{detail}</span>}
+        </span>
+      </span>
+      {children && (
+        <>
+          <span className="mx-1 h-6 w-px shrink-0 bg-line" />
+          {children}
+        </>
+      )}
+    </Card>
+  );
+}
+
+export type MenuItem = { label: string; icon: LucideIcon; onSelect: () => void; checked?: boolean; disabled?: boolean };
+
+/** A "More" button that opens a short list of actions below it, anchored to its right edge. */
+export function Menu({ items }: { items: MenuItem[] }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => root.current?.contains(e.target as Node) || setOpen(false);
+    const escape = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  return (
+    <div ref={root} className="relative">
+      <Button variant="ghost" size="icon" aria-label="More" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Ellipsis className="size-5" />
+      </Button>
+      {open && (
+        <div role="menu" className="absolute top-full right-0 z-20 mt-1 flex w-56 flex-col rounded-card border border-line bg-white p-1.5 shadow-float">
+          {items.map(({ label, icon: Icon, onSelect, checked, disabled }) => (
+            <button
+              key={label}
+              role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
+              aria-checked={checked}
+              disabled={disabled}
+              className="flex h-10 items-center gap-2.5 rounded-md px-2.5 text-left text-sm hover:bg-ground disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={() => {
+                setOpen(false);
+                onSelect();
+              }}
+            >
+              <Icon className="size-4 text-muted" />
+              <span className="flex-1">{label}</span>
+              {checked && <Check className="size-4 text-primary" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

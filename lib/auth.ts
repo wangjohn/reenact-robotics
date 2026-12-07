@@ -94,7 +94,7 @@ export const auth = betterAuth({
         after: async (user, ctx) => {
           if (!ctx) return;
           const { adapter } = ctx.context;
-          const name = `${user.name || user.email.split("@")[0]}'s workspace`;
+          const name = `${user.name || user.email.split("@")[0]}'s organization`;
           const org = await adapter.create<{ id: string }>({
             model: "organization",
             data: { name, slug: `personal-${user.id.toLowerCase()}`, createdAt: new Date() },

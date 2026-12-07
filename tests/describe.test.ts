@@ -1,7 +1,7 @@
 /** The plain words shown for program steps and run events. */
 import { expect, test } from "vitest";
-import type { RunEvent } from "@/lib/api";
-import { describeEvent, describeStep, statusLine, stepKind, title } from "@/lib/describe";
+import type { RunEvent, Skill } from "@/lib/api";
+import { describeEvent, describeStep, isExample, statusLine, stepKind, title } from "@/lib/describe";
 
 const event = (type: RunEvent["type"], more: Partial<RunEvent> = {}): RunEvent => ({ type, frame: 0, ...more });
 
@@ -55,4 +55,11 @@ test("each run event has a line in the log, except the ones that would only repe
   expect(describeEvent(event("item_skipped", { reason: "out of reach" }))).toBe("Skipped: out of reach");
   expect(describeEvent(event("stopped", { reason: "You stopped it" }))).toBe("Stopped: You stopped it");
   expect(describeEvent(event("completed"))).toBe("Finished");
+});
+
+test("a skill taught here is yours; a hand-written or recorded one is an example", () => {
+  const skill = (session_id: number | null, recorded?: boolean) => ({ session_id, evidence: { recorded } }) as unknown as Skill;
+  expect(isExample(skill(null))).toBe(true);
+  expect(isExample(skill(7, true))).toBe(true);
+  expect(isExample(skill(7))).toBe(false);
 });

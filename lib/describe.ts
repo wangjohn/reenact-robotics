@@ -1,5 +1,5 @@
 /** Plain words for program steps and run events. Code is one tap away, not the first thing shown. */
-import type { RunEvent, Step } from "./api";
+import type { RunEvent, Skill, Step } from "./api";
 
 export type StepKind = "motion" | "learned" | "sensing";
 
@@ -71,3 +71,6 @@ export function describeEvent(e: RunEvent): string | null {
       return "Finished";
   }
 }
+
+/** An example ships with the app (written by hand, or a recorded session); every other skill was taught here. */
+export const isExample = (skill: Skill) => skill.session_id === null || !!skill.evidence.recorded;

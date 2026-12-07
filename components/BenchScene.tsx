@@ -47,6 +47,13 @@ function loadScene(id: number | string): Promise<Loaded> {
 // MuJoCo quaternions are (w, x, y, z); three.js wants (x, y, z, w).
 const quat = (q: number[]) => new THREE.Quaternion(q[1], q[2], q[3], q[0]);
 const TARGET: [number, number, number] = [0, 0.14, -0.3]; // what the camera looks at and focuses on
+const TABLE_TARGET: [number, number, number] = [0, 0.04, -0.47]; // the middle of where objects may sit
+const TABLE_CAMERA: [number, number, number] = [0.5, 0.78, -1.62];
+// The usual view takes in the robot and the whole table. A skill's picture comes in close on the objects, where the task is.
+const VIEWS = {
+  bench: { camera: [0.75, 0.8, -1.55], target: TARGET, fov: 38 },
+  table: { camera: TABLE_CAMERA, target: TABLE_TARGET, fov: 30 },
+} satisfies Record<string, { camera: [number, number, number]; target: [number, number, number]; fov: number }>;
 const UPRIGHT = new THREE.Euler(Math.PI / 2, 0, 0); // three's cylinders lie along y; MuJoCo's along z
 
 function Geom({ geom, geometries }: { geom: SceneGeom; geometries: THREE.BufferGeometry[] }) {
@@ -154,9 +161,19 @@ function Frame({ shift }: { shift: [number, number] }) {
 /** The 3D view. It draws whatever poses the backend's simulator produced; it simulates nothing. */
 /** Pass `cinematic` to choose the view from outside. Without it, the scene shows its own Cinematic button. */
 /** `stage` is the public homepage's view: baked scene files, a plain backdrop, and a camera that can only look around a little. */
-/** `onReady` is told once the stage has drawn its first frames. */
-export default function BenchScene(props: { sceneId: number; poses: RefObject<Float32Array | null>; interactive?: boolean; cinematic?: boolean; onStill?: (url: string) => void; stage?: Stage; onReady?: () => void }) {
+/** `view="table"` frames the objects on the table rather than the whole bench, for a small picture of a skill. */
+export default function BenchScene(props: {
+  sceneId: number;
+  poses: RefObject<Float32Array | null>;
+  interactive?: boolean;
+  cinematic?: boolean;
+  onStill?: (url: string) => void;
+  stage?: Stage;
+  view?: keyof typeof VIEWS;
+  onReady?: () => void; // told once the stage has drawn its first frames
+}) {
   const { sceneId, poses, interactive = true, onStill, stage } = props;
+  const view = VIEWS[props.view ?? "bench"];
   const [state, setState] = useState<{ id: number; loaded: Loaded } | null>(null);
   const loaded = state?.id === sceneId ? state.loaded : null; // never draw one scene with another's poses
   const [error, setError] = useState<string | null>(null);
@@ -179,11 +196,11 @@ export default function BenchScene(props: { sceneId: number; poses: RefObject<Fl
     if (!loaded) return null;
     return (
       <Canvas camera={{ position: stage.camera, fov: 30, near: 0.5, far: 40 }} dpr={lite ? [1, 1.5] : [1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
-        <Lighting studio />
+        <Lighting />
         <group rotation={[-Math.PI / 2, 0, 0]}>
           <Bodies loaded={loaded} poses={poses} />
         </group>
-        <Lens focus={TARGET} studio lite={lite} />
+        <Lens focus={TARGET} lite={lite} />
         {watch}
         <Frame shift={stage.shift} />
         {props.onReady && <Ready onReady={props.onReady} />}
@@ -197,20 +214,20 @@ export default function BenchScene(props: { sceneId: number; poses: RefObject<Fl
   }
 
   if (error) return <div className="grid h-full place-items-center p-6 text-center text-sm text-fail">{error}</div>;
-  if (!loaded) return <div className="grid h-full place-items-center text-sm text-muted">Loading the scene…</div>;
+  if (!loaded) return <div className="grid h-full place-items-center bg-studio text-sm text-muted">Loading the scene…</div>;
 
   return (
     <div className="relative h-full">
-      <Canvas camera={{ position: [0.75, 0.8, -1.55], fov: 38 }} dpr={lite ? [1, 1.5] : [1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
+      <Canvas camera={{ position: view.camera, fov: view.fov }} dpr={lite ? [1, 1.5] : [1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...view.target)}>
         <Lighting traced={cinematic} />
         {/* The simulator is z-up; three.js is y-up. */}
         <group rotation={[-Math.PI / 2, 0, 0]}>
           <Bodies loaded={loaded} poses={poses} />
         </group>
-        {cinematic ? <Cinematic poses={poses} /> : <Lens focus={TARGET} lite={lite} />}
+        {cinematic ? <Cinematic poses={poses} /> : <Lens focus={view.target} lite={lite} />}
         {!cinematic && watch}
         {onStill && <Still poses={poses} onStill={onStill} />}
-        {interactive && <OrbitControls makeDefault target={TARGET} maxPolarAngle={Math.PI / 2.05} minDistance={0.5} maxDistance={2.5} />}
+        {interactive && <OrbitControls makeDefault target={view.target} maxPolarAngle={Math.PI / 2.05} minDistance={0.5} maxDistance={2.5} />}
       </Canvas>
       {interactive && props.cinematic === undefined && (
         <Button size="sm" className="absolute top-5.5 right-4 shadow-float" aria-pressed={cinematic} onClick={() => setCinematic(!cinematic)}>
