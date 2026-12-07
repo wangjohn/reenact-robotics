@@ -16,7 +16,7 @@ const SWAP = 500; // how long the live view takes to fade in over the still, in 
 
 // The camera looks from the front right, at the distance its view asks for.
 const from = (distance: number): [number, number, number] => [0.47 * distance, 0.14 + 0.305 * distance, -0.3 - 0.827 * distance];
-const stage = ({ distance, shift }: View): Stage => ({ files: FILES, camera: from(distance), distance, azimuth: Math.atan2(0.47, -0.827), shift });
+const stage = ({ distance, shift }: View): Stage => ({ files: FILES, camera: from(distance), distance, shift });
 
 /** The homepage's robot: one saved run of a skill, played on a loop. Drag to look around the table. */
 export function WelcomeScene() {
