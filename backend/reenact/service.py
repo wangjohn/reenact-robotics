@@ -69,9 +69,13 @@ def _update_examples(s) -> None:
     unless the organization has made its own version since."""
     for name in EXAMPLES:
         skill, _ = example(name)
-        latest = s.scalars(select(db.Skill).where(db.Skill.name == name, db.Skill.org == db.current_org.get()).order_by(db.Skill.version.desc())).first()
+        # The organization's copy is the first hand-written version by that name; a skill it taught that happens
+        # to share the name is a different skill.
+        firsts = s.scalars(select(db.Skill).where(db.Skill.name == name, db.Skill.version == 1, db.Skill.org == db.current_org.get()).order_by(db.Skill.id))
+        first = next((k for k in firsts if k.evidence == HAND_WRITTEN), None)
+        latest = first and s.scalars(select(db.Skill).where(db.Skill.root_id == first.root_id).order_by(db.Skill.version.desc())).first()
         if latest and latest.evidence == HAND_WRITTEN and skill_input(latest) != skill:
-            save_skill(skill, latest.scene_id, evidence=HAND_WRITTEN)
+            save_skill(skill, latest.scene_id, evidence=HAND_WRITTEN, version_of=latest.id)
 
 
 def close_open_runs() -> None:
@@ -105,19 +109,24 @@ def shuffle_scene(scene_id: int, seed: int) -> db.Scene:
 # --- skills --------------------------------------------------------------------
 
 
-def save_skill(skill: SkillInput, scene_id: int, *, evidence: dict | None = None, session_id: int | None = None) -> db.Skill:
-    """Save a new version. A new version is never approved: editing clears approval."""
+def save_skill(skill: SkillInput, scene_id: int, *, evidence: dict | None = None, session_id: int | None = None,
+               version_of: int | None = None) -> db.Skill:
+    """Save a skill: a new version of the skill with id `version_of` (any of its versions), or else a new skill.
+    A new version is never approved: editing clears approval."""
     problems = validate_skill(skill, scene_spec(scene_id))
     if problems:
         raise Invalid("\n".join(f"- {p}" for p in problems))
     with db.SessionLocal() as s:
-        latest = s.scalar(select(func.max(db.Skill.version)).where(db.Skill.name == skill.name, db.Skill.org == db.current_org.get())) or 0
+        root = get(s, db.Skill, version_of, "skill").root_id if version_of else None
+        latest = s.scalar(select(func.max(db.Skill.version)).where(db.Skill.root_id == root)) if root else 0
         row = db.Skill(
-            name=skill.name, version=latest + 1, description=skill.description, intent=skill.intent,
+            root_id=root, name=skill.name, version=latest + 1, description=skill.description, intent=skill.intent,
             program=skill.program.to_json(), goals=[g.model_dump(exclude_none=True) for g in skill.goals],
             scene_id=scene_id, evidence=evidence or {}, approved=False, session_id=session_id,
         )
         s.add(row)
+        s.flush()
+        row.root_id = row.root_id or row.id  # a new skill is its own root
         s.commit()
         return row
 
@@ -130,7 +139,7 @@ def skill_input(row: db.Skill) -> SkillInput:
 
 def skill_json(row: db.Skill) -> dict:
     return {
-        "id": row.id, "name": row.name, "version": row.version, "description": row.description,
+        "id": row.id, "root_id": row.root_id, "name": row.name, "version": row.version, "description": row.description,
         "intent": row.intent, "program": row.program, "goals": row.goals, "scene_id": row.scene_id, "evidence": row.evidence,
         "approved": row.approved, "session_id": row.session_id, "created_at": row.created_at.isoformat(),
     }
@@ -145,10 +154,10 @@ def skill_zip(s, row: db.Skill) -> bytes:
 def latest_skills() -> list[db.Skill]:
     with db.SessionLocal() as s:
         mine = db.Skill.org == db.current_org.get()
-        newest = select(db.Skill.name, func.max(db.Skill.version).label("v")).where(mine).group_by(db.Skill.name).subquery()
+        newest = select(db.Skill.root_id, func.max(db.Skill.version).label("v")).where(mine).group_by(db.Skill.root_id).subquery()
         return list(
             s.scalars(
-                select(db.Skill).join(newest, (db.Skill.name == newest.c.name) & (db.Skill.version == newest.c.v)).where(mine).order_by(db.Skill.id)
+                select(db.Skill).join(newest, (db.Skill.root_id == newest.c.root_id) & (db.Skill.version == newest.c.v)).where(mine).order_by(db.Skill.id)
             )
         )
 
