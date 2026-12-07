@@ -7,7 +7,7 @@ import { BenchView } from "./BenchView";
 const stills = new Map<number, string>(); // one picture per scene, kept while the tab is open
 let line = Promise.resolve(); // pictures are drawn one at a time: a browser allows only a few 3D views at once
 
-/** A scene at rest as a picture. The 3D view draws it once; after that it is an image. */
+/** A scene at rest as a picture, framed on the table. The 3D view draws it once; after that it is an image. */
 export function ScenePicture({ sceneId }: { sceneId: number }) {
   const [turn, setTurn] = useState(false);
   const still = stills.get(sceneId);
@@ -40,6 +40,7 @@ export function ScenePicture({ sceneId }: { sceneId: number }) {
       sceneId={sceneId}
       poses={poses}
       interactive={false}
+      view="table"
       onStill={(url) => {
         stills.set(sceneId, url);
         setTurn(false); // draws this again as the image, and lets the next picture start

@@ -1,12 +1,11 @@
 "use client";
 
-// How the 3D view looks: room lighting, shadows, surfaces and lens effects. Nothing here simulates.
+// How the 3D view looks: studio lighting, shadows, surfaces and lens effects. Nothing here simulates.
 import { Environment, RoundedBox, useTexture } from "@react-three/drei";
-import { Bloom, DepthOfField, EffectComposer, N8AO, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { Bloom, DepthOfField, EffectComposer, N8AO, SMAA, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import { Component, useMemo, type ReactNode } from "react";
 import * as THREE from "three";
-import { GroundedSkybox } from "three/addons/objects/GroundedSkybox.js";
 import type { SceneGeom } from "@/lib/api";
 
 /** Surface finishes by MuJoCo material name (backend/reenact/sim/look.py and the arm's own model). */
@@ -88,83 +87,58 @@ export function Box({ size, children }: { size: number[]; children: ReactNode })
   );
 }
 
-const ROOM_TURN = -1.2; // radians; which way the photographed room faces
+const ROOM_TURN = -1.2; // radians; which way the photographed room that lights the scene faces
 const FLOOR = -0.75; // the table top is at height 0
-const PHOTO_HEIGHT = 1.5; // how high above the floor the room photo was taken
-
-/** The photographed room around the table. Its floor is projected flat, so the table stands on it. */
-function Room({ traced }: { traced: boolean }) {
-  const photo = useTexture("/look/room_4k.jpg", (texture) => void (texture.colorSpace = THREE.SRGBColorSpace));
-  const room = useMemo(() => {
-    // The room glows with its own photo. When path traced, that glow is also what lights the scene.
-    const glow = new THREE.MeshStandardMaterial({ color: 0, roughness: 1, emissive: 0xffffff, emissiveMap: photo });
-    const mesh = new THREE.Mesh(new GroundedSkybox(photo, PHOTO_HEIGHT, 30).geometry, glow);
-    mesh.position.y = FLOOR + PHOTO_HEIGHT;
-    mesh.rotation.y = ROOM_TURN;
-    return mesh;
-  }, [photo]);
-  return (
-    <>
-      <primitive object={room} />
-      {/* The photo's floor cannot receive drawn shadows, so an invisible floor catches them. */}
-      {!traced && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR + 0.001, 0]} receiveShadow>
-          <planeGeometry args={[8, 8]} />
-          <shadowMaterial transparent opacity={0.45} />
-        </mesh>
-      )}
-    </>
-  );
-}
 
 const STUDIO = "#ffffff"; // the studio's backdrop; the lens turns it into the page's ground color
 
-/** A plain backdrop and a floor that shows only shadows, so the table stands on the page itself. */
-function Studio() {
+/**
+ * A plain backdrop and a floor that shows only shadows, so the table stands on the page itself.
+ * The path tracer cannot draw a shadow-only floor, so when traced the floor is plain white and the shadows on it are real.
+ */
+function Studio({ traced }: { traced: boolean }) {
   return (
     <>
       <color attach="background" args={[STUDIO]} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR + 0.001, 0]} receiveShadow>
         <planeGeometry args={[12, 12]} />
-        <shadowMaterial transparent opacity={0.16} />
+        {traced ? <meshStandardMaterial color={STUDIO} roughness={1} /> : <shadowMaterial transparent opacity={0.16} />}
       </mesh>
     </>
   );
 }
 
 /**
- * A photographed room to stand in and be lit by, plus one window-like light that casts the shadows.
- * With `studio` the room still lights the scene but is not shown: the backdrop is plain.
+ * The studio: a plain backdrop, lit by a photographed room that is not shown, plus one window-like light that casts the shadows.
+ * The light covers the whole table's shadow, since the bare floor shows all of it.
  */
-export function Lighting({ traced = false, studio = false }: { traced?: boolean; studio?: boolean }) {
+export function Lighting({ traced = false }: { traced?: boolean }) {
   return (
     <>
-      <Safe fallback={<><ambientLight intensity={1.5} /><color attach="background" args={["#F4F6F3"]} /></>}>
+      <Safe fallback={<><ambientLight intensity={1.5} /><color attach="background" args={["#f0f0f0"]} /></>}>
         <Environment files="/look/room_1k.hdr" environmentIntensity={0.9} environmentRotation={[0, ROOM_TURN, 0]} />
-        {studio ? <Studio /> : <Room traced={traced} />}
+        <Studio traced={traced} />
       </Safe>
       <directionalLight position={[-1.6, 2.4, -0.6]} intensity={3.5} color="#fff3e2" castShadow
-        shadow-mapSize={studio ? [4096, 4096] : [2048, 2048]} shadow-bias={-0.0002} shadow-normalBias={0.01} shadow-radius={6}>
-        {/* The studio's bare floor shows the whole table's shadow, so the light has to cover more ground. */}
-        <orthographicCamera attach="shadow-camera" args={studio ? [-2.6, 2.6, 2.6, -2.6, 0.5, 8] : [-1.6, 1.6, 1.6, -1.6, 0.5, 7]} />
+        shadow-mapSize={[4096, 4096]} shadow-bias={-0.0002} shadow-normalBias={0.01} shadow-radius={6}>
+        <orthographicCamera attach="shadow-camera" args={[-2.6, 2.6, 2.6, -2.6, 0.5, 8]} />
       </directionalLight>
     </>
   );
 }
 
 /**
- * What a camera adds: contact shading, a little glow and blur, and filmic color. In the studio the backdrop stays even and bright.
+ * What a camera adds: contact shading, a little glow and blur. Neutral tone mapping and no vignette keep the backdrop even and bright.
  * `lite` leaves out the blur and glow, which cost the most, for a device that cannot keep up.
  */
-export function Lens({ focus, studio = false, lite = false }: { focus: [number, number, number]; studio?: boolean; lite?: boolean }) {
+export function Lens({ focus, lite = false }: { focus: [number, number, number]; lite?: boolean }) {
   return (
     <Safe fallback={null}>
       <EffectComposer multisampling={0}>
         <N8AO aoRadius={0.06} distanceFalloff={0.5} intensity={2.5} halfRes />
         {!lite && <DepthOfField target={focus} worldFocusRange={1.6} bokehScale={2} />}
         {!lite && <Bloom intensity={0.15} luminanceThreshold={1.2} mipmapBlur />}
-        <Vignette darkness={studio ? 0 : 0.35} offset={0.3} />
-        <ToneMapping mode={studio ? ToneMappingMode.NEUTRAL : ToneMappingMode.ACES_FILMIC} />
+                <ToneMapping mode={ToneMappingMode.NEUTRAL} />
         <SMAA />
       </EffectComposer>
     </Safe>

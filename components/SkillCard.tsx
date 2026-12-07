@@ -16,7 +16,7 @@ export function SkillCard({ skill, large = false, delay = 0 }: { skill: Skill; l
       style={{ animationDelay: `${delay}ms` }}
       className="group flex animate-rise flex-col overflow-hidden rounded-card border border-line bg-white transition-shadow duration-300 hover:shadow-float"
     >
-      <div className={`overflow-hidden bg-ground ${large ? "h-80" : "aspect-[16/10]"}`}>
+      <div className={`overflow-hidden bg-studio ${large ? "h-80" : "aspect-[16/10]"}`}>
         <div className="size-full transition-transform duration-500 ease-out group-hover:scale-[1.03]">
           <ScenePicture sceneId={skill.scene_id} />
         </div>
