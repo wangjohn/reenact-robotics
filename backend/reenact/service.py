@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextvars
+import math
 import multiprocessing
 import threading
 import zlib
@@ -85,6 +86,25 @@ def shuffle_scene(scene_id: int, seed: int) -> db.Scene:
     with db.SessionLocal() as s:
         name = get(s, db.Scene, scene_id, "scene").name.split(" (shuffled")[0]
     return save_scene(scene_spec(scene_id).shuffled(seed), f"{name} (shuffled {seed})")
+
+
+def move_thing(scene_id: int, name: str, pos: tuple[float, float]) -> db.Scene:
+    """The same scene with one thing somewhere else on the table, saved as a new scene: a teacher's correction."""
+    with db.SessionLocal() as s:
+        base = get(s, db.Scene, scene_id, "scene").name.split(" (moved")[0]
+    spec = scene_spec(scene_id)
+    thing = spec.thing(name)
+    if thing is None:
+        raise NotFound(f"No thing named {name}")
+    moved = thing.model_copy(update={"pos": (round(pos[0], 3), round(pos[1], 3))})
+    for other in spec.things:
+        # Footprints that certainly overlap: the circles inside each one, not around it, so things can stand close.
+        if other.name != name and math.dist(moved.pos, other.pos) < (min(moved.size[:2]) + min(other.size[:2])) / 2:
+            raise Invalid(f"That spot is on top of the {other.name.replace('_', ' ')}. Put the {name.replace('_', ' ')} beside it.")
+    try:
+        return save_scene(SceneSpec(things=[moved if t.name == name else t for t in spec.things]), f"{base} (moved {name})")
+    except ValueError as error:  # pydantic's error says which rule, such as off the table
+        raise Invalid("That spot is off the table.") from error
 
 
 # --- skills --------------------------------------------------------------------

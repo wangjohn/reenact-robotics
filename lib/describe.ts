@@ -14,6 +14,14 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** A stored name in plain words: "pen-to-tray" is shown as "Pen to tray". */
 export const title = (name: string) => capital(words(name));
 
+/** A thing the teacher dragged on the table, in meters (x to the robot's right, y away from it). */
+export type Move = { thing: string; from: [number, number]; to: [number, number] };
+
+const at = ([x, y]: [number, number]) => `x ${x.toFixed(2)} m, y ${y.toFixed(2)} m`;
+
+/** What a drag tells Reenact, in words a person can read and Claude can act on. */
+export const moveNote = (m: Move) => `I moved the ${words(m.thing)} to ${at(m.to)} (it was at ${at(m.from)}).`;
+
 /** The word shown for each kind of step. */
 export const opLabel: Record<Step["op"], string> = { pick: "Pick", place: "Place", branch: "Check" };
 const thing = (name = "") => (name === "item" ? "it" : `the ${words(name)}`);

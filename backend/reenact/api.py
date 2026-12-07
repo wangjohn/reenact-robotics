@@ -118,10 +118,22 @@ def shuffle_scene(scene_id: int) -> dict:
     return _scene_json(service.shuffle_scene(scene_id, random.randrange(1, 10**6)))
 
 
+class Move(BaseModel):
+    thing: str
+    pos: tuple[float, float]
+
+
+@app.post("/api/scenes/{scene_id}/move")
+def move_thing(scene_id: int, body: Move) -> dict:
+    """The scene with one thing moved where the teacher dragged it, saved as a new scene."""
+    return _scene_json(service.move_thing(scene_id, body.thing, body.pos))
+
+
 @app.get("/api/scenes/{scene_id}/geometry")
 def scene_geometry(scene_id: int) -> dict:
-    """What a viewer needs to draw this scene: its geoms, and which body each belongs to."""
-    return viewer.geometry(_world(scene_id).model)
+    """What a viewer needs to draw this scene: its geoms, which body each belongs to, and which bodies are things a teacher may move."""
+    world = _world(scene_id)
+    return {**viewer.geometry(world.model), "things": [t.name for t in world.scene.things]}
 
 
 @app.get("/api/scenes/{scene_id}/meshes")

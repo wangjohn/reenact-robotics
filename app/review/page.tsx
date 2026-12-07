@@ -9,7 +9,7 @@ import { CheckLine } from "@/components/ProgressRail";
 import { EvidencePanel, LogPanel, RunsPanel, SkillPanel, StressPanel } from "@/components/ReviewPanels";
 import { BackCard, Button, Card, Input, Logo, Menu, Note, StatusPill, Tabs } from "@/components/ui";
 import { api } from "@/lib/api";
-import { statusLine, title } from "@/lib/describe";
+import { moveNote, statusLine, title, type Move } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
 
@@ -79,6 +79,17 @@ function Review() {
       if (scene) form.set("scene_id", String(scene));
       router.push(`/working?session=${(await api.createSession(form)).id}`);
     });
+  // A dragged thing saves the scene with it moved, so a run shows the change, and says so in the request.
+  const move = async (m: Move) => {
+    let moved = false;
+    await act(async () => {
+      const next = await api.moveThing(scene ?? s.scene_id, m.thing, m.to);
+      setSceneId(next.id);
+      setCorrection((text) => `${text.trim()} ${moveNote(m)}`.trim());
+      moved = true;
+    });
+    return moved;
+  };
   const download = () => {
     const link = document.createElement("a");
     link.href = `/api/skills/${s.id}/download`; // the skill's folder, zipped in the Agent Skills format
@@ -93,7 +104,7 @@ function Review() {
   return (
     <main className="flex min-h-dvh flex-col gap-4 p-4 lg:h-dvh lg:flex-row lg:gap-6 lg:p-6">
       <section className="relative h-[55dvh] shrink-0 overflow-hidden rounded-card border border-line bg-white lg:h-auto lg:flex-1" data-testid="stage">
-        {stageScene && <BenchView sceneId={stageScene} poses={player.poses} cinematic={cinematic} />}
+        {stageScene && <BenchView sceneId={stageScene} poses={player.poses} cinematic={cinematic} onMove={simId === null && !busy ? move : undefined} />}
 
         <div className="absolute top-4 left-4 max-w-[calc(100%-2rem)]">
           <BackCard title={title(s.name)} detail={`Version ${s.version}`}>
@@ -149,7 +160,7 @@ function Review() {
             <Button type="button" className="shrink-0" disabled={running || busy} onClick={() => void run()}>
               {simId === null ? "Run" : "Run again"}
             </Button>
-            <Input placeholder="Tell Reenact what to change" aria-label="What to change" value={correction} onChange={(e) => setCorrection(e.target.value)} />
+            <Input placeholder="Drag a thing, or tell Reenact what to change" aria-label="What to change" value={correction} onChange={(e) => setCorrection(e.target.value)} />
             <Button type="submit" variant="primary" size="icon" aria-label="Send the change" disabled={!correction.trim() || running || busy}>
               <ArrowUp className="size-5" />
             </Button>

@@ -272,3 +272,20 @@ def test_runs_left_open_by_a_restart_are_closed(client):
         sim_id = row.id
     service.close_open_runs()
     assert client.get(f"/api/simulations/{sim_id}").json()["status"] == "failed"
+
+
+def test_dragging_a_thing_saves_a_scene_with_it_moved(client):
+    skill = skill_named(client, "sort-blocks")
+    geometry = client.get(f"/api/scenes/{skill['scene_id']}/geometry").json()
+    name = geometry["things"][-1]
+    assert name in geometry["bodies"]  # the viewer finds a thing's body by its name
+
+    moved = client.post(f"/api/scenes/{skill['scene_id']}/move", json={"thing": name, "pos": [0.3, 0.62]}).json()
+    assert moved["id"] != skill["scene_id"] and next(t for t in moved["spec"]["things"] if t["name"] == name)["pos"] == [0.3, 0.62]
+    started = client.post("/api/simulations", json={"skill_id": skill["id"], "scene_id": moved["id"], "use_claude_recovery": False}).json()
+    assert wait_for(client, started["id"])["result"]["score"] == {"met": 6, "total": 6}
+
+    other = next(t for t in moved["spec"]["things"] if t["name"] != name)
+    for pos, words in ((other["pos"], "on top of"), ([0.9, 0.5], "off the table")):
+        response = client.post(f"/api/scenes/{moved['id']}/move", json={"thing": name, "pos": pos})
+        assert response.status_code == 422 and words in response.json()["detail"]
