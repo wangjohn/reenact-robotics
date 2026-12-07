@@ -10,7 +10,7 @@ import { QuestionCard } from "@/components/QuestionCard";
 import { Button, Card, CardHeader, Input, Logo, Note } from "@/components/ui";
 import { api, type TeachingSession } from "@/lib/api";
 import { statusLine, title } from "@/lib/describe";
-import { useLoad } from "@/lib/hooks";
+import { useLoad, usePlayback } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
 import { progress, type Compare, type Line } from "@/lib/progress";
 
@@ -27,8 +27,12 @@ export default function WorkingPage() {
  * Laid out like Review, so finishing feels like the panel changing rather than a new page.
  */
 function Working() {
-  const sessionId = Number(useSearchParams().get("session")) || null;
-  const [session, setSession] = useState<TeachingSession | null>(null);
+  const params = useSearchParams();
+  const sessionId = Number(params.get("session")) || null;
+  const [loaded, setSession] = useState<TeachingSession | null>(null);
+  // ?play=1 plays a finished session back from the start, as if it were happening now.
+  const playback = usePlayback(loaded, params.get("play") === "1");
+  const session = playback.session;
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [replay, setReplay] = useState<{ run: number; label: string } | null>(null);
@@ -64,6 +68,7 @@ function Working() {
   const sceneId = player.simulation?.scene_id ?? session?.scene_id ?? null;
   const skill = useLoad(() => (session?.skill_id ? api.skill(session.skill_id) : Promise.resolve(null)), [session?.skill_id]);
   const asking = session?.status === "working" && session.question;
+  const live = session?.status === "working" && !playback.playing;
 
   // On a phone the stage scrolls away: bring it back when a line's evidence is shown on it.
   useEffect(() => {
@@ -184,8 +189,17 @@ function Working() {
                 {session.status === "working" ? "Back to live" : "Close"}
               </Button>
             </Card>
+          ) : playback.playing ? (
+            <Card className="flex items-center gap-3 p-2 pl-4 shadow-float" data-testid="playback">
+              <p className="min-w-0 flex-1 truncate text-sm">
+                <span className="font-semibold">Playing back a finished session</span> <span className="text-muted">sped up, as it happened</span>
+              </p>
+              <Button size="sm" onClick={playback.skip}>
+                Skip to the end
+              </Button>
+            </Card>
           ) : (
-            session.status === "working" &&
+            live &&
             !asking && (
               <form
                 className="flex gap-2 rounded-card border border-line bg-white p-2 shadow-float"
@@ -219,7 +233,7 @@ function Working() {
           setCompare(null);
           setSeen(line);
         }}
-        onStop={() => act(api.stopSession(session.id))}
+        onStop={playback.playing ? playback.skip : () => act(api.stopSession(session.id))}
         question={asking && <QuestionCard {...asking} onAnswer={(text) => act(api.answer(session.id, text))} />}
       />
     </main>

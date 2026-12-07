@@ -57,7 +57,13 @@ that token against the public keys at `/api/auth/jwks` on every route except `/a
 
 Every scene, skill, run and teaching session belongs to the organization that made it, and another
 organization gets "not found" for it (`db.current_org`, checked in `service.get`). Each organization
-gets its own copy of the five examples on its first visit.
+gets its own copy of the five examples on its first visit, and of each recorded session.
+
+Two things let someone see Reenact work without filming (`backend/reenact/examples.py`):
+example videos in `examples/videos/` (add an `.mp4` and a line to `videos.json`), which teach through the
+real flow, and recorded sessions in `examples/recordings/`, which the progress page plays back in about a
+minute (`/working?session=<id>&play=1`). Record a finished session from your database with
+`cd backend && uv run python -m reenact.examples <session id> <name> "Title"`.
 
 Each call to Claude is priced and saved (`backend/reenact/spend.py`). An organization may spend
 `ORG_BUDGET_USD` a month (default 10) and everyone together `SITE_BUDGET_USD` (default 150); past either,
@@ -93,6 +99,8 @@ app/, components/, lib/   Home, Skills and the three teaching screens; the 3D vi
 public/look/    room photo and textures (CC0, from Poly Haven)
 examples/<name>/          five example skills, each with its scene.json. Loaded into an empty
                           database on first start
+examples/videos/          example videos to teach from, listed in videos.json
+examples/recordings/      finished teaching sessions to play back
 docs/           design draft, research and requirements
 ```
 

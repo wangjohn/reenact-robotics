@@ -27,6 +27,8 @@ export type Skill = {
     video?: string | null; prompt?: string; keyframes?: number[]; verdict?: string | null; taught_by?: string; session_id?: number;
     /** Whether the simulation matched the video's first frame (start) and last frame (end). */
     video_checks?: Partial<Record<"start" | "end", { matches: boolean; differences: string }>>;
+    /** Taught in a recorded session that ships with the app, not by this organization. */
+    recorded?: boolean;
   };
   approved: boolean;
   session_id: number | null;
@@ -127,6 +129,12 @@ export type SceneGeometry = {
 export type StressScore = Score & { perfect_runs: number };
 export type StressResult = { with_checks: StressScore; without_checks: StressScore; runs: number };
 
+/** What ships with the app: videos to teach from without filming one, and finished sessions to watch. */
+export type Examples = {
+  videos: { name: string; title: string; prompt: string }[];
+  recordings: { name: string; title: string; prompt: string; session_id: number }[];
+};
+
 /** Dollars this organization has spent on teaching this month, the most it may spend, and why teaching is paused if it is. */
 export type Spend = { spent: number; limit: number; paused: string | null };
 
@@ -177,4 +185,6 @@ export const api = {
   sessionImage: (id: number, name: string) => `/api/sessions/${id}/images/${name}`,
   spend: () => json<Spend>("/spend"),
   sessionVideo: (id: number) => `/api/sessions/${id}/video`,
+  examples: () => json<Examples>("/examples"),
+  exampleVideo: (name: string) => `/api/examples/videos/${name}`,
 };

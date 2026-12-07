@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from . import db, service, spend, viewer
+from . import db, examples, service, spend, viewer
 from .agent import loop as agent
 from .runtime.executor import policy_recover
 from .runtime.skill import RECOVERIES, RECOVERY_LABELS
@@ -242,6 +242,23 @@ def stress(request: StressRequest) -> dict:
     return service.stress_test(request.skill_id, request.scene_id, policy_noise=request.policy_noise, runs=request.runs)
 
 
+# --- examples --------------------------------------------------------------------
+
+
+@app.get("/api/examples")
+def list_examples() -> dict:
+    """Videos to teach from without filming one, and finished sessions to watch. See examples.py."""
+    return {"videos": examples.videos(), "recordings": examples.recordings()}
+
+
+@app.get("/api/examples/videos/{name}")
+def example_video(name: str) -> FileResponse:
+    path = examples.video_path(name)
+    if path is None:
+        raise HTTPException(404, "No such example video.")
+    return FileResponse(path)
+
+
 # --- teaching sessions -----------------------------------------------------------
 
 
@@ -274,10 +291,14 @@ def create_session(
     correction: str | None = Form(None),
     protocol: UploadFile | None = File(None),
     video: UploadFile | None = File(None),
+    example_video: str | None = Form(None),
 ) -> dict:
     """Start teaching. Without a scene, Claude builds one from the video. With skill_id and
-    correction, reopen an existing skill for a change."""
+    correction, reopen an existing skill for a change. example_video names one of the app's videos to use."""
     spend.check()
+    example = example_video and examples.video_path(example_video)
+    if example_video and not example:
+        raise HTTPException(404, "No such example video.")
     with db.SessionLocal() as s:
         row = db.Session(prompt=prompt, correction=correction, scene_id=scene_id, base_skill_id=skill_id,
                          worker=agent.WORKER, heartbeat_at=db._now(),
@@ -300,6 +321,11 @@ def create_session(
             with path.open("wb") as out:
                 shutil.copyfileobj(video.file, out)
             row.video_path, row.video_name = str(path), video.filename
+            s.commit()
+        elif example:
+            folder = db.DATA_DIR / "sessions" / str(row.id)
+            folder.mkdir(parents=True, exist_ok=True)
+            row.video_path, row.video_name = str(shutil.copy(example, folder / "video.mp4")), example.name
             s.commit()
         agent.start_session(row.id)
         return _session_json(row)
