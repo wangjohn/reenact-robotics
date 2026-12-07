@@ -58,7 +58,7 @@ export function RecoveryCard({ events }: { events: RunEvent[] }) {
       <LifeBuoy className="mt-0.5 size-4 shrink-0 text-second" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
         <p className="flex items-center gap-2 font-semibold">
-          Retries ran out {story.forced && <Tag kind="learned">Forced slip</Tag>}
+          Retries ran out {story.forced && <Tag kind="learned">Made to fail</Tag>}
         </p>
         <p className="text-muted">{story.failed}</p>
         <p className="font-medium">{story.chosen ?? "Choosing a recovery…"}</p>
@@ -148,7 +148,7 @@ export function RunsPanel({ runs, current, onReplay, onRerun }: { runs: Simulati
             </span>
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-medium">
-                Run {run.id} {word} {run.kind === "verification" && <Tag>Test run</Tag>} {run.options.slip && <Tag kind="learned">Forced slip</Tag>}
+                Run {run.id} {word} {run.kind === "verification" && <Tag>Test run</Tag>} {run.options.slip && <Tag kind="learned">Made to fail</Tag>}
               </p>
               <p className="text-muted" title={`Placement error ${run.options.policy_noise}, seed ${run.options.seed}`}>
                 {[score && `${score.met} of ${score.total} goals met.`, new Date(run.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })].filter(Boolean).join(" ")}

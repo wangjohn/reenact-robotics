@@ -58,7 +58,7 @@ export function describeEvent(e: RunEvent): string | null {
     case "step_ok":
       return `${e.op ? opLabel[e.op] : ""}${e.detail ? `: ${words(e.detail)}` : ""}`;
     case "step_failed":
-      return `Failed, try ${e.attempt}${e.forced ? " (forced slip)" : ""}: ${e.reason}`;
+      return `Failed, try ${e.attempt}${e.forced ? " (made to fail)" : ""}: ${e.reason}`;
     case "escalate":
       return "No tries left. Choosing a recovery.";
     case "recovery":

@@ -63,7 +63,7 @@ function Review() {
   }
   const s = skill.data;
 
-  // A slip makes the last learned step miss on every try, so the run has to choose a recovery.
+  // "Make a step fail": the last learned step misses on every try, so the run has to choose a recovery.
   const slipPath = lastLearnedPath(s.program);
   const run = (slip?: string) =>
     act(async () => setSimId((await api.startSimulation({ skill_id: s.id, scene_id: scene ?? undefined, policy_noise: noise, slip })).id));
@@ -171,7 +171,7 @@ function Review() {
             <Menu
               items={[
                 { label: "Stress test", icon: FlaskConical, onSelect: () => setView("Stress test") },
-                ...(slipPath ? [{ label: "Run with a slip", icon: Zap, onSelect: () => void run(slipPath), disabled: running || busy }] : []),
+                ...(slipPath ? [{ label: "Make a step fail", icon: Zap, onSelect: () => void run(slipPath), disabled: running || busy }] : []),
                 { label: "Shuffle the scene", icon: Shuffle, onSelect: () => void shuffle(), disabled: running || busy },
                 { label: "Cinematic view", icon: Clapperboard, onSelect: () => setCinematic(!cinematic), checked: cinematic },
               ]}

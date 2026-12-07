@@ -52,7 +52,7 @@ test("each run event has a line in the log, except the ones that would only repe
   expect(describeEvent(event("escalate"))).toBe("No tries left. Choosing a recovery.");
   expect(describeEvent(event("recovery", { source: "policy", recovery: "return_and_skip", reason: "Put it back." }))).toBe('Fixed policy chose "Put it back where it was and skip it": Put it back.');
   expect(describeEvent(event("recovery", { source: "claude", recovery: "retry", reason: "It only slipped." }))).toBe('Reenact chose "Pick it up again and retry": It only slipped.');
-  expect(describeEvent(event("step_failed", { attempt: 1, reason: "it slipped", forced: true }))).toBe("Failed, try 1 (forced slip): it slipped");
+  expect(describeEvent(event("step_failed", { attempt: 1, reason: "it slipped", forced: true }))).toBe("Failed, try 1 (made to fail): it slipped");
   expect(describeEvent(event("item_skipped", { reason: "out of reach" }))).toBe("Skipped: out of reach");
   expect(describeEvent(event("stopped", { reason: "You stopped it" }))).toBe("Stopped: You stopped it");
   expect(describeEvent(event("completed"))).toBe("Finished");
