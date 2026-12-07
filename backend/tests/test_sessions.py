@@ -182,13 +182,21 @@ def test_a_correction_reopens_the_skill_with_its_video_and_the_teachers_words(cl
     first = wait_until(client, first["id"])
     assert first["status"] == "ready"
 
-    seen = claude(say("Changed nothing."))
+    seen = claude(use("write_skill", write_skill={**SKILL, "name": "cube-on-plate-gently"}), say("Renamed and changed."))
     second = client.post("/api/sessions", data={"skill_id": first["skill_id"], "correction": "Place it more gently."}).json()
     assert second["has_video"] and second["prompt"] == "Cube on the plate." and second["scene_id"] == first["scene_id"]
     assert second["correction"] == "Place it more gently."
-    assert wait_until(client, second["id"])["status"] == "ready"
+    second = wait_until(client, second["id"])
+    assert second["status"] == "ready"
     kickoff = seen[0]["content"]
     assert "A skill already exists" in kickoff and '"object": "cube"' in kickoff and "wants this changed:\nPlace it more gently." in kickoff
+    # The correction is the same skill under a new name. A new session that picks the old name teaches a new skill.
+    old, changed = (client.get(f"/api/skills/{session['skill_id']}").json() for session in (first, second))
+    assert changed["root_id"] == old["root_id"] and changed["version"] == old["version"] + 1
+    claude(use("build_scene", build_scene=SCENE), use("write_skill", write_skill=SKILL), say("Written."))
+    third = wait_until(client, client.post("/api/sessions", data={"prompt": "Cube on the plate again."}).json()["id"])
+    new = client.get(f"/api/skills/{third['skill_id']}").json()
+    assert new["name"] == old["name"] and new["root_id"] != old["root_id"] and new["version"] == 1
 
 
 def test_a_note_sent_as_claude_finishes_is_still_read(client, claude):

@@ -76,8 +76,13 @@ def test_editing_a_skill_makes_a_new_unapproved_version(client):
     skill = skill_named(client, "pen-to-tray")
     assert client.post(f"/api/skills/{skill['id']}/approve").json()["approved"]
     body = {k: skill[k] for k in ("name", "description", "program", "goals")} | {"intent": skill["intent"] + "\nMore."}
-    edited = service.save_skill(SkillInput.model_validate(body), skill["scene_id"])
-    assert edited.version == skill["version"] + 1 and not edited.approved
+    edited = service.save_skill(SkillInput.model_validate(body), skill["scene_id"], version_of=skill["id"])
+    assert edited.version == skill["version"] + 1 and not edited.approved and edited.root_id == skill["root_id"]
+    # Another skill that happens to have the same name is a skill of its own, listed beside it.
+    other = service.save_skill(SkillInput.model_validate(body), skill["scene_id"])
+    assert other.version == 1 and other.root_id == other.id
+    listed = [k for k in client.get("/api/skills").json() if k["name"] == "pen-to-tray"]
+    assert {(k["id"], k["version"]) for k in listed} == {(edited.id, edited.version), (other.id, 1)}
     body["program"] = {"steps": [{"op": "pick", "object": "the_floor"}]}
     with pytest.raises(service.Invalid):
         service.save_skill(SkillInput.model_validate(body), skill["scene_id"])
@@ -329,7 +334,7 @@ def test_an_organization_gets_an_example_that_changed_since_its_first_visit(clie
     old = skill_named(client, "stack-blocks")
     stop = {"steps": [{**step, "on_fail": "stop"} for step in old["program"]["steps"]]}
     before = SkillInput.model_validate({k: old[k] for k in ("name", "description", "intent", "goals")} | {"program": stop})
-    service.save_skill(before, old["scene_id"], evidence=service.HAND_WRITTEN)  # the copy an organization got before the change
+    service.save_skill(before, old["scene_id"], evidence=service.HAND_WRITTEN, version_of=old["id"])  # the copy an organization got before the change
     service._seeded.clear()
     client.get("/api/skills")
     latest = skill_named(client, "stack-blocks")

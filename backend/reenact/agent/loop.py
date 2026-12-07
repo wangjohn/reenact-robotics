@@ -301,7 +301,8 @@ class AgentSession:
         try:
             skill = SkillInput.model_validate(args)
             evidence = {"video": self.video_name, "prompt": self.prompt, "keyframes": self.keyframes, "session_id": self.id}
-            row = service.save_skill(skill, self.scene_id if self.scene() else 0, evidence=evidence, session_id=self.id)
+            # A new version of the skill this session started from or already wrote; a new skill otherwise.
+            row = service.save_skill(skill, self.scene_id if self.scene() else 0, evidence=evidence, session_id=self.id, version_of=self.skill_id)
         except ValidationError as error:
             problems = "\n".join(f"- {'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors())
             raise ToolError(f"The skill is not valid:\n{problems}") from error
