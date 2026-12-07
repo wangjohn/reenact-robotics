@@ -142,7 +142,7 @@ export function Select({ small, className, ...props }: SelectHTMLAttributes<HTML
  */
 export function BackCard({ title, detail, children }: { title: string; detail?: string; children?: ReactNode }) {
   return (
-    <Card className="flex min-w-0 items-center gap-3 py-1.5 pr-2 pl-1.5 shadow-float" data-testid="back-card">
+    <Card className={cx("flex min-w-0 items-center gap-2 p-1.5 shadow-float", !children && "pr-4")} data-testid="back-card">
       <Link href="/skills" aria-label="Back to Skills" className="grid size-9 shrink-0 place-items-center rounded-control text-muted hover:bg-ground hover:text-ink">
         <ChevronLeft className="size-5" />
       </Link>
@@ -155,7 +155,7 @@ export function BackCard({ title, detail, children }: { title: string; detail?: 
       </span>
       {children && (
         <>
-          <span className="h-6 w-px shrink-0 bg-line" />
+          <span className="mx-1 h-6 w-px shrink-0 bg-line" />
           {children}
         </>
       )}

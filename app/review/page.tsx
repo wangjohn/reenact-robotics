@@ -108,7 +108,7 @@ function Review() {
         </div>
 
         {s.session_id && s.evidence.video && (
-          <Card className="absolute top-4 right-4 w-[min(16rem,45%)] p-2 shadow-float max-sm:hidden" data-testid="video">
+          <Card className="absolute top-4 right-4 w-[min(16rem,45%)] p-2 shadow-float max-md:hidden" data-testid="video">
             <p className="px-1 pb-2 text-sm font-semibold">Your video</p>
             <video src={api.sessionVideo(s.session_id)} muted controls playsInline className="aspect-video w-full rounded-control bg-code" />
             {checks && (checks.start || checks.end) && (
