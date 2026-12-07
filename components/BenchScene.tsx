@@ -136,9 +136,15 @@ export type Stage = {
   files: string; // the folder with geometry.json and meshes.bin
   camera: [number, number, number];
   distance: number; // from the camera to what it looks at
-  azimuth: number; // the camera's starting angle around the table
   shift: [number, number]; // where the table sits in the view, as a fraction of its width and height from the center
 };
+
+/** Says once that the view has drawn a couple of frames, so it can replace a picture of itself without a blank moment. */
+function Ready({ onReady }: { onReady: () => void }) {
+  const frames = useRef(0);
+  useFrame(() => void (++frames.current === 3 && onReady()));
+  return null;
+}
 
 /** Moves the picture inside the view without moving the camera, so the table can sit beside the page's words. */
 function Frame({ shift }: { shift: [number, number] }) {
@@ -163,6 +169,7 @@ export default function BenchScene(props: {
   onStill?: (url: string) => void;
   stage?: Stage;
   view?: keyof typeof VIEWS;
+  onReady?: () => void; // told once the stage has drawn its first frames
 }) {
   const { sceneId, poses, interactive = true, onStill, stage } = props;
   const view = VIEWS[props.view ?? "bench"];
@@ -184,10 +191,10 @@ export default function BenchScene(props: {
   }, [sceneId, stage?.files]);
 
   if (stage) {
-    // No words while loading or on failure: the page's own words stand without the robot.
+    // No words while loading or on failure: the page's own words, sketch and still stand without the robot.
     if (!loaded) return null;
     return (
-      <Canvas className="animate-fade" camera={{ position: stage.camera, fov: 30, near: 0.5, far: 40 }} dpr={lite ? [1, 1.5] : [1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
+      <Canvas camera={{ position: stage.camera, fov: 30, near: 0.5, far: 40 }} dpr={lite ? [1, 1.5] : [1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...TARGET)}>
         <Lighting />
         <group rotation={[-Math.PI / 2, 0, 0]}>
           <Bodies loaded={loaded} poses={poses} />
@@ -195,11 +202,11 @@ export default function BenchScene(props: {
         <Lens focus={TARGET} lite={lite} />
         {watch}
         <Frame shift={stage.shift} />
-        {/* Look around the table, not under it, behind it or away from it. */}
+        {props.onReady && <Ready onReady={props.onReady} />}
+        {/* Turn all the way around the table, but not under it, above it, or away from it. */}
         <OrbitControls makeDefault target={TARGET} enablePan={false} enableDamping dampingFactor={0.08} rotateSpeed={0.5} zoomSpeed={0.5}
           minDistance={stage.distance * 0.75} maxDistance={stage.distance * 1.15}
-          minPolarAngle={Math.PI * 0.28} maxPolarAngle={Math.PI * 0.46}
-          minAzimuthAngle={stage.azimuth - Math.PI / 3} maxAzimuthAngle={stage.azimuth + Math.PI / 3} />
+          minPolarAngle={Math.PI * 0.28} maxPolarAngle={Math.PI * 0.46} />
       </Canvas>
     );
   }
