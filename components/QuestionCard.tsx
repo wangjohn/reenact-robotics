@@ -21,7 +21,7 @@ export function QuestionCard({ question, suggestions, assumed, onAnswer }: { que
           : "If you are away, Reenact carries on with its best guess after 10 minutes."}
       </p>
       {suggestions.map((suggestion) => (
-        <Button key={suggestion} className="h-auto min-h-11 justify-start py-2 text-left" onClick={() => onAnswer(suggestion)}>
+        <Button key={suggestion} className="h-auto min-h-10 justify-start py-2 text-left" onClick={() => onAnswer(suggestion)}>
           {suggestion}
         </Button>
       ))}
