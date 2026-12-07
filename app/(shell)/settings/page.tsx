@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Button, Card, Input, Note, Select } from "@/components/ui";
+import { Button, Card, CardHeader, Input, Note, Page, PageHeader, Select } from "@/components/ui";
 import { authClient } from "@/lib/auth-client";
 import { title } from "@/lib/describe";
 import { api } from "@/lib/api";
@@ -42,79 +42,114 @@ export default function SettingsPage() {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl animate-rise flex-col gap-6 px-6 py-10">
-      <h1 className="text-2xl font-semibold">Settings</h1>
-      {user && (
-        <Card className="flex flex-wrap items-center gap-3 p-5 text-sm">
-          <div className="min-w-0 flex-1">
-            <div className="truncate font-medium">{user.name}</div>
-            <div className="truncate text-muted">{user.email}</div>
-          </div>
-          <Button onClick={() => void authClient.signOut().then(() => router.push("/sign-in"))}>Sign out</Button>
-        </Card>
-      )}
-      {org && (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <h2 className="text-base font-semibold">{org.name}</h2>
-            {(organizations.data?.length ?? 0) > 1 && (
-              <Select
-                small
-                className="max-w-48"
-                aria-label="Organization"
-                value={org.id}
-                // Everything on screen belongs to the old organization, so load the page again in the new one.
-                onChange={(e) => void authClient.organization.setActive({ organizationId: e.target.value }).then(() => window.location.reload())}
-              >
-                {organizations.data?.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </div>
-          <Card className="flex flex-col p-5">
-            <h3 className="pb-2 text-sm font-semibold">Members</h3>
-            {org.members.map((member) => (
-              <div key={member.id} className="flex items-center gap-3 border-t border-line py-2.5 text-sm">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium">{member.user.name}</div>
-                  <div className="truncate text-muted">{member.user.email}</div>
-                </div>
-                {canManage && member.id !== me?.id ? (
-                  <>
-                    <Select
-                      small
-                      aria-label={`Role of ${member.user.name}`}
-                      value={member.role}
-                      onChange={(e) => void run(() => authClient.organization.updateMemberRole({ memberId: member.id, role: e.target.value as Role }))}
-                    >
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {title(r)}
-                        </option>
-                      ))}
-                    </Select>
-                    <Button variant="ghost" size="sm" onClick={() => void run(() => authClient.organization.removeMember({ memberIdOrEmail: member.id }))}>
-                      Remove
-                    </Button>
-                  </>
-                ) : (
-                  <span className="text-muted">{title(member.role)}</span>
-                )}
+    <Page>
+      <PageHeader title="Settings" />
+      <div className="flex max-w-2xl flex-col gap-4">
+        {user && (
+          <Card>
+            <CardHeader>
+              <h2>You</h2>
+            </CardHeader>
+            <div className="flex flex-wrap items-center gap-3 p-4 text-sm">
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{user.name}</div>
+                <div className="truncate text-muted">{user.email}</div>
               </div>
-            ))}
+              <Button size="sm" onClick={() => void authClient.signOut().then(() => router.push("/sign-in"))}>
+                Sign out
+              </Button>
+            </div>
           </Card>
-
-          {spend && (
-            <Card className="flex flex-col gap-3 p-5 text-sm">
-              <div className="flex items-baseline justify-between gap-3">
-                <h3 className="font-semibold">Usage this month</h3>
-                <span className="tabular-nums">
-                  ${spend.spent.toFixed(2)} of ${spend.limit.toFixed(2)}
-                </span>
-              </div>
+        )}
+        {org && (
+          <Card>
+            <CardHeader>
+              <h2 className="truncate">{org.name}</h2>
+              {(organizations.data?.length ?? 0) > 1 && (
+                <Select
+                  small
+                  className="max-w-48 font-normal"
+                  aria-label="Organization"
+                  value={org.id}
+                  // Everything on screen belongs to the old organization, so load the page again in the new one.
+                  onChange={(e) => void authClient.organization.setActive({ organizationId: e.target.value }).then(() => window.location.reload())}
+                >
+                  {organizations.data?.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </CardHeader>
+            <div className="divide-y divide-line">
+              {org.members.map((member) => (
+                <div key={member.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-medium">{member.user.name}</div>
+                    <div className="truncate text-muted">{member.user.email}</div>
+                  </div>
+                  {canManage && member.id !== me?.id ? (
+                    <>
+                      <Select
+                        small
+                        aria-label={`Role of ${member.user.name}`}
+                        value={member.role}
+                        onChange={(e) => void run(() => authClient.organization.updateMemberRole({ memberId: member.id, role: e.target.value as Role }))}
+                      >
+                        {ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {title(r)}
+                          </option>
+                        ))}
+                      </Select>
+                      <Button variant="ghost" size="sm" onClick={() => void run(() => authClient.organization.removeMember({ memberIdOrEmail: member.id }))}>
+                        Remove
+                      </Button>
+                    </>
+                  ) : (
+                    <span className="text-muted">{title(member.role)}</span>
+                  )}
+                </div>
+              ))}
+              {pending.map((invitation) => (
+                <div key={invitation.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+                  <span className="min-w-0 flex-1 truncate">{invitation.email}</span>
+                  <span className="text-muted">Invited as {invitation.role}</span>
+                  <Button variant="ghost" size="sm" onClick={() => void run(() => authClient.organization.cancelInvitation({ invitationId: invitation.id }))}>
+                    Cancel
+                  </Button>
+                </div>
+              ))}
+            </div>
+            {canManage && (
+              <form className="flex flex-col gap-2 border-t border-line p-4 sm:flex-row" onSubmit={invite}>
+                <Input type="email" required placeholder="Invite by email" aria-label="Email to invite" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <div className="flex gap-2">
+                  <Select aria-label="Role" className="flex-1" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+                    {ROLES.map((r) => (
+                      <option key={r} value={r}>
+                        {title(r)}
+                      </option>
+                    ))}
+                  </Select>
+                  <Button variant="primary" type="submit" disabled={busy}>
+                    Invite
+                  </Button>
+                </div>
+              </form>
+            )}
+          </Card>
+        )}
+        {spend && (
+          <Card>
+            <CardHeader>
+              <h2>Usage this month</h2>
+              <span className="font-normal tabular-nums">
+                ${spend.spent.toFixed(2)} of ${spend.limit.toFixed(2)}
+              </span>
+            </CardHeader>
+            <div className="flex flex-col gap-3 p-4 text-sm">
               <div
                 className="h-2 overflow-hidden rounded-full bg-line"
                 role="progressbar"
@@ -131,39 +166,11 @@ export default function SettingsPage() {
               <p className="text-muted">
                 {spend.paused ?? "Teaching a skill costs about 20 cents. Running a skill you already have is free. The limit starts again on the 1st of each month."}
               </p>
-            </Card>
-          )}
-
-          {canManage && (
-            <Card className="flex flex-col gap-3 p-5">
-              <h3 className="text-sm font-semibold">Invite someone</h3>
-              <form className="flex gap-2" onSubmit={invite}>
-                <Input type="email" required placeholder="name@example.com" aria-label="Email to invite" value={email} onChange={(e) => setEmail(e.target.value)} />
-                <Select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-                  {ROLES.map((r) => (
-                    <option key={r} value={r}>
-                          {title(r)}
-                        </option>
-                  ))}
-                </Select>
-                <Button variant="primary" type="submit" disabled={busy}>
-                  Invite
-                </Button>
-              </form>
-              {pending.map((invitation) => (
-                <div key={invitation.id} className="flex items-center gap-3 border-t border-line pt-2.5 text-sm">
-                  <span className="min-w-0 flex-1 truncate">{invitation.email}</span>
-                  <span className="text-muted">Invited as {invitation.role}</span>
-                  <Button variant="ghost" size="sm" onClick={() => void run(() => authClient.organization.cancelInvitation({ invitationId: invitation.id }))}>
-                    Cancel
-                  </Button>
-                </div>
-              ))}
-            </Card>
-          )}
-        </>
-      )}
-      {error && <Note>{error}</Note>}
-    </main>
+            </div>
+          </Card>
+        )}
+        {error && <Note>{error}</Note>}
+      </div>
+    </Page>
   );
 }
