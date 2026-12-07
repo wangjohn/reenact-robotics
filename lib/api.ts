@@ -36,7 +36,7 @@ export type Skill = {
 
 /** Where a thing must rest when the task is done. `after`: goals (by object) that must be met first; `out_of_order`: those a run met too late. */
 export type Goal = { object: string; on: string; offset?: [number, number]; after?: string[]; met?: boolean; out_of_order?: string[] };
-export type Scene = { id: number; name: string; spec: { things: { name: string }[] } };
+export type Scene = { id: number; name: string; spec: { things: { name: string; on?: string | null }[] } };
 
 export type RunEvent = {
   type: "item_start" | "step_start" | "step_ok" | "step_failed" | "escalate" | "recovery" | "item_done" | "item_skipped" | "stopped" | "completed";
@@ -52,6 +52,7 @@ export type RunEvent = {
   item?: string;
   recovery?: string;
   source?: "policy" | "claude";
+  forced?: boolean; // a slip asked for when the run started
 };
 
 export type Score = { met: number; total: number };
@@ -62,7 +63,7 @@ export type Simulation = {
   scene_id: number;
   kind: "run" | "verification";
   status: "running" | "completed" | "stopped" | "failed";
-  options: { seed: number; policy_noise: number; checks_enabled: boolean };
+  options: { seed: number; policy_noise: number; checks_enabled: boolean; slip?: string | null };
   result: { status: string; reason: string | null; goals: Goal[]; skipped: string[]; score: Score } | null;
   fps: number;
   n_bodies: number;
@@ -121,6 +122,9 @@ export type SceneGeom = {
 };
 export type SceneGeometry = {
   n_bodies: number;
+  bodies: string[];
+  /** The bodies that are things on the table, which a teacher may drag. */
+  things?: string[];
   geoms: SceneGeom[];
   meshes: { vert_start: number; vert_count: number; face_start: number; face_count: number }[];
   n_verts: number;
@@ -165,13 +169,14 @@ const floats = (path: string) => request(path).then(async (r) => new Float32Arra
 export const api = {
   scenes: () => json<Scene[]>("/scenes"),
   shuffleScene: (id: number) => post<Scene>(`/scenes/${id}/shuffle`),
+  moveThing: (id: number, thing: string, pos: [number, number]) => post<Scene>(`/scenes/${id}/move`, { thing, pos }),
   geometry: (id: number) => json<SceneGeometry>(`/scenes/${id}/geometry`),
   meshes: (id: number) => request(`/scenes/${id}/meshes`).then((r) => r.arrayBuffer()),
   scenePose: (id: number) => floats(`/scenes/${id}/pose`),
   skills: () => json<Skill[]>("/skills"),
   skill: (id: number) => json<Skill>(`/skills/${id}`),
   approve: (id: number) => post<Skill>(`/skills/${id}/approve`),
-  startSimulation: (body: { skill_id: number; scene_id?: number; policy_noise?: number }) => post<Simulation>("/simulations", body),
+  startSimulation: (body: { skill_id: number; scene_id?: number; policy_noise?: number; slip?: string }) => post<Simulation>("/simulations", body),
   simulation: (id: number, afterEvent = 0) => json<Simulation>(`/simulations/${id}?after_event=${afterEvent}`),
   simulations: (skillId: number) => json<Simulation[]>(`/simulations?skill_id=${skillId}`),
   frames: (id: number, start = 0) => floats(`/simulations/${id}/frames?start=${start}`),

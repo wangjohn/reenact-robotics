@@ -66,12 +66,14 @@ class Scene(Base):
 
 
 class Skill(Base):
-    """One row per version of a skill. Editing a skill adds a row; it never changes one."""
+    """One row per version of a skill. Editing a skill adds a row; it never changes one.
+    A skill is known by root_id, the id of its first version. The name is only for people: two skills may share one."""
 
     __tablename__ = "skills"
     id: Mapped[int] = mapped_column(primary_key=True)
     org: Mapped[str | None] = _org()
-    name: Mapped[str] = mapped_column(String(200), index=True)
+    root_id: Mapped[int | None] = mapped_column(Integer, index=True)  # the first version's id, shared by every version
+    name: Mapped[str] = mapped_column(String(200))
     version: Mapped[int] = mapped_column(Integer)
     description: Mapped[str] = mapped_column(Text)
     intent: Mapped[str] = mapped_column(Text)

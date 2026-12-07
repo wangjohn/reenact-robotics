@@ -33,11 +33,12 @@ One arm with a two-finger gripper that grasps from straight above. It can pick u
 
 A list of things on the table. Units are meters and degrees. x is to the robot's right, y is away from the robot, z is up; the robot's base is at x = 0, y = 0. Keep things within x -0.4..0.4 and y 0.28..0.66 so the arm can reach them, and do not let them overlap.
 
-Each thing: {{"name", "shape", "size": [x, y, z], "pos": [x, y], "yaw"?, "color"?, "fixed"?, "group"?, "spots"?}}
+Each thing: {{"name", "shape", "size": [x, y, z], "pos": [x, y], "yaw"?, "color"?, "fixed"?, "group"?, "spots"?, "on"?}}
 - shape: "box" or "cylinder" (standing upright; size is diameter, diameter, height), "rod" (a cylinder lying along its x axis, such as a pen; size is length, diameter, diameter), "bin" (an open-top box) or "cup" (an open-top cylinder). Bins and cups must be fixed.
 - color: one of {", ".join(COLORS)}.
 - fixed: true for things that never move (trays, bins, mats). Everything else can be picked up.
 - group: a shared label for things the program loops over, such as "blocks".
+- on: the name of the thing it rests on (a block stacked on another) or inside (a bin or cup); leave it out for the table. Its pos must be over that thing, and only movable things can rest on another. Things resting on each other may overlap from above; things on the same surface may not.
 - spots: for a fixed thing, named places on it as [x, y] offsets from its center, such as {{"spot_1": [-0.05, 0]}}.
 
 Measure positions rather than judging them by eye: when a sheet of paper or another flat rectangle of known size lies on the table, look at a frame where the table is clear, point at it and at each thing with measure_table, and use its numbers in build_scene. Without one, estimate sizes and positions from what you know about how big everyday things are. Approximate real objects with the nearest shape. The gripper opens to 6 cm, so a movable thing must be narrower than that one way.

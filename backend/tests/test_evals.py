@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from test_sessions import say, use
 
+from reenact import db
 from reenact.runtime.reference import example
 from reenact.runtime.skill import import_files
 from reenact.sim.scene import SceneSpec
@@ -69,6 +70,7 @@ def test_a_case_is_taught_answered_graded_and_scored(client, claude, monkeypatch
     run = evals.teach(client, case)
     assert run["status"] == "ready" and run["questions"] == 1 and run["sims"] == 1 and run["turns"] == 4
     assert run["verdict"] == "Swapped. It works."
+    assert (db.DATA_DIR / run["final_picture"].removeprefix("data/")).is_file()  # the table after the run, in the run folder
     graded = evals.score(case, run)
     assert graded["ok"] and graded["strict"] and graded["false_pass"] is False
     assert graded["asked_right"] is False  # the correction was plain, so the question was not needed

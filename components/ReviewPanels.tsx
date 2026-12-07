@@ -1,11 +1,11 @@
 "use client";
 
-import { Check, Loader2, Play, RotateCcw, Square, X } from "lucide-react";
+import { Check, LifeBuoy, Loader2, Play, RotateCcw, Square, X } from "lucide-react";
 import { useState } from "react";
 import { StepRows } from "@/components/StepRows";
 import { Button, Card, CodeBlock, Note, Tag } from "@/components/ui";
 import { api, type Goal, type RunEvent, type Simulation, type Skill, type StressResult } from "@/lib/api";
-import { describeEvent, title, words } from "@/lib/describe";
+import { describeEvent, recoveryStory, title, words } from "@/lib/describe";
 import { useAction } from "@/lib/hooks";
 
 /** The side panels of the Review screen. Each one shows a different view of the same skill. */
@@ -50,6 +50,26 @@ export function SkillPanel({ skill, runningPath, lastGoals }: { skill: Skill; ru
         <p className="text-muted">Reenact may only pick it up again and retry, put it back where it was and skip it, or stop and call a person.</p>
       </section>
     </div>
+  );
+}
+
+/** On the stage while a run plays: a step ran out of retries, and which approved recovery was carried out. */
+export function RecoveryCard({ events }: { events: RunEvent[] }) {
+  const story = recoveryStory(events);
+  if (!story) return null;
+  return (
+    <Card className="flex gap-3 p-3 pr-4 shadow-float" data-testid="recovery">
+      <LifeBuoy className="mt-0.5 size-4 shrink-0 text-second" />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
+        <p className="flex items-center gap-2 font-semibold">
+          Retries ran out {story.forced && <Tag kind="learned">Made to fail</Tag>}
+        </p>
+        <p className="text-muted">{story.failed}</p>
+        <p className="font-medium">{story.chosen ?? "Choosing a recovery…"}</p>
+        {story.reason && <p className="text-muted">“{story.reason}”</p>}
+        {story.outcome && <p className={story.outcome.includes("stopped") ? "text-fail" : "text-primary-ink"}>{story.outcome}</p>}
+      </div>
+    </Card>
   );
 }
 
@@ -132,7 +152,7 @@ export function RunsPanel({ runs, current, onReplay, onRerun }: { runs: Simulati
             </span>
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-medium">
-                Run {run.id} {word} {run.kind === "verification" && <Tag>Test run</Tag>}
+                Run {run.id} {word} {run.kind === "verification" && <Tag>Test run</Tag>} {run.options.slip && <Tag kind="learned">Made to fail</Tag>}
               </p>
               <p className="text-muted" title={`Placement error ${run.options.policy_noise}, seed ${run.options.seed}`}>
                 {[score && `${score.met} of ${score.total} goals met.`, new Date(run.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })].filter(Boolean).join(" ")}

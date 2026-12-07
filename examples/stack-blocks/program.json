@@ -9,8 +9,7 @@
       "on": "mat",
       "yaw": 0,
       "learned": true,
-      "retries": 2,
-      "on_fail": "stop"
+      "retries": 2
     },
     {
       "op": "pick",
@@ -21,8 +20,7 @@
       "on": "block_a",
       "yaw": 0,
       "learned": true,
-      "retries": 2,
-      "on_fail": "stop"
+      "retries": 2
     },
     {
       "op": "pick",
@@ -33,8 +31,7 @@
       "on": "block_b",
       "yaw": 0,
       "learned": true,
-      "retries": 2,
-      "on_fail": "stop"
+      "retries": 2
     },
     {
       "op": "pick",
@@ -45,8 +42,7 @@
       "on": "block_c",
       "yaw": 0,
       "learned": true,
-      "retries": 2,
-      "on_fail": "stop"
+      "retries": 2
     }
   ]
 }

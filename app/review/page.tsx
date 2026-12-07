@@ -1,15 +1,15 @@
 "use client";
 
-import { ArrowUp, Clapperboard, Download, FlaskConical, Shuffle, X } from "lucide-react";
+import { ArrowUp, Clapperboard, Download, FlaskConical, Shuffle, X, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { CheckLine } from "@/components/ProgressRail";
-import { EvidencePanel, LogPanel, RunsPanel, SkillPanel, StressPanel } from "@/components/ReviewPanels";
+import { EvidencePanel, LogPanel, RecoveryCard, RunsPanel, SkillPanel, StressPanel } from "@/components/ReviewPanels";
 import { BackCard, Button, Card, Input, Logo, Menu, Note, StatusPill, Tabs } from "@/components/ui";
 import { api } from "@/lib/api";
-import { statusLine, title } from "@/lib/describe";
+import { lastLearnedPath, moveNote, statusLine, title, type Move } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
 
@@ -63,7 +63,10 @@ function Review() {
   }
   const s = skill.data;
 
-  const run = () => act(async () => setSimId((await api.startSimulation({ skill_id: s.id, scene_id: scene ?? undefined, policy_noise: noise })).id));
+  // "Make a step fail": the last learned step misses on every try, so the run has to choose a recovery.
+  const slipPath = lastLearnedPath(s.program);
+  const run = (slip?: string) =>
+    act(async () => setSimId((await api.startSimulation({ skill_id: s.id, scene_id: scene ?? undefined, policy_noise: noise, slip })).id));
   const shuffle = () =>
     act(async () => {
       const next = await api.shuffleScene(scene ?? s.scene_id);
@@ -79,6 +82,17 @@ function Review() {
       if (scene) form.set("scene_id", String(scene));
       router.push(`/working?session=${(await api.createSession(form)).id}`);
     });
+  // A dragged thing saves the scene with it moved, so a run shows the change, and says so in the request.
+  const move = async (m: Move) => {
+    let moved = false;
+    await act(async () => {
+      const next = await api.moveThing(scene ?? s.scene_id, m.thing, m.to);
+      setSceneId(next.id);
+      setCorrection((text) => `${text.trim()} ${moveNote(m, next)}`.trim());
+      moved = true;
+    });
+    return moved;
+  };
   const download = () => {
     const link = document.createElement("a");
     link.href = `/api/skills/${s.id}/download`; // the skill's folder, zipped in the Agent Skills format
@@ -93,7 +107,7 @@ function Review() {
   return (
     <main className="flex min-h-dvh flex-col gap-4 p-4 lg:h-dvh lg:flex-row lg:gap-6 lg:p-6">
       <section className="relative h-[55dvh] shrink-0 overflow-hidden rounded-card border border-line bg-white lg:h-auto lg:flex-1" data-testid="stage">
-        {stageScene && <BenchView sceneId={stageScene} poses={player.poses} cinematic={cinematic} />}
+        {stageScene && <BenchView sceneId={stageScene} poses={player.poses} cinematic={cinematic} onMove={simId === null && !busy ? move : undefined} />}
 
         <div className="absolute top-4 left-4 max-w-[calc(100%-2rem)]">
           <BackCard title={title(s.name)} detail={`Version ${s.version}`}>
@@ -122,6 +136,7 @@ function Review() {
 
         <div className="absolute inset-x-4 bottom-4 flex flex-col gap-2">
           {(error || player.error) && <Note className="shadow-float">{error ?? player.error}</Note>}
+          {simId !== null && <RecoveryCard events={player.events} />}
           {simId !== null && (
             // Only once there is a run: before that there is nothing to report, and "Ready" beside Approve read like a status.
             <Card className="flex items-center gap-3 p-2 pl-4 shadow-float" data-testid="status-line">
@@ -149,7 +164,7 @@ function Review() {
             <Button type="button" className="shrink-0" disabled={running || busy} onClick={() => void run()}>
               {simId === null ? "Run" : "Run again"}
             </Button>
-            <Input placeholder="Tell Reenact what to change" aria-label="What to change" value={correction} onChange={(e) => setCorrection(e.target.value)} />
+            <Input placeholder="Drag a thing, or tell Reenact what to change" aria-label="What to change" value={correction} onChange={(e) => setCorrection(e.target.value)} />
             <Button type="submit" variant="primary" size="icon" aria-label="Send the change" disabled={!correction.trim() || running || busy}>
               <ArrowUp className="size-5" />
             </Button>
@@ -167,6 +182,7 @@ function Review() {
             <Menu
               items={[
                 { label: "Stress test", icon: FlaskConical, onSelect: () => setView("Stress test") },
+                ...(slipPath ? [{ label: "Make a step fail", icon: Zap, onSelect: () => void run(slipPath), disabled: running || busy }] : []),
                 { label: "Shuffle the scene", icon: Shuffle, onSelect: () => void shuffle(), disabled: running || busy },
                 { label: "Cinematic view", icon: Clapperboard, onSelect: () => setCinematic(!cinematic), checked: cinematic },
               ]}

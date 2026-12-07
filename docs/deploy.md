@@ -35,6 +35,9 @@ is in two places only: your password manager and one GitHub secret.
    ssh-copy-id -i reenact-deploy.pub ubuntu@SERVER
    ```
 
+   On DigitalOcean the login is `root`: add `reenact-deploy.pub` as an SSH key when you create the
+   Droplet instead, and write `root@SERVER` wherever this guide says `ubuntu@SERVER`.
+
 2. On the server, install Docker, open the firewall for SSH and the web, and make the folder:
 
    ```bash
@@ -69,7 +72,10 @@ is in two places only: your password manager and one GitHub secret.
    in the values and `:wq`. sops encrypts every value as it saves. Commit `deploy/secrets.enc.env`
    and `.sops.yaml`.
 
-5. In the GitHub repository, under Settings, Secrets and variables, Actions, add:
+5. In the GitHub repository, under Settings, Environments, make an environment named `production`
+   and limit its deployment branches to `main`. Add the two secrets there, as environment secrets,
+   so no other branch's workflow can read them. Add the two variables under Settings, Secrets and
+   variables, Actions, as repository variables:
 
    | Kind     | Name                 | Value                                              |
    | -------- | -------------------- | -------------------------------------------------- |

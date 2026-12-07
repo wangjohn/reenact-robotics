@@ -118,10 +118,22 @@ def shuffle_scene(scene_id: int) -> dict:
     return _scene_json(service.shuffle_scene(scene_id, random.randrange(1, 10**6)))
 
 
+class Move(BaseModel):
+    thing: str
+    pos: tuple[float, float]
+
+
+@app.post("/api/scenes/{scene_id}/move")
+def move_thing(scene_id: int, body: Move) -> dict:
+    """The scene with one thing moved where the teacher dragged it, saved as a new scene."""
+    return _scene_json(service.move_thing(scene_id, body.thing, body.pos))
+
+
 @app.get("/api/scenes/{scene_id}/geometry")
 def scene_geometry(scene_id: int) -> dict:
-    """What a viewer needs to draw this scene: its geoms, and which body each belongs to."""
-    return viewer.geometry(_world(scene_id).model)
+    """What a viewer needs to draw this scene: its geoms, which body each belongs to, and which bodies are things a teacher may move."""
+    world = _world(scene_id)
+    return {**viewer.geometry(world.model), "things": [t.name for t in world.scene.things]}
 
 
 @app.get("/api/scenes/{scene_id}/meshes")
@@ -177,6 +189,7 @@ class SimulationRequest(BaseModel):
     seed: int | None = None
     policy_noise: float = Field(default=0.0, ge=0, le=5)
     checks_enabled: bool = True
+    slip: str | None = None  # a learned step's path, e.g. "steps.7": it misses on every try, the first time it runs
     use_claude_recovery: bool = True
 
 
@@ -184,7 +197,7 @@ class SimulationRequest(BaseModel):
 def create_simulation(request: SimulationRequest) -> dict:
     sim_id = service.start_simulation(
         request.skill_id, request.scene_id, seed=request.seed or random.randrange(1, 10**6),
-        policy_noise=request.policy_noise, checks_enabled=request.checks_enabled,
+        policy_noise=request.policy_noise, checks_enabled=request.checks_enabled, slip=request.slip,
         recover=agent.claude_recover if request.use_claude_recovery else policy_recover,
     )
     return service.simulation_status(sim_id)
@@ -195,8 +208,8 @@ def list_simulations(skill_id: int | None = None, limit: int = 50) -> list[dict]
     with db.SessionLocal() as s:
         query = select(db.Simulation).where(db.Simulation.org == db.current_org.get()).order_by(db.Simulation.id.desc()).limit(limit)
         if skill_id is not None:
-            name = service.get(s, db.Skill, skill_id, "skill").name
-            query = query.join(db.Skill, db.Skill.id == db.Simulation.skill_id).where(db.Skill.name == name)
+            root = service.get(s, db.Skill, skill_id, "skill").root_id  # runs of every version of this skill
+            query = query.join(db.Skill, db.Skill.id == db.Simulation.skill_id).where(db.Skill.root_id == root)
         return [
             {"id": r.id, "skill_id": r.skill_id, "scene_id": r.scene_id, "kind": r.kind, "status": r.status,
              "options": r.options, "result": r.result, "n_frames": r.n_frames, "created_at": r.created_at.isoformat()}
@@ -227,7 +240,7 @@ def stop_simulation(sim_id: int) -> dict:
 @app.post("/api/simulations/{sim_id}/rerun")
 def rerun(sim_id: int) -> dict:
     """Run again from the saved starting state with the same seed and options."""
-    return service.simulation_status(service.rerun_simulation(sim_id))
+    return service.simulation_status(service.rerun_simulation(sim_id, recover=agent.claude_recover))
 
 
 class StressRequest(BaseModel):

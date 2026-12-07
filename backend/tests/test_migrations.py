@@ -57,3 +57,18 @@ def test_make_migration_writes_nothing_when_nothing_changed(capsys):
     db.new_migration("nothing changed")
     assert sorted(versions.glob("*.py")) == before
     assert "Nothing to write" in capsys.readouterr().out
+
+
+def test_versions_saved_under_one_name_become_one_skill(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'named.db'}")
+    with engine.begin() as connection:
+        command.upgrade(db._alembic(connection), "0005")  # when a skill was known by its name
+        for org, name, version in (("acme", "sort", 1), ("acme", "sort", 2), ("acme", "stack", 1), ("other", "sort", 1)):
+            connection.execute(text("insert into skills (org, name, version, description, intent, program, goals, evidence, approved, created_at) "
+                                    "values (:org, :name, :version, '', '', '{}', '[]', '{}', 0, '2026-12-01')"),
+                               {"org": org, "name": name, "version": version})
+
+    db.migrate(engine)
+
+    with engine.begin() as connection:
+        assert connection.execute(text("select id, root_id from skills order by id")).all() == [(1, 1), (2, 1), (3, 3), (4, 4)]

@@ -16,23 +16,23 @@ from pathlib import Path
 import mujoco
 
 from .look import dress
-from .scene import COLORS, SceneSpec, Thing
+from .scene import COLORS, WALL, SceneSpec, Thing
 
 MODELS_DIR = Path(os.environ.get("REENACT_MODELS_DIR", Path(__file__).resolve().parents[2] / "models"))
 UR5E = MODELS_DIR / "universal_robots_ur5e" / "ur5e.xml"
 
 TCP_OFFSET = 0.14  # flange to the point between the fingertips
 FINGER_OPEN = 0.03
-WALL = 0.004  # wall and floor thickness of bins and cups
 THING_GROUP = 1  # geom group of the table and things; rays that look for a surface only see this group
 
 BOX, CYLINDER = mujoco.mjtGeom.mjGEOM_BOX, mujoco.mjtGeom.mjGEOM_CYLINDER
 
 
-def _add_thing(spec: mujoco.MjSpec, t: Thing) -> None:
+def _add_thing(spec: mujoco.MjSpec, t: Thing, base: float) -> None:
     sx, sy, sz = t.size
     half_yaw = math.radians(t.yaw) / 2
-    body = spec.worldbody.add_body(name=t.name, pos=[*t.pos, sz / 2], quat=[math.cos(half_yaw), 0, 0, math.sin(half_yaw)])
+    # A thing resting on another starts a hair above it and settles, rather than starting inside it.
+    body = spec.worldbody.add_body(name=t.name, pos=[*t.pos, base + sz / 2 + (0.001 if base else 0)], quat=[math.cos(half_yaw), 0, 0, math.sin(half_yaw)])
     # Fixed things also stop the gripper (conaffinity 3). Movable things do not (conaffinity 1).
     common = {"rgba": [*COLORS[t.color], 1], "group": THING_GROUP, "conaffinity": 3 if t.fixed else 1,
               "friction": [1.0, 0.01, 0.001], "density": 400}
@@ -105,6 +105,6 @@ def _compile(scene_json: str) -> mujoco.MjModel:
             body.name = f"robot/{body.name}"
 
     for thing in scene.things:
-        _add_thing(spec, thing)
+        _add_thing(spec, thing, scene.base(thing))
     dress(spec, table="table/top")
     return spec.compile()
