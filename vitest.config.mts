@@ -18,6 +18,7 @@ export default defineConfig({
         "lib/describe.ts": { lines: 100, branches: 90 }, // the words shown for steps and run events
         "lib/progress.ts": { lines: 100, branches: 90 }, // what the progress page says is happening
         "lib/playback.ts": { lines: 100, branches: 90 }, // how a recorded session plays back
+        "lib/welcomeClip.ts": { lines: 100, branches: 100 }, // how the homepage robot keeps pace with its clip
       },
     },
   },
