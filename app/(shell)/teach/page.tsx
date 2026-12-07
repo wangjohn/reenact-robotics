@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, FileText, Film, Play, Plus, Upload, X } from "lucide-react";
+import { ArrowUp, FileText, Film, LoaderCircle, Play, Plus, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -108,11 +108,12 @@ export default function ShowPage() {
           </label>
         )}
 
-        <div className="flex items-end gap-2 rounded-control border border-line py-1.5 pr-1.5 pl-3.5 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
+        {/* One box, like a chat composer: the instruction on top, its choices and the send arrow under it. */}
+        <div className="flex flex-col rounded-card border border-line focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
           <textarea
             aria-label="What should it do?"
-            rows={1}
-            placeholder="What should it do?"
+            rows={2}
+            placeholder="What should the robot do?"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             onKeyDown={(e) => {
@@ -121,47 +122,40 @@ export default function ShowPage() {
                 void teach();
               }
             }}
-            className="field-sizing-content max-h-40 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-base placeholder:text-muted/70 focus:outline-none sm:text-sm"
+            className="field-sizing-content max-h-60 min-h-[calc(2lh+1rem)] resize-none bg-transparent px-4 pt-3.5 pb-0.5 text-base placeholder:text-muted/70 focus:outline-none sm:text-sm"
           />
-          <Button variant="primary" size="icon" aria-label="Teach" disabled={!ready} onClick={() => void teach()}>
-            <ArrowUp className="size-5" />
-          </Button>
-        </div>
-
-        <div className="flex items-center gap-1 sm:gap-2">
-          {protocol ? (
-            <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-control bg-ground pr-1 pl-3 text-sm font-medium">
-              <FileText className="size-4 text-primary" />
-              <span className="max-w-24 truncate sm:max-w-40">{protocol.name}</span>
-              <button type="button" aria-label="Remove the steps" onClick={() => setProtocol(null)} className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-white hover:text-ink">
-                <X className="size-3.5" />
-              </button>
-            </span>
-          ) : (
-            <label className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2 text-sm font-medium text-muted hover:bg-ground sm:px-3 hover:text-ink">
-              <Plus className="size-4" />
-              <span className="sm:hidden">Steps</span>
-              <span className="max-sm:hidden">Add written steps</span>
-              <input type="file" accept=".txt,.md,text/*" className="sr-only" onChange={(e) => onFiles(e.target.files)} />
+          <div className="flex items-center gap-1 p-1.5 sm:p-2">
+            {protocol ? (
+              <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-control bg-ground pr-1 pl-3 text-sm font-medium">
+                <FileText className="size-4 text-primary" />
+                <span className="max-w-24 truncate sm:max-w-40">{protocol.name}</span>
+                <button type="button" aria-label="Remove the steps" onClick={() => setProtocol(null)} className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-white hover:text-ink">
+                  <X className="size-3.5" />
+                </button>
+              </span>
+            ) : (
+              <label title="Add written steps" className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-sm font-medium text-muted hover:bg-ground hover:text-ink">
+                <Plus className="size-4" />
+                <span className="max-sm:sr-only">Add written steps</span>
+                <input type="file" accept=".txt,.md,text/*" className="sr-only" onChange={(e) => onFiles(e.target.files)} />
+              </label>
+            )}
+            {/* On a phone only the choice shows, so the row fits beside the send arrow. */}
+            <label className="flex min-w-0 items-center text-sm font-medium text-muted">
+              <span className="pl-2 max-sm:sr-only">Scene:</span>
+              <Select small className="min-w-0 border-transparent px-2 font-medium text-muted hover:bg-ground hover:text-ink max-sm:pr-7" value={sceneId ?? ""} onChange={(e) => setSceneId(Number(e.target.value) || null)}>
+                <option value="">From video</option>
+                {(scenes.data ?? []).map((scene) => (
+                  <option key={scene.id} value={scene.id}>
+                    {scene.name}
+                  </option>
+                ))}
+              </Select>
             </label>
-          )}
-          <Select
-            small
-            aria-label="Scene"
-            className="min-w-0 border-transparent max-sm:flex-1 px-2 font-medium sm:px-3 text-muted hover:bg-ground hover:text-ink"
-            value={sceneId ?? ""}
-            onChange={(e) => setSceneId(Number(e.target.value) || null)}
-          >
-            <option value="">Scene: From video</option>
-            {(scenes.data ?? []).map((scene) => (
-              <option key={scene.id} value={scene.id}>
-                Scene: {scene.name}
-              </option>
-            ))}
-          </Select>
-          <span className="ml-auto text-xs text-muted max-sm:hidden">
-            {busy ? "Starting…" : ready ? "Reenact asks if anything is unclear." : "Add a video or say what to do to start."}
-          </span>
+            <Button variant="primary" size="icon" className="ml-auto" aria-label="Teach" disabled={!ready} onClick={() => void teach()}>
+              {busy ? <LoaderCircle className="size-5 animate-spin" /> : <ArrowUp className="size-5" />}
+            </Button>
+          </div>
         </div>
         {error && <Note>{error}</Note>}
       </Card>
