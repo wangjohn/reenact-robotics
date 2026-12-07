@@ -1,7 +1,7 @@
 """What ships with the app so anyone can see Reenact work without filming: example videos and recorded sessions."""
 
 import pytest
-from test_sessions import claude, say, wait_until  # noqa: F401 - claude is a fixture
+from test_sessions import say, wait_until
 
 from reenact import db, examples
 
@@ -26,7 +26,7 @@ def test_a_recorded_session_is_there_to_watch_with_its_runs_and_pictures(client)
     assert client.get("/api/examples").json()["recordings"] == listed["recordings"]
 
 
-def test_teaching_from_an_example_video_uses_that_video(client, claude):  # noqa: F811
+def test_teaching_from_an_example_video_uses_that_video(client, claude):
     claude(say("Nothing to learn here."))
     video = client.get("/api/examples").json()["videos"][0]
     assert client.get(f"/api/examples/videos/{video['name']}").headers["content-type"] == "video/mp4"
