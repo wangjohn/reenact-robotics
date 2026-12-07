@@ -76,6 +76,7 @@ class ToolError(Exception):
 
 
 class _Match(BaseModel):
+    shows_table: bool  # false when a video frame shows no table to judge: a title, credits, a black frame
     matches: bool
     differences: str
 
@@ -111,6 +112,7 @@ class AgentSession:
         self.dir.mkdir(parents=True, exist_ok=True)
         self.skill_scene: int | None = state.get("skill_scene")  # the scene the current skill was saved for
         self.video_checks: dict[str, dict] = state.get("video_checks", {})  # "start" and "end": whether the simulation matched the video there
+        self.video_times: dict[str, float] = state.get("video_times", {})  # "start" and "end": the moments Claude chose to be checked against
         self.images = state.get("images", 0)
         self.notes_read = 0  # how much of the inbox this step has used; the checkpoint clears that much
         self.answer_read = False
@@ -175,42 +177,49 @@ class AgentSession:
 
     def check_against_video(self, moment: str, world: World, views: list, before: World | None = None) -> tuple[list[dict], dict]:
         """Has a second Claude, which sees only the pictures, judge the simulation against the video. At the "start" it judges
-        whether the scene is arranged as the video's first frame. At the "end" of a run it judges the change: whether the run
-        moved the same things to the same places as the video did between its first and last frames, and nothing else. How
-        and in what order the person got there is left out, so slips along the way and the order of the moves do not count.
+        whether the scene is arranged as the video shows the table before the task. At the "end" of a run it judges the change:
+        whether the run moved the same things to the same places as the video did between its start and its end, and nothing
+        else. How and in what order the person got there is left out, so slips and the order of the moves do not count.
+        The start and end are the moments Claude chose (video_times), else the first and last frames. A frame that does not
+        show the table (a title, credits, a black frame) is never a fail: no check is made and Claude is asked for a better moment.
         Returns (content for Claude, what to add to the log line)."""
         self.video_checks.pop(moment, None)
         if not self.video or not views:
             return [], {}
-        which = "first" if moment == "start" else "last"
         try:
-            _, frame = frames.frame_at(self.video, 0 if moment == "start" else float("inf"))
+            t_start, first = frames.frame_at(self.video, self.video_times.get("start", 0))
+            t, frame = (t_start, first) if moment == "start" else frames.frame_at(self.video, self.video_times.get("end", float("inf")))
             if moment == "start":
                 system, content = MATCH_SYSTEM, [_text({"things": world.describe()}), _text("The simulation, from the front and from above:"),
-                                                 *map(_image, views), _text("The first frame of the video:"), _image(frame)]
+                                                 *map(_image, views), _text("The video before the task:"), _image(frame)]
             else:
-                _, first = frames.frame_at(self.video, 0)
                 system, content = CHANGE_SYSTEM, [
                     _text({"things before the run": before.describe(), "things after the run": world.describe()}),
                     _text("The simulation before the run, from the front and from above:"), *map(_image, self.views(before)),
-                    _text("The video's first frame:"), _image(first),
+                    _text("The video before the task:"), _image(first),
                     _text("The simulation after the run, from the front and from above:"), *map(_image, views),
-                    _text("The video's last frame:"), _image(frame)]
+                    _text("The video after the task:"), _image(frame)]
             spend.check(spend.GRACE)
             response = client().messages.parse(model=MODEL, max_tokens=4000, system=system, output_config={"effort": "low"},
                                                output_format=_Match, messages=[{"role": "user", "content": content}])
             spend.record(response, self.id)
-            check = self.video_checks[moment] = response.parsed_output.model_dump()
+            check = response.parsed_output.model_dump()
         except Exception:  # noqa: BLE001 - the check is a second opinion; teaching goes on without it
             return [], {}
+        if not check.pop("shows_table"):
+            tool = "build_scene" if moment == "start" else "run_simulation"
+            when = "before the task starts" if moment == "start" else "once the task is done"
+            return [_text(f"The video at {t:.1f} s and {t_start:.1f} s, which a separate check used:"), _image(frame), *([] if moment == "start" else [_image(first)]),
+                    _text(f"It could not compare them with the simulation: {check['differences']}\nNo check was made. Look at the overview of the video and "
+                          f"call {tool} again with video_time_s set to a moment that clearly shows the table {when}.")], {}
+        self.video_checks[moment] = check
         if moment == "start":
-            verdict = "matches the video's first frame" if check["matches"] else f"does not match the video's first frame:\n{check['differences']}"
+            verdict = "matches the video before the task" if check["matches"] else f"does not match the video before the task:\n{check['differences']}"
         else:
-            verdict = ("made the same change as the video, from its first frame to its last" if check["matches"]
-                       else f"did not make the same change as the video, from its first frame to its last:\n{check['differences']}")
+            verdict = ("made the same change as the video" if check["matches"] else f"did not make the same change as the video:\n{check['differences']}")
         # The page shows the video's frame beside the simulation's picture.
-        return [_text(f"The video's {which} frame:"), _image(frame), _text(f"A separate check found that the simulation {verdict}")], \
-            {"check": {**check, "moment": moment, "frame": self.save_image(frame)}}
+        return [_text(f"The video at {t:.1f} s:"), _image(frame), _text(f"A separate check found that the simulation {verdict}")], \
+            {"check": {**check, "moment": moment, "t": round(t, 1), "frame": self.save_image(frame)}}
 
     # --- tools -------------------------------------------------------------------
 
@@ -277,6 +286,8 @@ class AgentSession:
         self._update(scene_id=self.scene_id)
         views = self.views(world)
         self.video_checks = {}  # the old scene's checks say nothing about this one
+        if args.get("video_time_s") is not None:
+            self.video_times["start"] = float(args["video_time_s"])
         check, checked = self.check_against_video("start", world, views)
         again = " The skill was written for the old scene: call write_skill again." if self.skill_id else ""
         content = [_text(f"Built.{again} The scene from the front and from above:"), *map(_image, views), *check]
@@ -328,6 +339,8 @@ class AgentSession:
             raise ToolError("There is no skill yet. Call write_skill first.")
         if self.skill_scene != self.scene_id:
             raise ToolError("The skill has not been saved for the current scene. Call write_skill first.")
+        if args.get("video_time_s") is not None:
+            self.video_times["end"] = float(args["video_time_s"])
         sim_id = service.start_simulation(self.skill_id, self.scene_id, kind="verification", seed=7)
         self.update_log(self.entry, simulation_id=sim_id)  # so the page can show the run while it happens
         service.wait_for_simulation(sim_id)
@@ -492,7 +505,7 @@ class AgentSession:
         transcript = keep(messages)
         with self.row() as row:
             row.transcript = transcript
-            row.state = {"skill_scene": self.skill_scene, "video_checks": self.video_checks, "images": self.images, "n_log": len(row.log)}
+            row.state = {"skill_scene": self.skill_scene, "video_checks": self.video_checks, "video_times": self.video_times, "images": self.images, "n_log": len(row.log)}
             # What this step read from the teacher is now part of the conversation, so it can leave the inbox.
             inbox = {**row.inbox, "notes": row.inbox.get("notes", [])[self.notes_read:]}
             if self.answer_read:

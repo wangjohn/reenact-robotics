@@ -73,7 +73,7 @@ export function EvidencePanel({ skill }: { skill: Skill }) {
                   <li key={moment} className="flex items-baseline gap-2">
                     <Tag kind={check.matches ? "motion" : "fail"}>{check.matches ? "Pass" : "Fail"}</Tag>
                     <span>
-                      {moment === "start" ? "Starting scene and the first frame" : "What the run changed and what your video changed"}
+                      {moment === "start" ? "Starting scene and the start of your video" : "What the run changed and what your video changed"}
                       {!check.matches && <span className="block whitespace-pre-wrap text-muted">{check.differences}</span>}
                     </span>
                   </li>

@@ -122,6 +122,7 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
         Reply(content=[Block(type="tool_use", id="4", name="build_scene", input=scene)]),
         Reply(content=[Block(type="tool_use", id="5", name="write_skill", input=skill)]),
         Reply(content=[Block(type="tool_use", id="6", name="run_simulation")]),
+        Reply(content=[Block(type="tool_use", id="7", name="run_simulation", input={"video_time_s": 3.0})]),
         Reply(content=[Block(type="text", text="It works.")], stop_reason="end_turn"),
     ]
     seen = []
@@ -132,13 +133,14 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
 
     checks = []
 
-    def parse(**request):  # the separate check against the video: unreachable at first, then the scene is off, then the end state is right
-        checks.append(request)
+    def parse(**request):  # the separate check against the video: unreachable at first, then the scene is off,
+        checks.append(request)  # then the video ends on credits, then the run made the change the video shows
         if len(checks) == 1:
             raise ConnectionError
-        start = request["system"] == loop.MATCH_SYSTEM
-        return SimpleNamespace(parsed_output=loop._Match(matches=not start, differences="plate is further left" if start else "None"),
-                               model="scripted", usage=Block(type="usage"))
+        start, credits = request["system"] == loop.MATCH_SYSTEM, len(checks) == 3
+        match = loop._Match(shows_table=not credits, matches=not start and not credits,
+                            differences="plate is further left" if start else "Credits on a black screen" if credits else "None")
+        return SimpleNamespace(parsed_output=match, model="scripted", usage=Block(type="usage"))
 
     monkeypatch.setattr(loop, "client", lambda: SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)),
                                                                 messages=SimpleNamespace(parse=parse)))
@@ -156,15 +158,18 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
     evidence = client.get(f"/api/skills/{state['skill_id']}").json()["evidence"]
     assert state["scene_id"] and evidence["verdict"] == "It works."
     assert evidence["video_checks"] == {"start": {"matches": False, "differences": "plate is further left"}, "end": {"matches": True, "differences": "None"}}
-    assert "first frame:\nplate is further left" in seen[4]["content"][0]["content"][-1]["text"]  # Claude is told, so it can fix the scene
-    # After the run, the change is judged: the simulation before and after it beside the video's first and last frames.
-    [change] = [r for r in checks if r["system"] == loop.CHANGE_SYSTEM]
+    assert "before the task:\nplate is further left" in seen[4]["content"][0]["content"][-1]["text"]  # Claude is told, so it can fix the scene
+    # The video ended on credits, so nothing was judged there: Claude is asked for a moment that shows the table.
+    told = seen[6]["content"][0]["content"][-1]["text"]
+    assert "Credits on a black screen\nNo check was made" in told and "video_time_s" in told
+    # After the run, the change is judged: the simulation before and after it beside the video before and after the task.
+    change = checks[-1]
     things = json.loads(change["messages"][0]["content"][0]["text"])
     cube = {when: next(t["position"] for t in things[f"things {when} the run"] if t["name"] == "cube") for when in ("before", "after")}
     assert cube["before"][:2] == [0.1, 0.4] and abs(cube["after"][0] + 0.15) < 0.03
     assert [b["text"] for b in change["messages"][0]["content"] if b["type"] == "text"][1:] == [
-        "The simulation before the run, from the front and from above:", "The video's first frame:",
-        "The simulation after the run, from the front and from above:", "The video's last frame:"]
+        "The simulation before the run, from the front and from above:", "The video before the task:",
+        "The simulation after the run, from the front and from above:", "The video after the task:"]
     assert sum(b["type"] == "image" for b in change["messages"][0]["content"]) == 6
     assert any("Note from the teacher: The plate is further left." in str(message) for message in seen)
     assert seen[2]["content"][0]["is_error"] and "ghost" in str(seen[2])  # the bad skill came back as an error to fix
@@ -173,7 +178,9 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
     # What the progress page draws from: the check beside each scene and run, the run to replay, and how long it all took.
     assert "check" not in first_build and second_build["detail"] == "2 things"
     assert second_build["check"].items() >= {"moment": "start", "matches": False, "differences": "plate is further left"}.items()
-    run = tools[-1]
+    credits_run, run = tools[-2:]
+    assert "check" not in credits_run  # not a fail: there was nothing to judge
+    assert 2.9 <= run["check"]["t"] <= 3.2  # the moment Claude chose, not the last frame
     assert run["detail"] == "1 of 1 goals met" and run["passed"] and run["check"]["matches"]
     assert client.get(f"/api/simulations/{run['simulation_id']}").json()["kind"] == "verification"
     assert client.get(f"/api/sessions/{session['id']}/images/{run['check']['frame']}").status_code == 200

@@ -72,9 +72,9 @@ const ENDED: Record<Exclude<TeachingSession["status"], "working">, string> = {
 };
 
 const isTool = (e: LogEntry, tool: string, status = "ok") => e.kind === "tool" && e.tool === tool && e.status === status;
-/** What a check says, passed or failed: the scene against the first frame, or what a run changed against what the video changed. */
+/** What a check says, passed or failed: the scene against the video before the task, or what a run changed against what the video changed. */
 const CHECKED = {
-  start: { matches: "Matches your first frame.", differs: "Does not match your first frame." },
+  start: { matches: "Matches the start of your video.", differs: "Does not match the start of your video." },
   end: { matches: "Matches the change in your video.", differs: "Does not match the change in your video." },
 };
 
@@ -141,7 +141,7 @@ export function progress(session: TeachingSession): Progress {
 
   const summaries = [
     session.keyframes.length ? `${session.keyframes.length} frames from your video.` : "",
-    [lastBuild?.detail && `${title(lastBuild.detail)}.`, checks.start === "matches" && "Matches your first frame."].filter(Boolean).join(" "),
+    [lastBuild?.detail && `${title(lastBuild.detail)}.`, checks.start === "matches" && CHECKED.start.matches].filter(Boolean).join(" "),
     writes.length ? `${lines(writes.at(-1)!)[0].detail}.` : "",
     [runs.length && `${runs.length} ${runs.length === 1 ? "run" : "runs"}.`, checks.end === "matches" && CHECKED.end.matches].filter(Boolean).join(" "),
   ];

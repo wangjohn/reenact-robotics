@@ -194,7 +194,7 @@ function Action({ icon: Icon, label, pressed, onClick }: { icon: typeof Play; la
 }
 
 const CHECK_WORDS: Record<"start" | "end", Record<CheckState, string>> = {
-  start: { matches: "matches your first frame", differs: "does not match your first frame yet", checking: "checking your first frame", waiting: "checked when the scene is built" },
+  start: { matches: "matches the start of your video", differs: "does not match the start of your video yet", checking: "checking the start of your video", waiting: "checked when the scene is built" },
   end: { matches: "matches the change in your video", differs: "does not match the change in your video yet", checking: "checked when this run ends", waiting: "checked after a test run" },
 };
 

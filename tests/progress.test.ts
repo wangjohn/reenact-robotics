@@ -35,7 +35,7 @@ describe("progress", () => {
     expect(view.live).toBe("It passed its last test run: 3 of 3 goals met.");
     expect(view.stages.map((s) => [s.name, s.state, s.summary, s.seconds])).toEqual([
       ["Watch the video", "done", "8 frames from your video.", 14],
-      ["Build the scene", "done", "5 things. Matches your first frame.", 21],
+      ["Build the scene", "done", "5 things. Matches the start of your video.", 21],
       ["Write the skill", "done", "Stack blocks, version 2.", 18],
       ["Test in simulation", "done", "2 runs. Matches the change in your video.", 31],
     ]);
@@ -54,7 +54,7 @@ describe("progress", () => {
     // The overview sheet of the whole video can be opened from its line.
     expect(view.stages[0].lines[0]).toMatchObject({ label: "Picked 8 frames", picture: "overview.jpg" });
     expect(view.stages[3].lines[0].run).toBe(11);
-    expect(view.stages[1].lines[0]).toMatchObject({ detail: "5 things. Does not match your first frame. The pad is too far right.", compare: { frame: "f.jpg", image: "a.jpg" } });
+    expect(view.stages[1].lines[0]).toMatchObject({ detail: "5 things. Does not match the start of your video. The pad is too far right.", compare: { frame: "f.jpg", image: "a.jpg" } });
     expect(view.stages[3].lines.at(-2)?.detail).toBe("3 of 3 goals met. Matches the change in your video.");
   });
 

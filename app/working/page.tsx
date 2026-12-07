@@ -140,7 +140,7 @@ function Working() {
             </CardHeader>
             <div className="flex-1 overflow-y-auto p-4">
               <div className="grid gap-4 sm:grid-cols-2">
-                {[{ name: compare.frame, caption: `Your video, ${compare.moment === "start" ? "first" : "last"} frame` }, { name: compare.image, caption: "The simulation" }].map(
+                {[{ name: compare.frame, caption: compare.t === undefined ? `Your video, ${compare.moment === "start" ? "first" : "last"} frame` : `Your video at ${compare.t.toFixed(1)} s` }, { name: compare.image, caption: "The simulation" }].map(
                   ({ name, caption }) =>
                     name && (
                       <figure key={caption}>
