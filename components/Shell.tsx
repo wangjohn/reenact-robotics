@@ -56,7 +56,7 @@ export function Shell({ children }: { children: ReactNode }) {
                   href={href}
                   aria-current={path === href ? "page" : undefined}
                   onClick={() => setMenu(null)}
-                  className={`flex h-11 items-center gap-3 rounded-control px-3 text-sm font-medium ${path === href ? "bg-primary-soft text-primary-ink" : "text-ink hover:bg-ground"}`}
+                  className={`flex h-10 items-center gap-3 rounded-control px-3 text-sm font-medium ${path === href ? "bg-primary-soft text-primary-ink" : "text-ink hover:bg-ground"}`}
                 >
                   <Icon className="size-5 shrink-0" />
                   {name}
@@ -69,7 +69,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <aside
         className={`sticky top-0 flex h-dvh w-56 shrink-0 flex-col gap-4 overflow-hidden border-r border-line bg-white p-3 ease-out in-data-[sidebar=closed]:w-17 max-sm:hidden ${moved ? "transition-[width] duration-200" : ""}`}
       >
-        <div className="flex h-11 items-center justify-between gap-2">
+        <div className="flex h-10 items-center justify-between gap-2">
           <Link href="/" className="in-data-[sidebar=closed]:hidden">
             <Logo />
           </Link>
@@ -86,7 +86,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 href={href}
                 title={name}
                 aria-current={current ? "page" : undefined}
-                className={`flex h-11 items-center gap-3 rounded-control px-3 text-sm font-medium whitespace-nowrap transition-colors ${current ? "bg-primary-soft text-primary-ink" : "text-muted hover:bg-ground hover:text-ink"}`}
+                className={`flex h-10 items-center gap-3 rounded-control px-3 text-sm font-medium whitespace-nowrap transition-colors ${current ? "bg-primary-soft text-primary-ink" : "text-muted hover:bg-ground hover:text-ink"}`}
               >
                 <Icon className="size-5 shrink-0" />
                 <span className="transition-opacity duration-200 in-data-[sidebar=closed]:opacity-0">{name}</span>

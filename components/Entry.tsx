@@ -6,7 +6,7 @@ import { Logo } from "./ui";
 export function Entry({ title, line, children }: { title: string; line?: string; children: ReactNode }) {
   return (
     <main className="flex min-h-dvh flex-col bg-studio px-5 py-4 sm:px-12 sm:py-7">
-      <header className="flex h-11 items-center">
+      <header className="flex h-10 items-center">
         <Link href="/">
           <Logo />
         </Link>
