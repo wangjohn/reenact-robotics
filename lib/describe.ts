@@ -1,5 +1,5 @@
 /** Plain words for program steps and run events. Code is one tap away, not the first thing shown. */
-import type { Program, RunEvent, Skill, Step } from "./api";
+import type { Program, RunEvent, Scene, Skill, Step } from "./api";
 
 export type StepKind = "motion" | "learned" | "sensing";
 
@@ -13,6 +13,17 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A stored name in plain words: "pen-to-tray" is shown as "Pen to tray". */
 export const title = (name: string) => capital(words(name));
+
+/** A thing the teacher dragged on the table, in meters (x to the robot's right, y away from it). */
+export type Move = { thing: string; from: [number, number]; to: [number, number] };
+
+const at = ([x, y]: [number, number]) => `x ${x.toFixed(2)} m, y ${y.toFixed(2)} m`;
+
+/** What a drag tells Reenact, in words a person can read and Claude can act on. `scene` is the scene as moved, which says what it landed on. */
+export function moveNote(m: Move, scene: Scene): string {
+  const on = scene.spec.things.find((t) => t.name === m.thing)?.on;
+  return `I moved the ${words(m.thing)} ${on ? `onto the ${words(on)}, at` : "to"} ${at(m.to)} (it was at ${at(m.from)}).`;
+}
 
 /** The word shown for each kind of step. */
 export const opLabel: Record<Step["op"], string> = { pick: "Pick", place: "Place", branch: "Check" };

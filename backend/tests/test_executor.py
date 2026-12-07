@@ -201,3 +201,22 @@ def test_scenes_and_skills_saved_with_the_old_spelling_still_work():
     old = Thing.model_validate({"name": "a", "size": [0.03, 0.03, 0.03], "pos": [0, 0.4], "colour": "grey"})
     assert old.color == "gray"
     assert evaluate("item.colour == red", SORT_SCENE, "block_1")
+
+
+def test_a_thing_can_start_on_another_and_stays_with_it_when_shuffled():
+    things = [t.model_dump() for t in SORT_SCENE.things]
+    things[1] |= {"pos": things[0]["pos"], "on": things[0]["name"]}
+    stacked = SceneSpec(things=things)
+    world = World(stacked)
+    assert world.position(things[1]["name"])[2] > world.position(things[0]["name"])[2] + 0.025
+    shuffled = stacked.shuffled(3)
+    assert shuffled.thing(things[1]["name"]).pos == shuffled.thing(things[0]["name"]).pos
+
+    for change, words in (({"on": "nothing"}, "must name another thing"), ({"on": things[2]["name"]}, "must be over"),
+                          ({"on": things[1]["name"]}, "must name another thing")):
+        with pytest.raises(ValidationError, match=words):
+            SceneSpec(things=[things[0], {**things[1], **change}, *things[2:]])
+    with pytest.raises(ValidationError, match="in a loop"):
+        SceneSpec(things=[{**things[0], "on": things[1]["name"]}, *things[1:]])
+    with pytest.raises(ValidationError, match="fixed thing stands on the table"):
+        SceneSpec(things=[*things[:-1], {**things[-1], "on": things[0]["name"]}])

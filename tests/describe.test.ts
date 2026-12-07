@@ -1,7 +1,7 @@
 /** The plain words shown for program steps and run events. */
 import { expect, test } from "vitest";
 import type { RunEvent, Skill } from "@/lib/api";
-import { describeEvent, describeStep, isExample, lastLearnedPath, recoveryStory, statusLine, stepKind, title } from "@/lib/describe";
+import { describeEvent, describeStep, isExample, lastLearnedPath, moveNote, recoveryStory, statusLine, stepKind, title } from "@/lib/describe";
 
 const event = (type: RunEvent["type"], more: Partial<RunEvent> = {}): RunEvent => ({ type, frame: 0, ...more });
 
@@ -63,6 +63,13 @@ test("a skill taught here is yours; a hand-written or recorded one is an example
   expect(isExample(skill(null))).toBe(true);
   expect(isExample(skill(7, true))).toBe(true);
   expect(isExample(skill(7))).toBe(false);
+});
+
+test("a dragged thing becomes a note that says where it went and where it was", () => {
+  const scene = (on: string | null) => ({ id: 2, name: "Blocks", spec: { things: [{ name: "red_block", on }, { name: "blue_block" }] } });
+  const move = { thing: "red_block", from: [0.05, 0.5], to: [0.1234, 0.451] } as const satisfies Parameters<typeof moveNote>[0];
+  expect(moveNote(move, scene(null))).toBe("I moved the red block to x 0.12 m, y 0.45 m (it was at x 0.05 m, y 0.50 m).");
+  expect(moveNote(move, scene("blue_block"))).toBe("I moved the red block onto the blue block, at x 0.12 m, y 0.45 m (it was at x 0.05 m, y 0.50 m).");
 });
 
 test("the slip goes on the last learned step, wherever it sits", () => {

@@ -35,7 +35,7 @@ export type Skill = {
 };
 
 export type Goal = { object: string; on: string; offset?: [number, number]; met?: boolean };
-export type Scene = { id: number; name: string; spec: { things: { name: string }[] } };
+export type Scene = { id: number; name: string; spec: { things: { name: string; on?: string | null }[] } };
 
 export type RunEvent = {
   type: "item_start" | "step_start" | "step_ok" | "step_failed" | "escalate" | "recovery" | "item_done" | "item_skipped" | "stopped" | "completed";
@@ -121,6 +121,9 @@ export type SceneGeom = {
 };
 export type SceneGeometry = {
   n_bodies: number;
+  bodies: string[];
+  /** The bodies that are things on the table, which a teacher may drag. */
+  things?: string[];
   geoms: SceneGeom[];
   meshes: { vert_start: number; vert_count: number; face_start: number; face_count: number }[];
   n_verts: number;
@@ -165,6 +168,7 @@ const floats = (path: string) => request(path).then(async (r) => new Float32Arra
 export const api = {
   scenes: () => json<Scene[]>("/scenes"),
   shuffleScene: (id: number) => post<Scene>(`/scenes/${id}/shuffle`),
+  moveThing: (id: number, thing: string, pos: [number, number]) => post<Scene>(`/scenes/${id}/move`, { thing, pos }),
   geometry: (id: number) => json<SceneGeometry>(`/scenes/${id}/geometry`),
   meshes: (id: number) => request(`/scenes/${id}/meshes`).then((r) => r.arrayBuffer()),
   scenePose: (id: number) => floats(`/scenes/${id}/pose`),

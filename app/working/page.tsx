@@ -9,7 +9,7 @@ import { CheckLine, ProgressRail } from "@/components/ProgressRail";
 import { QuestionCard } from "@/components/QuestionCard";
 import { BackCard, Button, Card, CardHeader, Input, Logo, Note } from "@/components/ui";
 import { api, type TeachingSession } from "@/lib/api";
-import { statusLine, title } from "@/lib/describe";
+import { moveNote, statusLine, title, type Move } from "@/lib/describe";
 import { useLoad, usePlayback } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
 import { progress, type Compare, type Line } from "@/lib/progress";
@@ -64,8 +64,11 @@ function Working() {
 
   const view = session && progress(session);
   // The stage shows the run being replayed, else the newest test run, live while it is going.
-  const player = useSimulationPlayer(replay?.run ?? view?.run ?? null, session?.scene_id ?? null);
-  const sceneId = player.simulation?.scene_id ?? session?.scene_id ?? null;
+  // After a drag the stage shows the scene as moved, until Reenact builds its own from the note.
+  const [moved, setMoved] = useState<{ from: number; id: number } | null>(null);
+  const restScene = moved && moved.from === session?.scene_id ? moved.id : (session?.scene_id ?? null);
+  const player = useSimulationPlayer(replay?.run ?? view?.run ?? null, restScene);
+  const sceneId = player.simulation?.scene_id ?? restScene;
   const skill = useLoad(() => (session?.skill_id ? api.skill(session.skill_id) : Promise.resolve(null)), [session?.skill_id]);
   const asking = session?.status === "working" && session.question;
   const live = session?.status === "working" && !playback.playing;
@@ -95,12 +98,26 @@ function Working() {
   const act = (work: Promise<unknown>) => void work.catch((e: Error) => setError(e.message));
   const status = statusLine(player.events).replace(/^Ready$/, ""); // nothing has happened in the run yet
   const picture = (name: string) => api.sessionImage(session.id, name);
+  // While the built scene is at rest, a thing dragged on it goes to Reenact as a note, the same as a typed one.
+  // The backend checks the spot (and saves it as a scene), so a drop off the table or onto another thing goes back.
+  const move = async (m: Move) => {
+    try {
+      const next = await api.moveThing(sceneId!, m.thing, m.to);
+      await api.note(session.id, moveNote(m, next));
+      setMoved({ from: session.scene_id!, id: next.id });
+      setError(null);
+      return true;
+    } catch (e) {
+      setError((e as Error).message);
+      return false;
+    }
+  };
 
   return (
     <main className="flex min-h-dvh flex-col gap-4 p-4 lg:h-dvh lg:flex-row lg:gap-6 lg:p-6">
       <section ref={stage} className="relative h-[45dvh] shrink-0 overflow-hidden rounded-card border border-line bg-white lg:h-auto lg:flex-1" data-testid="stage">
         {sceneId ? (
-          <BenchView sceneId={sceneId} poses={player.poses} cinematic={false} />
+          <BenchView sceneId={sceneId} poses={player.poses} cinematic={false} onMove={live && !replay && !view.run ? move : undefined} />
         ) : (
           !session.has_video && <p className="grid h-full place-items-center text-sm text-muted">The scene appears here once it is built.</p>
         )}
@@ -205,7 +222,7 @@ function Working() {
                   if (note.trim()) act(api.note(session.id, note).then(() => setNote("")));
                 }}
               >
-                <Input placeholder={sceneId ? "Tell Reenact what to change" : "Add anything the video does not show"} value={note} onChange={(e) => setNote(e.target.value)} />
+                <Input placeholder={sceneId ? (view.run ? "Tell Reenact what to change" : "Drag a thing, or tell Reenact what to change") : "Add anything the video does not show"} value={note} onChange={(e) => setNote(e.target.value)} />
                 <Button type="submit" variant="primary" size="icon" aria-label="Send" disabled={!note.trim()}>
                   <ArrowUp className="size-5" />
                 </Button>

@@ -1,12 +1,13 @@
 "use client";
 
 import { OrbitControls, PerformanceMonitor } from "@react-three/drei";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Clapperboard } from "lucide-react";
 import { lazy, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { api, type SceneGeom, type SceneGeometry } from "@/lib/api";
+import type { Move } from "@/lib/describe";
 import { Box, Lens, Lighting, Surface } from "./look";
 import { Button } from "./ui";
 
@@ -86,14 +87,38 @@ function Geom({ geom, geometries }: { geom: SceneGeom; geometries: THREE.BufferG
   );
 }
 
-/** Moves each body to the pose in `poses` (7 floats per body: position, then quaternion w x y z). */
-function Bodies({ loaded, poses }: { loaded: Loaded; poses: RefObject<Float32Array | null> }) {
+/** Where a dragged thing may go: the table's top, in meters (the same limits the backend checks). */
+const TABLE = { x: [-0.55, 0.55], y: [0.2, 0.75] } as const;
+const LIFT = 0.04;
+const clamp = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, v));
+
+/** Tells the page where a thing was dragged. Resolves false if it cannot go there, and the thing goes back. */
+export type OnMove = (move: Move) => Promise<boolean>;
+
+/**
+ * Moves each body to the pose in `poses` (7 floats per body: position, then quaternion w x y z).
+ * With `onMove`, a thing can be dragged across the table, onto another thing or into a bin. It stays where it was dropped until the scene changes.
+ */
+function Bodies({ loaded, poses, onMove }: { loaded: Loaded; poses: RefObject<Float32Array | null>; onMove?: OnMove }) {
   const groups = useRef<(THREE.Group | null)[]>([]);
   const byBody = useMemo(() => {
     const map = new Map<number, SceneGeom[]>();
     for (const geom of loaded.scene.geoms) map.set(geom.body, [...(map.get(geom.body) ?? []), geom]);
     return [...map.entries()];
   }, [loaded]);
+  const things = useMemo(() => new Set(loaded.scene.things ?? []), [loaded]);
+  const moved = useRef(new Map<number, [number, number]>()); // body: where it was dropped, on the table
+  const drag = useRef<{ body: number; i: number; plane: THREE.Plane; offset: THREE.Vector3; from: [number, number] } | null>(null);
+  const controls = useThree((state) => state.controls) as unknown as { enabled: boolean } | null;
+  const [hover, setHover] = useState(false);
+
+  // A run on the stage shows where things really are, so drops are forgotten when dragging stops being offered.
+  useEffect(() => void (onMove || moved.current.clear()), [onMove]);
+  useEffect(() => moved.current.clear(), [loaded]);
+  useEffect(() => {
+    document.body.style.cursor = drag.current ? "grabbing" : hover ? "grab" : "";
+    return () => void (document.body.style.cursor = "");
+  }, [hover]);
 
   useFrame(() => {
     const p = poses.current;
@@ -102,15 +127,66 @@ function Bodies({ loaded, poses }: { loaded: Loaded; poses: RefObject<Float32Arr
       const group = groups.current[i];
       const o = body * 7;
       if (!group || o + 7 > p.length) return;
-      group.position.set(p[o], p[o + 1], p[o + 2]);
+      const drop = moved.current.get(body);
+      const lift = drag.current?.body === body ? LIFT : 0; // held up while dragged, so it can pass over other things
+      group.position.set(drop?.[0] ?? p[o], drop?.[1] ?? p[o + 1], p[o + 2] + lift);
       group.quaternion.set(p[o + 4], p[o + 5], p[o + 6], p[o + 3]);
     });
   });
 
+  // The pointer slides the thing across a level plane through its middle, keeping the spot where it was grabbed under the pointer.
+  const onTable = (e: ThreeEvent<PointerEvent>) => {
+    const d = drag.current!;
+    const hit = e.ray.intersectPlane(d.plane, new THREE.Vector3());
+    const group = groups.current[d.i];
+    if (!hit || !group?.parent) return null;
+    const local = group.parent.worldToLocal(hit.add(d.offset));
+    return [clamp(local.x, TABLE.x), clamp(local.y, TABLE.y)] as [number, number];
+  };
+
+  const handlers = (body: number, i: number) => {
+    if (!onMove || !things.has(loaded.scene.bodies[body])) return {};
+    // Ends a drag: hands the camera back and, unless the drag was canceled or was only a click, tells the page.
+    const release = (e: ThreeEvent<PointerEvent>, commit: boolean) => {
+      const d = drag.current;
+      if (!d) return;
+      (e.target as Element).releasePointerCapture(e.pointerId);
+      if (controls) controls.enabled = true;
+      drag.current = null;
+      document.body.style.cursor = hover ? "grab" : "";
+      const to = moved.current.get(d.body);
+      if (!commit || !to || Math.hypot(to[0] - d.from[0], to[1] - d.from[1]) < 0.005) return void moved.current.delete(d.body);
+      void onMove({ thing: loaded.scene.bodies[d.body], from: d.from, to }).then((ok) => ok || moved.current.delete(d.body));
+    };
+    return {
+      onPointerOver: (e: ThreeEvent<PointerEvent>) => (e.stopPropagation(), setHover(true)),
+      onPointerOut: () => setHover(false),
+      onPointerDown: (e: ThreeEvent<PointerEvent>) => {
+        const group = groups.current[i];
+        if (!group || e.button !== 0) return;
+        e.stopPropagation();
+        (e.target as Element).setPointerCapture(e.pointerId);
+        if (controls) controls.enabled = false; // the pointer moves the thing, not the camera
+        const middle = group.getWorldPosition(new THREE.Vector3());
+        const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -middle.y);
+        const hit = e.ray.intersectPlane(plane, new THREE.Vector3()) ?? middle;
+        drag.current = { body, i, plane, offset: middle.sub(hit), from: [group.position.x, group.position.y] };
+        document.body.style.cursor = "grabbing";
+      },
+      onPointerMove: (e: ThreeEvent<PointerEvent>) => {
+        if (drag.current?.body !== body) return;
+        const spot = onTable(e);
+        if (spot) moved.current.set(body, spot);
+      },
+      onPointerUp: (e: ThreeEvent<PointerEvent>) => release(e, true),
+      onPointerCancel: (e: ThreeEvent<PointerEvent>) => release(e, false), // the browser took the pointer, say for a scroll: put it back
+    };
+  };
+
   return (
     <>
       {byBody.map(([body, geoms], i) => (
-        <group key={body} ref={(el) => void (groups.current[i] = el)}>
+        <group key={body} ref={(el) => void (groups.current[i] = el)} {...handlers(body, i)}>
           {geoms.map((geom, j) => (
             <Geom key={j} geom={geom} geometries={loaded.geometries} />
           ))}
@@ -161,6 +237,7 @@ function Frame({ shift }: { shift: [number, number] }) {
 /** Pass `cinematic` to choose the view from outside. Without it, the scene shows its own Cinematic button. */
 /** `stage` is the public homepage's view: baked scene files, a plain backdrop, and a camera that can only look around a little. */
 /** `view="table"` frames the objects on the table rather than the whole bench, for a small picture of a skill. */
+/** `onMove` lets the teacher drag things on the table to correct the scene; pass it only while the scene is at rest. */
 export default function BenchScene(props: {
   sceneId: number;
   poses: RefObject<Float32Array | null>;
@@ -170,6 +247,7 @@ export default function BenchScene(props: {
   stage?: Stage;
   view?: keyof typeof VIEWS;
   onReady?: () => void; // told once the stage has drawn its first frames
+  onMove?: OnMove;
 }) {
   const { sceneId, poses, interactive = true, onStill, stage } = props;
   const view = VIEWS[props.view ?? "bench"];
@@ -220,7 +298,7 @@ export default function BenchScene(props: {
         <Lighting traced={cinematic} />
         {/* The simulator is z-up; three.js is y-up. */}
         <group rotation={[-Math.PI / 2, 0, 0]}>
-          <Bodies loaded={loaded} poses={poses} />
+          <Bodies loaded={loaded} poses={poses} onMove={interactive && !cinematic ? props.onMove : undefined} />
         </group>
         {cinematic ? <Cinematic poses={poses} /> : <Lens focus={view.target} lite={lite} />}
         {!cinematic && watch}

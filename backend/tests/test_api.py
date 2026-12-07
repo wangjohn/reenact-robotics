@@ -14,6 +14,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from reenact import service
 from reenact.runtime.reference import example
 from reenact.runtime.skill import SkillInput, import_files
+from reenact.sim.scene import SceneSpec
+from reenact.sim.world import World
 
 
 def wait_for(client, sim_id):
@@ -272,6 +274,55 @@ def test_runs_left_open_by_a_restart_are_closed(client):
         sim_id = row.id
     service.close_open_runs()
     assert client.get(f"/api/simulations/{sim_id}").json()["status"] == "failed"
+
+
+def test_dragging_a_thing_saves_a_scene_with_it_moved(client):
+    skill = skill_named(client, "sort-blocks")
+    geometry = client.get(f"/api/scenes/{skill['scene_id']}/geometry").json()
+    name = geometry["things"][0]
+    assert name in geometry["bodies"]  # the viewer finds a thing's body by its name
+
+    moved = client.post(f"/api/scenes/{skill['scene_id']}/move", json={"thing": name, "pos": [0.3, 0.42]}).json()
+    assert moved["id"] != skill["scene_id"] and next(t for t in moved["spec"]["things"] if t["name"] == name)["pos"] == [0.3, 0.42]
+    started = client.post("/api/simulations", json={"skill_id": skill["id"], "scene_id": moved["id"], "use_claude_recovery": False}).json()
+    assert wait_for(client, started["id"])["result"]["score"] == {"met": 6, "total": 6}
+
+    for pos, words in (([0.9, 0.5], "off the table"),):
+        response = client.post(f"/api/scenes/{moved['id']}/move", json={"thing": name, "pos": pos})
+        assert response.status_code == 422 and words in response.json()["detail"]
+    bin_ = next(t for t in moved["spec"]["things"] if t["fixed"])
+    response = client.post(f"/api/scenes/{moved['id']}/move", json={"thing": bin_["name"], "pos": [0.3, 0.42]})
+    assert response.status_code == 422 and "stays on the table" in response.json()["detail"]
+
+
+def test_a_thing_dropped_on_another_rests_on_it_and_moves_with_it(client):
+    scene_id = skill_named(client, "sort-blocks")["scene_id"]
+    under, *_ = things = next(s for s in client.get("/api/scenes").json() if s["id"] == scene_id)["spec"]["things"]
+    bottom, top, other = (t["name"] for t in things[:3])
+
+    stacked = client.post(f"/api/scenes/{scene_id}/move", json={"thing": top, "pos": under["pos"]}).json()
+    assert next(t for t in stacked["spec"]["things"] if t["name"] == top)["on"] == bottom
+    world = World(SceneSpec(**stacked["spec"]))
+    world.advance(world.data.qpos[:6].copy(), 1.0)  # let it settle: it stays on top
+    assert world.position(top)[2] > world.position(bottom)[2] + 0.025 and np.allclose(world.position(top)[:2], under["pos"], atol=0.005)
+
+    # Moving the bottom block carries the top one; dropping a third on the stack lands on the top.
+    carried = client.post(f"/api/scenes/{stacked['id']}/move", json={"thing": bottom, "pos": [0.2, 0.4]}).json()
+    assert next(t for t in carried["spec"]["things"] if t["name"] == top)["pos"] == [0.2, 0.4]
+    third = client.post(f"/api/scenes/{carried['id']}/move", json={"thing": other, "pos": [0.205, 0.4]}).json()
+    assert next(t for t in third["spec"]["things"] if t["name"] == other)["on"] == top
+
+    # Into a bin, and off it again onto the table.
+    bin_ = next(t for t in third["spec"]["things"] if t["shape"] == "bin")
+    binned = client.post(f"/api/scenes/{third['id']}/move", json={"thing": other, "pos": bin_["pos"]}).json()
+    world = World(SceneSpec(**binned["spec"]))
+    world.advance(world.data.qpos[:6].copy(), 1.0)
+    assert world.is_on(other, bin_["name"])
+    back = client.post(f"/api/scenes/{binned['id']}/move", json={"thing": other, "pos": [0.0, 0.62]}).json()
+    assert next(t for t in back["spec"]["things"] if t["name"] == other)["on"] is None
+
+    near = client.post(f"/api/scenes/{back['id']}/move", json={"thing": other, "pos": [0.225, 0.4]})  # beside the stack, too close
+    assert near.status_code == 422 and "overlap" in near.json()["detail"]
 
 
 def test_an_organization_gets_an_example_that_changed_since_its_first_visit(client):
