@@ -7,7 +7,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { CheckLine, ProgressRail } from "@/components/ProgressRail";
 import { QuestionCard } from "@/components/QuestionCard";
-import { Button, Card, CardHeader, Input, Logo, Note } from "@/components/ui";
+import { BackCard, Button, Card, CardHeader, Input, Logo, Note } from "@/components/ui";
 import { api, type TeachingSession } from "@/lib/api";
 import { statusLine, title } from "@/lib/describe";
 import { useLoad, usePlayback } from "@/lib/hooks";
@@ -105,12 +105,9 @@ function Working() {
           !session.has_video && <p className="grid h-full place-items-center text-sm text-muted">The scene appears here once it is built.</p>
         )}
 
-        <Card className="absolute top-4 left-4 flex items-center gap-3 px-3 py-2 shadow-float sm:px-4 sm:py-2.5">
-          <Link href="/">
-            <Logo compact />
-          </Link>
-          <span className="border-l border-line pl-3 text-sm font-medium">{skill.data ? title(skill.data.name) : "New skill"}</span>
-        </Card>
+        <div className="absolute top-4 left-4 max-w-[calc(100%-2rem)]">
+          <BackCard title={skill.data ? title(skill.data.name) : "New skill"} />
+        </div>
 
         {session.has_video && (
           // One card in both places, so it glides from the middle to the corner when the scene appears.
