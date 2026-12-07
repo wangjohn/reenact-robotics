@@ -5,7 +5,8 @@ simulation and writes code / skills that then run to perform that task. The back
 Python, FastAPI, MuJoCo) holds the simulator, executor, agent loop and storage. The frontend
 (repository root, Next.js) is three screens and a 3D viewer.
 
-Read [README.md](README.md) for the code layout and how to run both servers, and
+Read [README.md](README.md) for how to run both servers, [docs/architecture.md](docs/architecture.md) for
+the code layout, and
 [docs/design.md](docs/design.md) for what the product is meant to be.
 
 ## Commands
