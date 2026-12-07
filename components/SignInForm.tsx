@@ -89,7 +89,13 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
               <GoogleMark /> Continue with Google
             </Button>
           )}
-          <p className="pt-1 text-xs text-muted">or use your email</p>
+        </div>
+      )}
+      {(mode === "Sign in" || mode === "Create account") && (github || google) && (
+        <div className="flex items-center gap-3 text-xs text-muted">
+          <span className="h-px flex-1 bg-ink/10" />
+          Or
+          <span className="h-px flex-1 bg-ink/10" />
         </div>
       )}
       <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e)}>
