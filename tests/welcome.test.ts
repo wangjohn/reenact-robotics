@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { frameAt } from "@/lib/welcomeClip";
+import clip from "../app/welcome/clip.json";
 import sketch from "../app/welcome/sketch.json";
+import geometry from "../public/welcome/geometry.json";
 
 // The homepage's stand-in (app/welcome/page.tsx) puts each still where the live view draws the same thing.
 // That only works while the stills and app/welcome/sketch.json come from the same bake (backend/scripts/bake_welcome_still.py).
@@ -26,4 +29,20 @@ test.each([
   const [pw, ph] = size(file);
   expect(Math.abs(pw / ph - w / h)).toBeLessThan(0.01); // the still is the sketch's box
   expect(baked.paths.length).toBeGreaterThan(20);
+});
+
+test("the robot keeps pace with the clip beside it", () => {
+  const marks = [[0, 0], [4, 300], [10, 400], [12, 999]];
+  expect(frameAt(marks, -1)).toBe(0);
+  expect(frameAt(marks, 2)).toBe(150); // halfway to the first mark
+  expect(frameAt(marks, 7)).toBe(350);
+  expect(frameAt(marks, 12)).toBe(999);
+  expect(frameAt(marks, 30)).toBe(999); // the finished tower stays while the clip rests
+});
+
+test("the baked clip covers the whole run", () => {
+  const frames = readFileSync("public/welcome/run.bin").length / 4 / 7 / geometry.n_bodies;
+  expect(clip.marks[0]).toEqual([0, 0]);
+  expect(clip.marks.at(-1)![1]).toBe(frames - 1);
+  expect(readFileSync("public/welcome/clip.mp4").length).toBeLessThan(1.5e6); // it loads beside a 2 MB scene
 });

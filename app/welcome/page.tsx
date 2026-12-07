@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { WelcomeScene } from "@/components/WelcomeScene";
 import { TALL, WIDE, type View } from "@/components/welcomeViews";
 import { ButtonLink, Logo } from "@/components/ui";
+import clip from "./clip.json"; // written by backend/scripts/bake_welcome_clip.py
 import sketch from "./sketch.json"; // written by backend/scripts/bake_welcome_still.py, with the stills in public/welcome
 
 export const metadata: Metadata = {
@@ -33,6 +34,22 @@ export default function WelcomePage() {
           <p className="max-w-[26rem] text-base leading-relaxed text-muted sm:text-lg">
             Record a video of a task. Reenact figures out how a robot can do it and then shows it running in a simulation.
           </p>
+          {/* The video the robot reenacts. components/WelcomeScene.tsx plays it once the robot is ready, and keeps the robot in step; a click pauses both. */}
+          <figure className="w-[min(18rem,42vw)] portrait:w-[min(13rem,36vw)] [@media(orientation:landscape)_and_(max-height:719px)]:hidden">
+            <video
+              data-clip
+              src="/welcome/clip.mp4"
+              poster="/welcome/clip.webp"
+              muted
+              playsInline
+              preload="auto"
+              aria-label="The video the robot learned the task from"
+              title="Click to pause"
+              className="pointer-events-auto w-full cursor-pointer rounded-xl bg-line shadow-float"
+              style={{ aspectRatio: `${clip.width} / ${clip.height}` }}
+            />
+            <figcaption className="mt-2 font-mono text-xs text-muted">The video</figcaption>
+          </figure>
         </div>
 
         <footer className="portrait:mt-auto landscape:mt-12 flex items-center justify-between text-sm text-muted">
