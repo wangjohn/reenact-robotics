@@ -34,7 +34,8 @@ export type Skill = {
   session_id: number | null;
 };
 
-export type Goal = { object: string; on: string; offset?: [number, number]; met?: boolean };
+/** Where a thing must rest when the task is done. `after`: goals (by object) that must be met first; `out_of_order`: those a run met too late. */
+export type Goal = { object: string; on: string; offset?: [number, number]; after?: string[]; met?: boolean; out_of_order?: string[] };
 export type Scene = { id: number; name: string; spec: { things: { name: string }[] } };
 
 export type RunEvent = {

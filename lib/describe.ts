@@ -8,7 +8,7 @@ export function stepKind(step: Step): StepKind {
   return step.op === "branch" ? "sensing" : "motion";
 }
 
-const words = (ref = "") => ref.replace(/[._-]/g, " ");
+export const words = (ref = "") => ref.replace(/[._-]/g, " ");
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A stored name in plain words: "pen-to-tray" is shown as "Pen to tray". */

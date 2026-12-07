@@ -25,12 +25,15 @@ Pick and place may carry `"retries"` (extra attempts, 0 to 5) and `"on_fail"` (`
 ## checks.json
 
 ```
-[{"object": "<thing>", "on": "<place>", "offset"?: [x, y]}]
+[{"object": "<thing>", "on": "<place>", "offset"?: [x, y], "after"?: ["<object of another entry>"]}]
 ```
 
 Each entry says where one thing must rest when the task is done, written like a place step. After every place, the
 same check decides whether to retry. At the end of a run, every entry is checked and the run is scored by how many
 are met.
+
+`"after"` is for when the order matters and nothing on the table forces it (stacking does): the entry is met only if
+each entry it names was met first. A run that gets the order wrong fails, even when everything ends in the right place.
 
 ## When retries run out
 
