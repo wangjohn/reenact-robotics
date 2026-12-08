@@ -37,11 +37,15 @@ def load_case(name: str) -> dict:
 # --- grading: plain code, no model ----------------------------------------------------
 
 
-def grade(skill, scene, goals: list[dict], interchangeable: bool = False) -> dict:
-    """Run a skill on a scene and check the reference goals afterwards. Goals that name a thing the scene
-    lacks count as missed (the executor's own check would skip them). With `interchangeable`, any of the
-    things the goals name may fill each place, each at most once: nine identical blocks make one tower."""
-    from reenact.runtime.executor import run_skill, validate_skill
+def grade(skill, scene, goals: list[dict], interchangeable: bool = False, order: list[list[str]] | None = None,
+          one_push: bool = False) -> dict:
+    """Run a skill on a scene and check the reference goals afterwards, with the executor's own test for each
+    goal. Goals that name a thing the scene lacks count as missed (the executor's own check would skip them).
+    `"stand": false` means the thing must lie down. With `interchangeable`, any of the things the goals name
+    may fill each place, each at most once: identical blocks make one tower. `order` lists groups of things
+    that must be picked group by group. `one_push`: the skill pushes once, with every goal's thing standing
+    when it does, and picks nothing after, so the things fell from that push and were not laid down."""
+    from reenact.runtime.executor import goal_met, run_skill, validate_skill
     from reenact.runtime.skill import Goal
     from reenact.sim.world import World
 
@@ -51,23 +55,49 @@ def grade(skill, scene, goals: list[dict], interchangeable: bool = False) -> dic
     if problems:
         return {"ok": False, "own_ok": False, "met": 0, "total": len(goals), "why": "; ".join(problems)}
     world = World(scene)
-    result = run_skill(skill, world, verification=True, seed=SEED)
-    own = result.goals  # the skill's own goals, checked by the executor
     names = {thing.name for thing in scene.things}
-    free = [g["object"] for g in goals]
-    met = 0
-    for goal in goals:
-        if goal["on"].partition(".")[0] not in names:
-            continue
-        place = (goal["on"], tuple(goal.get("offset") or (0.0, 0.0)))
-        candidates = free if interchangeable else [goal["object"]]
-        hit = next((name for name in candidates if name in names and world.is_on(name, *place)), None)
-        if hit:
-            met += 1
-            if interchangeable:
-                free.remove(hit)
-    return {"ok": met == len(goals), "own_ok": bool(own) and all(g["met"] for g in own), "met": met, "total": len(goals),
-            "why": result.reason or ""}
+    picks, pushes = [], []  # what was picked, in order; for each push, whether every goal's thing stood as it began
+
+    def watch(event: dict) -> None:
+        if event["type"] == "step_ok" and event["op"] == "pick":
+            picks.append(event["detail"])
+        if event["type"] == "step_start" and event["op"] == "push" and event["attempt"] == 1:
+            pushes.append((len(picks), all(n in names and world.standing(n) for n in {g["object"] for g in goals})))
+
+    result = run_skill(skill, world, verification=True, seed=SEED, on_event=watch)
+    own = result.goals  # the skill's own goals, checked by the executor
+
+    def holds(goal: dict, name: str) -> bool:
+        if name not in names or goal.get("on", "table").partition(".")[0] not in names | {"table"}:
+            return False
+        return goal_met(Goal(**{**goal, "object": name}), world) and not (goal.get("stand") is False and world.standing(name))
+
+    if interchangeable:  # match goals to things one to one, so a thing that could fill two places fills the right one
+        options = [[name for name in dict.fromkeys(g["object"] for g in goals) if holds(goal, name)] for goal in goals]
+        filled: dict[str, int] = {}
+
+        def fill(i: int, tried: set) -> bool:
+            for name in options[i]:
+                if name not in tried:
+                    tried.add(name)
+                    if name not in filled or fill(filled[name], tried):
+                        filled[name] = i
+                        return True
+            return False
+
+        met = sum(fill(i, set()) for i in range(len(goals)))
+    else:
+        met = sum(holds(goal, goal["object"]) for goal in goals)
+    broken = []  # rules besides the goals that the run broke
+    if order:
+        rank = {name: i for i, group in enumerate(order) for name in group}
+        ranks = [rank[name] for name in picks if name in rank]
+        if ranks != sorted(ranks):
+            broken.append(f"picked out of order: {', '.join(n for n in picks if n in rank)}")
+    if one_push and not (len(pushes) == 1 and pushes[0][1] and pushes[0][0] == len(picks)):
+        broken.append(f"{len(pushes)} pushes; it must push once, with everything standing, and pick nothing after")
+    return {"ok": met == len(goals) and not broken, "own_ok": bool(own) and all(g["met"] for g in own), "met": met,
+            "total": len(goals), "why": "; ".join(filter(None, [result.reason, *broken]))}
 
 
 # --- one session ------------------------------------------------------------------------
@@ -159,7 +189,7 @@ def score(case: dict, run: dict) -> dict:
         with db.SessionLocal() as s:
             row = s.get(db.Skill, run["skill_id"])
             skill, scene = service.skill_input(row), service.scene_spec(row.scene_id)
-        result = grade(skill, scene, case["goals"], case.get("interchangeable", False))
+        result = grade(skill, scene, case["goals"], case.get("interchangeable", False), case.get("order"), case.get("one_push", False))
         graded.update(ok=result["ok"], false_pass=result["own_ok"] and not result["ok"], reference=result)
         if "rule_check" in case:  # the same skill on a second table with another count and mix of colors
             from reenact.sim.scene import SceneSpec
@@ -277,7 +307,7 @@ def main() -> None:
             case = load_case(name)
             if "correct" not in case and video_for(case) is None:
                 if repeat == 1:
-                    print(f"{name}: skipped, it has no video yet ({case['folder'] / 'video.mp4'})")
+                    print(f"{name}: skipped, it has no video yet ({case['folder'] / case.get('video', 'video.mp4')})")
                 continue
             before = spent()
             run = teach(client, case)

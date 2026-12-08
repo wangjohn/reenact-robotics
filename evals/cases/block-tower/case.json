@@ -1,0 +1,19 @@
+{
+  "kind": "phone",
+  "steps": 8,
+  "prompt": "Build this tower of blocks in exactly the orientation shown. The colors don't matter.",
+  "video": "../../../examples/videos/block-tower.mp4",
+  "scene": "Block tower",
+  "must_ask": false,
+  "interchangeable": true,
+  "goals": [
+    {"object": "block_1", "on": "table", "offset": [0.145, 0.5], "stand": true},
+    {"object": "block_2", "on": "table", "offset": [0.095, 0.5], "stand": true},
+    {"object": "block_3", "on": "table", "offset": [0.12, 0.5], "stand": false},
+    {"object": "block_4", "on": "table", "offset": [0.145, 0.5], "stand": true},
+    {"object": "block_5", "on": "table", "offset": [0.095, 0.5], "stand": true},
+    {"object": "block_6", "on": "table", "offset": [0.12, 0.5], "stand": false},
+    {"object": "block_7", "on": "table", "offset": [0.12, 0.5], "stand": true},
+    {"object": "block_8", "on": "table", "offset": [0.12, 0.5], "stand": true}
+  ]
+}
