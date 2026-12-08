@@ -5,7 +5,6 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber"
 import { Clapperboard } from "lucide-react";
 import { lazy, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as THREE from "three";
-import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { api, type SceneGeom, type SceneGeometry } from "@/lib/api";
 import type { Move } from "@/lib/describe";
 import { Box, Lens, Lighting, Surface } from "./look";
@@ -16,7 +15,34 @@ const Cinematic = lazy(() => import("./Cinematic")); // the path tracer is loade
 type Loaded = { scene: SceneGeometry; geometries: THREE.BufferGeometry[] };
 
 const cache = new Map<number | string, Promise<Loaded>>();
+const built = new Map<string, Promise<THREE.BufferGeometry[]>>(); // meshes by file, shared by every scene that uses them
 const file = (url: string) => fetch(url).then((r) => (r.ok ? r : Promise.reject(new Error("The scene did not load."))));
+
+/** Turns the backend's mesh bytes into geometries: positions, normals, then faces (see shaded_meshes in backend/reenact/viewer.py). */
+function build(scene: SceneGeometry, buffer: ArrayBuffer): THREE.BufferGeometry[] {
+  const positions = new Float32Array(buffer, 0, scene.n_verts * 3);
+  const normals = new Int8Array(buffer, scene.n_verts * 12, scene.n_verts * 3);
+  const faces = new Uint32Array(buffer, scene.n_verts * 12 + Math.ceil((scene.n_verts * 3) / 4) * 4, scene.n_faces * 3);
+  return scene.meshes.map((mesh) => {
+    const geometry = new THREE.BufferGeometry();
+    const verts = [mesh.vert_start * 3, (mesh.vert_start + mesh.vert_count) * 3] as const;
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions.subarray(...verts), 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(normals.subarray(...verts), 3, true)); // -127..127 stands for -1..1
+    geometry.setIndex(new THREE.BufferAttribute(faces.subarray(mesh.face_start * 3, (mesh.face_start + mesh.face_count) * 3), 1));
+    return geometry;
+  });
+}
+
+/** A scene's meshes, by the file it shares with every scene that has the same ones. A backend that has just restarted may not know the name yet: then by scene. */
+function meshesOf(id: number, scene: SceneGeometry): Promise<THREE.BufferGeometry[]> {
+  const name = scene.mesh_file;
+  const known = built.get(name);
+  if (known) return known;
+  const loading = api.meshFile(name).catch(() => api.meshes(id)).then((buffer) => build(scene, buffer));
+  built.set(name, loading);
+  loading.catch(() => built.delete(name));
+  return loading;
+}
 
 /**
  * A scene's geometry and meshes come from the backend's MuJoCo model, once per scene.
@@ -25,21 +51,11 @@ const file = (url: string) => fetch(url).then((r) => (r.ok ? r : Promise.reject(
 function loadScene(id: number | string): Promise<Loaded> {
   const cached = cache.get(id);
   if (cached) return cached;
-  const parts: [Promise<SceneGeometry>, Promise<ArrayBuffer>] =
+  const loading =
     typeof id === "number"
-      ? [api.geometry(id), api.meshes(id)]
-      : [file(`${id}/geometry.json`).then((r) => r.json()), file(`${id}/meshes.bin`).then((r) => r.arrayBuffer())];
-  const loading = Promise.all(parts).then(([scene, buffer]) => {
-    const verts = new Float32Array(buffer, 0, scene.n_verts * 3);
-    const faces = new Uint32Array(buffer, scene.n_verts * 12, scene.n_faces * 3);
-    const geometries = scene.meshes.map((mesh) => {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute("position", new THREE.BufferAttribute(verts.slice(mesh.vert_start * 3, (mesh.vert_start + mesh.vert_count) * 3), 3));
-      geometry.setIndex(new THREE.BufferAttribute(faces.slice(mesh.face_start * 3, (mesh.face_start + mesh.face_count) * 3), 1));
-      return toCreasedNormals(geometry, Math.PI / 3.5); // smooth along curves, sharp at real edges
-    });
-    return { scene, geometries };
-  });
+      ? api.geometry(id).then(async (scene) => ({ scene, geometries: await meshesOf(id, scene) }))
+      : Promise.all([file(`${id}/geometry.json`).then((r) => r.json() as Promise<SceneGeometry>), file(`${id}/meshes.bin`).then((r) => r.arrayBuffer())])
+          .then(([scene, buffer]) => ({ scene, geometries: build(scene, buffer) }));
   cache.set(id, loading);
   loading.catch(() => cache.delete(id));
   return loading;
@@ -196,14 +212,18 @@ function Bodies({ loaded, poses, onMove }: { loaded: Loaded; poses: RefObject<Fl
   );
 }
 
-/** Hands back one picture of the view, taken once the scene has been drawn in place. */
+/**
+ * Hands back one picture of the view, taken once the scene has been drawn in place.
+ * It mounts only after the studio light and wood have loaded (they suspend the whole view), and nothing builds up over frames,
+ * so the third frame is the finished picture.
+ */
 function Still({ poses, onStill }: { poses: RefObject<Float32Array | null>; onStill: (url: string) => void }) {
   const frames = useRef(0);
   // After the lens effects (priority 1) have drawn this frame, so the canvas holds the finished picture.
   useFrame(({ gl, size }) => {
     const canvas = gl.domElement;
     if (!poses.current || canvas.width < Math.floor(size.width)) return; // not placed yet, or not yet sized to its box
-    if (++frames.current === 30) onStill(canvas.toDataURL("image/jpeg", 0.9));
+    if (++frames.current === 3) onStill(canvas.toDataURL("image/jpeg", 0.9));
   }, 2);
   return null;
 }
@@ -290,19 +310,21 @@ export default function BenchScene(props: {
   }
 
   if (error) return <div className="grid h-full place-items-center p-6 text-center text-sm text-fail">{error}</div>;
-  if (!loaded) return <div className="grid h-full place-items-center bg-studio text-sm text-muted">Loading the scene…</div>;
+  // Before the first scene arrives there is nothing to draw. When another scene is on its way, the view stays, empty, so its shaders and light are kept.
+  if (!state) return <div className="h-full bg-studio" />;
+  const picture = !!onStill; // a small picture: the lens's blur and glow would not show, and a smaller shadow map is enough
 
   return (
-    <div className="relative h-full">
+    <div className="relative h-full animate-fade">
       <Canvas camera={{ position: view.camera, fov: view.fov }} dpr={lite ? [1, 1.5] : [1, 2]} shadows="percentage" onCreated={({ camera }) => camera.lookAt(...view.target)}>
-        <Lighting traced={cinematic} />
+        <Lighting traced={cinematic} shadow={picture ? 2048 : 4096} />
         {/* The simulator is z-up; three.js is y-up. */}
         <group rotation={[-Math.PI / 2, 0, 0]}>
-          <Bodies loaded={loaded} poses={poses} onMove={interactive && !cinematic ? props.onMove : undefined} />
+          {loaded && <Bodies loaded={loaded} poses={poses} onMove={interactive && !cinematic ? props.onMove : undefined} />}
         </group>
-        {cinematic ? <Cinematic poses={poses} /> : <Lens focus={view.target} lite={lite} />}
-        {!cinematic && watch}
-        {onStill && <Still poses={poses} onStill={onStill} />}
+        {cinematic ? <Cinematic poses={poses} /> : <Lens focus={view.target} lite={lite || picture} />}
+        {!cinematic && !picture && watch}
+        {onStill && loaded && <Still key={sceneId} poses={poses} onStill={onStill} />}
         {interactive && <OrbitControls makeDefault target={view.target} maxPolarAngle={Math.PI / 2.05} minDistance={0.5} maxDistance={2.5} />}
       </Canvas>
       {interactive && props.cinematic === undefined && (

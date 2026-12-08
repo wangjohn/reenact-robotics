@@ -32,7 +32,7 @@ Pick, place, push and draw may carry `"retries"` (extra attempts, 0 to 5) and `"
 ## checks.json
 
 ```
-[{"object": "<thing>", "on": "<place>", "offset"?: [x, y], "stand"?: true, "not"?: true}
+[{"object": "<thing>", "on": "<place>", "offset"?: [x, y], "stand"?: true, "not"?: true, "after"?: ["<object of another entry>"]}
  | {"object": "<thing>", "fallen": true}
  | {"object": "<sheet>", "ink": strokes}]
 ```
@@ -42,6 +42,9 @@ it stands on end. `not` says it must not be there. `fallen` says the thing was k
 sheet traces these strokes, written as in a draw step. After every place, the
 same check decides whether to retry. At the end of a run, every entry is checked and the run is scored by how many
 are met.
+
+`"after"` is for when the order matters and nothing on the table forces it (stacking does): the entry is met only if
+each entry it names was met first. A run that gets the order wrong fails, even when everything ends in the right place.
 
 ## When retries run out
 

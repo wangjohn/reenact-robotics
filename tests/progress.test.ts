@@ -35,9 +35,9 @@ describe("progress", () => {
     expect(view.live).toBe("It passed its last test run: 3 of 3 goals met.");
     expect(view.stages.map((s) => [s.name, s.state, s.summary, s.seconds])).toEqual([
       ["Watch the video", "done", "8 frames from your video.", 14],
-      ["Build the scene", "done", "5 things. Matches your first frame.", 21],
+      ["Build the scene", "done", "5 things. Matches the start of your video.", 21],
       ["Write the skill", "done", "Stack blocks, version 2.", 18],
-      ["Test in simulation", "done", "2 runs. Matches your last frame.", 31],
+      ["Test in simulation", "done", "2 runs. Matches the change in your video.", 31],
     ]);
     expect(view.checks).toEqual({ start: "matches", end: "matches" });
     expect(view.run).toBe(12);
@@ -54,8 +54,8 @@ describe("progress", () => {
     // The overview sheet of the whole video can be opened from its line.
     expect(view.stages[0].lines[0]).toMatchObject({ label: "Picked 8 frames", picture: "overview.jpg" });
     expect(view.stages[3].lines[0].run).toBe(11);
-    expect(view.stages[1].lines[0]).toMatchObject({ detail: "5 things. Does not match your first frame. The pad is too far right.", compare: { frame: "f.jpg", image: "a.jpg" } });
-    expect(view.stages[3].lines.at(-2)?.detail).toBe("3 of 3 goals met. Matches your last frame.");
+    expect(view.stages[1].lines[0]).toMatchObject({ detail: "5 things. Does not match the start of your video. The pad is too far right.", compare: { frame: "f.jpg", image: "a.jpg" } });
+    expect(view.stages[3].lines.at(-2)?.detail).toBe("3 of 3 goals met. Matches the change in your video.");
   });
 
   it("says what is happening now and what comes next while it works", () => {
@@ -68,6 +68,11 @@ describe("progress", () => {
     expect([testing.headline, testing.live, testing.run, testing.runIsLive]).toEqual(["Testing the skill", "Run 1.", 11, true]);
     expect(testing.checks).toEqual({ start: "matches", end: "checking" });
     expect(testing.stages[3].lines).toEqual([{ id: "9", mark: "running", label: "Run 1", run: 11 }]);
+    // The video ended on credits: the run is not marked failed, and the page says the check could not be made.
+    const credits = { moment: "end" as const, unclear: true, matches: false, differences: "Credits on a black screen.", frame: "c.jpg", t: 9.8 };
+    const unclear = progress(session([...WHOLE.slice(0, 8), tool(9, 53, "run_simulation", { detail: "3 of 3 goals met", passed: true, simulation_id: 11, check: credits })]));
+    expect(unclear.checks.end).toBe("unclear");
+    expect(unclear.stages[3].lines[0]).toMatchObject({ mark: "ok", detail: "3 of 3 goals met. Could not check against your video: Credits on a black screen." });
 
     expect(progress(session(WHOLE.slice(0, 4))).live).toBe("Thinking about the next step.");
     const asked = progress(session(WHOLE.slice(0, 4), { question: { question: "Does the order matter?", suggestions: [] } }));

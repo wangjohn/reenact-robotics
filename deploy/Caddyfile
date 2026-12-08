@@ -1,6 +1,11 @@
 # The front door. Caddy gets and renews the HTTPS certificate for DOMAIN by itself.
 # It sets no timeout on long requests, so long runs pass.
 {$DOMAIN} {
+	# Compress text, and also the 3D scene's meshes and studio light, which Caddy leaves alone by default (about 4 times smaller).
+	@scene path /api/meshes/* /welcome/*.bin /look/*.hdr
+	encode @scene zstd gzip {
+		match header Content-Type application/octet-stream
+	}
 	encode zstd gzip
 	# Turn away an upload that is too big at once. Keep this under proxyClientMaxBodySize in next.config.ts.
 	request_body {
