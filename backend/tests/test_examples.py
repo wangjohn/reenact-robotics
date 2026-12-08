@@ -4,11 +4,12 @@ import pytest
 from test_sessions import say, wait_until
 
 from reenact import db, examples
+from reenact.agent import loop
 
 
 def test_a_recorded_session_is_there_to_watch_with_its_runs_and_pictures(client):
     listed = client.get("/api/examples").json()
-    recording = next(r for r in listed["recordings"] if r["name"] == "stack-blocks-placeholder")
+    recording = next(r for r in listed["recordings"] if r["name"] == "dominoes")  # its first try was mirrored, so it ran twice
     session = client.get(f"/api/sessions/{recording['session_id']}").json()
     assert session["status"] == "ready" and session["has_video"]
     runs = [e["simulation_id"] for e in session["log"] if e.get("simulation_id")]
@@ -39,7 +40,7 @@ def test_teaching_from_an_example_video_uses_that_video(client, claude):
 
 
 def test_a_finished_session_can_be_recorded_and_another_organization_gets_it(client, monkeypatch, tmp_path):
-    watched = next(r for r in client.get("/api/examples").json()["recordings"] if r["name"] == "stack-blocks-placeholder")
+    watched = next(r for r in client.get("/api/examples").json()["recordings"] if r["name"] == "block-tower")
     monkeypatch.setattr(examples, "RECORDINGS_DIR", tmp_path)
     folder = examples.record(watched["session_id"], "again", "Again")
     assert {"session.json", "video.mp4"} <= {f.name for f in folder.iterdir()}
@@ -56,8 +57,13 @@ def test_a_finished_session_can_be_recorded_and_another_organization_gets_it(cli
         copied = s.get(db.Session, theirs["session_id"])
         assert [e["text"] for e in copied.log] == [e["text"] for e in mine["log"]] and copied.org == "org-recorded"
     with pytest.raises(SystemExit):  # one that is still going cannot be recorded
-        with db.SessionLocal() as s:
-            going = db.Session(prompt="Stack them.")
+        with db.SessionLocal() as s:  # held by this server, so no other picks it up and runs it
+            going = db.Session(prompt="Stack them.", worker=loop.WORKER, heartbeat_at=db._now())
             s.add(going)
             s.commit()
-        examples.record(going.id, "x", "x")
+        try:
+            examples.record(going.id, "x", "x")
+        finally:
+            with db.SessionLocal() as s:
+                s.delete(s.get(db.Session, going.id))
+                s.commit()
