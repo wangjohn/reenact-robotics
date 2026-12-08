@@ -87,4 +87,8 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519)
           rsync -az --delete --exclude .git ./ "$HOST:reenact/"
-          ssh "$HOST" 'cd reenact/deploy && docker compose up -d --build --wait --remove-orphans && docker image prune -f'
+          # Caddy reads its Caddyfile only when its container starts, and compose does not notice a changed file,
+          # so the container is made again when the file on the server differs from the one it is running with.
+          ssh "$HOST" 'cd reenact/deploy && docker compose up -d --build --wait --remove-orphans &&
+            { docker compose exec -T caddy cat /etc/caddy/Caddyfile | cmp -s - Caddyfile || docker compose up -d --force-recreate --no-deps --wait caddy; } &&
+            docker image prune -f'
