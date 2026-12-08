@@ -9,7 +9,7 @@ import { CheckLine, ProgressRail } from "@/components/ProgressRail";
 import { QuestionCard } from "@/components/QuestionCard";
 import { BackCard, Button, Card, CardHeader, Input, Logo, Note } from "@/components/ui";
 import { api, type TeachingSession } from "@/lib/api";
-import { moveNote, statusLine, title, type Move } from "@/lib/describe";
+import { isExample, moveNote, statusLine, title, type Move } from "@/lib/describe";
 import { useLoad, usePlayback } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
 import { progress, type Compare, type Line } from "@/lib/progress";
@@ -123,7 +123,7 @@ function Working() {
         )}
 
         <div className="absolute top-4 left-4 max-w-[calc(100%-2rem)]">
-          <BackCard title={skill.data ? title(skill.data.name) : "New skill"} />
+          <BackCard title={skill.data ? title(skill.data.name) : "New skill"} example={playback.playing || (!!skill.data && isExample(skill.data))} />
         </div>
 
         {session.has_video && (
@@ -206,7 +206,7 @@ function Working() {
           ) : playback.playing ? (
             <Card className="flex items-center gap-3 p-2 pl-4 shadow-float" data-testid="playback">
               <p className="min-w-0 flex-1 truncate text-sm">
-                <span className="font-semibold">Playing back a finished session</span> <span className="text-muted">sped up, as it happened</span>
+                <span className="font-semibold">Replaying back a finished session</span> <span className="text-muted">(sped up)</span>
               </p>
               <Button size="sm" onClick={playback.skip}>
                 Skip to the end
