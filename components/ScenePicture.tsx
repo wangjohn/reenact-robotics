@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useSimulationPlayer } from "@/lib/player";
-import { BenchView } from "./BenchView";
+import { paint } from "./Painter";
 
 const stills = new Map<number, string>(); // one picture per scene, kept while the tab is open
-let line = Promise.resolve(); // pictures are drawn one at a time: a browser allows only a few 3D views at once
 
 // Pictures are also kept between visits. Each build of the app has its own store, so a deploy draws them again with its look.
 const STORE = `scene-pictures-${process.env.NEXT_PUBLIC_BUILD ?? "dev"}`;
@@ -48,9 +46,8 @@ export function ScenePicture({ sceneId }: { sceneId: number }) {
   const box = useRef<HTMLDivElement>(null);
   const near = useNear(box);
   const [looked, setLooked] = useState(stills.has(sceneId)); // whether the store was checked for an earlier picture
-  const [turn, setTurn] = useState(false);
+  const [, drawn] = useState(0);
   const still = stills.get(sceneId);
-  const { poses } = useSimulationPlayer(null, turn && !still ? sceneId : null);
 
   useEffect(() => {
     if (looked) return;
@@ -68,41 +65,21 @@ export function ScenePicture({ sceneId }: { sceneId: number }) {
 
   useEffect(() => {
     if (still || !looked || !near) return;
-    let done = () => {};
-    let left = false;
-    line = line.then(() => {
-      if (left) return;
-      setTurn(true);
-      return new Promise<void>((resolve) => {
-        done = resolve;
-        setTimeout(resolve, 8000); // a scene that fails to draw must not hold up the rest
-      });
+    let canceled = false;
+    paint(sceneId).then((url) => {
+      if (!url) return;
+      if (!stills.has(sceneId)) keep(sceneId, url);
+      stills.set(sceneId, url);
+      if (!canceled) drawn((n) => n + 1);
     });
-    return () => {
-      left = true;
-      done();
-    };
+    return () => void (canceled = true);
   }, [still, looked, near, sceneId]);
 
   return (
     <div ref={box} className="size-full bg-studio">
-      {still ? (
+      {still && (
         // eslint-disable-next-line @next/next/no-img-element -- a picture made in this browser, not a file to optimize
         <img src={still} alt="" className="size-full animate-fade object-cover" />
-      ) : (
-        turn && (
-          <BenchView
-            sceneId={sceneId}
-            poses={poses}
-            interactive={false}
-            view="table"
-            onStill={(url) => {
-              stills.set(sceneId, url);
-              keep(sceneId, url);
-              setTurn(false); // draws this again as the image, and lets the next picture start
-            }}
-          />
-        )
       )}
     </div>
   );

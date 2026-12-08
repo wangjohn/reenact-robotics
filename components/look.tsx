@@ -110,9 +110,9 @@ function Studio({ traced }: { traced: boolean }) {
 
 /**
  * The studio: a plain backdrop, lit by a photographed room that is not shown, plus one window-like light that casts the shadows.
- * The light covers the whole table's shadow, since the bare floor shows all of it.
+ * The light covers the whole table's shadow, since the bare floor shows all of it. `shadow` is its map's size in pixels.
  */
-export function Lighting({ traced = false }: { traced?: boolean }) {
+export function Lighting({ traced = false, shadow = 4096 }: { traced?: boolean; shadow?: number }) {
   return (
     <>
       <Safe fallback={<><ambientLight intensity={1.5} /><color attach="background" args={["#f0f0f0"]} /></>}>
@@ -120,7 +120,7 @@ export function Lighting({ traced = false }: { traced?: boolean }) {
         <Studio traced={traced} />
       </Safe>
       <directionalLight position={[-1.6, 2.4, -0.6]} intensity={3.5} color="#fff3e2" castShadow
-        shadow-mapSize={[4096, 4096]} shadow-bias={-0.0002} shadow-normalBias={0.01} shadow-radius={6}>
+        shadow-mapSize={[shadow, shadow]} shadow-bias={-0.0002} shadow-normalBias={0.01} shadow-radius={6}>
         <orthographicCamera attach="shadow-camera" args={[-2.6, 2.6, 2.6, -2.6, 0.5, 8]} />
       </directionalLight>
     </>
