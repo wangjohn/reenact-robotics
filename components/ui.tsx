@@ -159,7 +159,8 @@ export function Select({ small, className, ...props }: SelectHTMLAttributes<HTML
  * The card in the top-left corner of a full-screen page: a way back to Skills, where you are, then any actions.
  * The same on progress and Review, so the way out is always in the same place.
  */
-export function BackCard({ title, detail, children }: { title: string; detail?: string; children?: ReactNode }) {
+/** `example` marks a skill that ships with the app, so a replay of it is not taken for this organization's own work. */
+export function BackCard({ title, detail, example, children }: { title: string; detail?: string; example?: boolean; children?: ReactNode }) {
   return (
     <Card className={cx("flex min-w-0 items-center gap-2 p-1.5 shadow-float", !children && "pr-4")} data-testid="back-card">
       <Link href="/skills" aria-label="Back to Skills" className="grid size-8 shrink-0 place-items-center rounded-control text-muted hover:bg-ground hover:text-ink">
@@ -171,6 +172,7 @@ export function BackCard({ title, detail, children }: { title: string; detail?: 
         <span className="truncate font-medium">
           {title} {detail && <span className="font-normal text-muted max-sm:hidden">{detail}</span>}
         </span>
+        {example && <Tag>Example</Tag>}
       </span>
       {children && (
         <>
