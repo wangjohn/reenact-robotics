@@ -39,7 +39,7 @@ APPROACH_SPEED = 0.12  # meters a second
 MAX_DROP = 0.02  # or up to this much higher, if the fingers cannot go lower
 MAX_BIN_DROP = 0.08  # or this much, over a bin with things sticking up from it
 CLEARANCE = 0.06  # travel at least this far above where the move ends
-INK_GAP = 0.0025  # a marker's tip this close to a sheet leaves ink
+INK_GAP = 0.001  # a marker's tip this close to a sheet leaves ink
 STAND_TILT = -90.0  # tilted this way, the UR5e's wrist sits above the tool, not between it and the table
 PLAN_BUDGET = 40  # most straight lines and swings tried while planning one series of moves
 SWING_SPEED = 1.5  # radians a second: the fastest joint, swinging to another arm pose
@@ -76,6 +76,7 @@ class Driver:
         self._ik_data = mujoco.MjData(world.model)
         self._q = world.data.qpos[:6].copy()  # last commanded arm joints
         self._rest = self._q.copy()  # the arm's pose at the start: elbow up, out of the way
+        self._leaving: str | None = None  # a thing just let go of, that the fingers may brush while backing off it
         self.yaw = 0.0  # gripper rotation about the vertical, degrees
         self.tilt = 0.0  # gripper tilt about its finger axis, degrees; 0 points straight down
 
@@ -173,7 +174,7 @@ class Driver:
                 return option
         return options[0]
 
-    def plan(self, moves, swing: bool = True) -> list[tuple[np.ndarray, list]]:
+    def plan(self, moves, swing: bool = True, allowed=frozenset()) -> list[tuple[np.ndarray, list]]:
         """Work out a series of moves on the arm alone, without moving anything, and check them against everything
         where it is now. Each move is (target, yaw, tilt), None keeping the yaw or tilt, and an optional speed: a
         straight line of the tool point. Where a straight line cannot be made (out of reach, or the arm or what it
@@ -188,8 +189,9 @@ class Driver:
         m.geom_margin[np.isin(m.geom_bodyid, list(robot))] = REHEARSE_MARGIN
         try:
             # What it touches already (a thing just let go of, the one beside what it just picked) it may move away from.
-            touching = self._touching(self._q, robot)
+            touching = self._touching(self._q, robot) | set(allowed)
             budget = [PLAN_BUDGET if swing else 0]
+            self._always = set(allowed)  # what the moves are meant to touch throughout (the paper being drawn on)
             return self._plan(list(moves), 0, (self.position, self.yaw, self.tilt, self._q), robot, touching, budget)
         finally:
             m.geom_margin[:] = margins
@@ -202,7 +204,7 @@ class Driver:
         speed = rest[0] if rest else REFERENCE["limits"]["max_speed_m_s"]
         target = np.asarray(target, dtype=float)
         want_tilt = tilt if want_tilt is None else float(want_tilt)
-        allowed = touching if i == 0 else set()
+        allowed = touching if i == 0 else touching & self._always
         problem = None
         try:
             straight = list(self._path(pos, yaw, tilt, q, target, want_yaw, want_tilt, speed))
@@ -213,7 +215,7 @@ class Driver:
         end_yaw = straight[-1][0] if straight else (yaw if want_yaw is None else want_yaw)
         if budget[0] > 0:
             # A swing may not pass through what the arm starts against, only a straight line out from it.
-            options = itertools.chain(options, self._swings(q, yaw, tilt, target, end_yaw, want_tilt, robot, set()))
+            options = itertools.chain(options, self._swings(q, yaw, tilt, target, end_yaw, want_tilt, robot, set(self._always)))
         for frames in options:
             budget[0] -= 1
             try:
@@ -304,9 +306,12 @@ class Driver:
         w = self.world
         w.advance(self._q, 1 / FPS)
         pushing = w.grip == 0 and not w.held  # closed, empty fingers are a pusher
-        hits = [h for h in w.arm_contacts() if not (pushing and h != "table" and not w.thing(h).fixed)]
+        hits = [h for h in w.arm_contacts() if not (pushing and h != "table" and not w.thing(h).fixed) and h != self._leaving]
         if hits:
             raise DriverError("collision", f"The gripper would collide with {hits[0]}")
+        pressed = w.pressed_into() if w.held else None
+        if pressed:
+            raise DriverError("collision", f"{w.held} would be pressed into {pressed}")
         if w.held and w.thing(w.held).marks:
             self._ink(w.held)
 
@@ -459,7 +464,7 @@ class Driver:
         half_height = float(np.abs(rot[2]) @ np.asarray(w.thing(name).size) / 2)
         return center_to_tcp, float(center_to_tcp[2] + half_height)
 
-    def _stand_pose(self, held_end: float, facing: float | None, moves) -> list:
+    def _stand_pose(self, held_end: float, facing: float | None, moves, allowed=frozenset()) -> list:
         """Plan moves that stand the held thing on end, held end on top: the tool tilted STAND_TILT, pointing toward
         the held end, turned about the vertical so that end faces `facing` (either way round), or any way if facing
         is None. `moves` gives the moves for a tool yaw; the first yaw whose moves the arm can make is planned."""
@@ -469,7 +474,7 @@ class Driver:
         for toward in towards:
             yaw = toward + 90  # a tool tilted -90 points 90 degrees clockwise of its finger axis
             try:
-                return self.plan(moves(self.yaw + (yaw - self.yaw + 180) % 360 - 180))
+                return self.plan(moves(self.yaw + (yaw - self.yaw + 180) % 360 - 180), allowed=allowed)
             except DriverError as error:
                 problem = problem or str(error)
         raise DriverError("unreachable", f"The arm cannot stand it up there. {problem}")
@@ -502,7 +507,11 @@ class Driver:
             self.follow(segments[:5])
             w.let_go()
             self.wait(0.5)
-            self.follow(segments[5:])
+            self._leaving = name  # the fingers may brush it on the way up: the placing step checks it still stands
+            try:
+                self.follow(segments[5:])
+            finally:
+                self._leaving = None
             return
         tool_yaw = None if yaw is None else self.yaw + _half_turn(yaw - w.yaw(name))
         here = self.position
@@ -573,7 +582,7 @@ class Driver:
             raise DriverError("not_paper", f"{sheet} is not a sheet to draw on")
         held_end = self._hold_near_end()
         here = self.position
-        touch = w.thing(sheet).size[2] + 0.0005
+        touch = w.thing(sheet).size[2] + 0.0002  # just on the paper
 
         def moves(tool_yaw):
             tip = min((self._carried(end, tool_yaw, STAND_TILT) for end in w.ends(name)), key=lambda v: v[2])
@@ -589,7 +598,7 @@ class Driver:
                 path.append((at(*stroke[-1], touch + lift), None, None, speed))
             last = strokes[-1][-1]
             return path + [(at(*last, TRAVEL_HEIGHT), None, None), (at(*last, TRAVEL_HEIGHT), None, 0.0)]
-        self.follow(self._stand_pose(held_end, None, moves))
+        self.follow(self._stand_pose(held_end, None, moves, allowed={sheet}))
 
     def home(self) -> None:
         self.travel_to(HOME, 0.0)

@@ -14,6 +14,7 @@ import numpy as np
 from .model import FINGER_OPEN, THING_GROUP, build_model
 from .scene import SceneSpec, Thing
 
+GRIP_DEPTH = 0.008  # meters: how far below a thing's top the fingertips must reach to hold it
 FINGER_CLEARANCE = 0.012  # meters each side: fingers open this far past what they are about to grasp or let go of
 
 HOME = np.array([0.0, 0.4, 0.35])
@@ -211,14 +212,27 @@ class World:
             self.recording.frames.append(np.hstack([self.data.xpos, self.data.xquat]).astype(np.float32))
 
     def between_fingers(self) -> str | None:
-        """The movable thing the fingertips are around, if any."""
+        """The movable thing the fingertips are around, if any: the point between them inside it, and far enough
+        below its top that the finger pads reach down its sides, not just its top edge."""
         for t in self.scene.things:
             if t.fixed:
                 continue
             body = self.model.body(t.name).id
             local = self.data.xmat[body].reshape(3, 3).T @ (self.tcp - self.data.xpos[body])
-            if np.all(np.abs(local) <= np.array(t.size) / 2 + 0.008):
+            if np.all(np.abs(local) <= np.array(t.size) / 2 + 0.002) and self.top(t.name) - self.tcp[2] >= min(GRIP_DEPTH, self.half_height(t.name)):
                 return t.name
+        return None
+
+    def pressed_into(self, depth: float = 0.002) -> str | None:
+        """What the held thing is pressed into, more than `depth` meters deep ("table" for the table), if anything."""
+        m, d = self.model, self.data
+        held = m.body(self.held).id
+        for c in d.contact[: d.ncon]:
+            bodies = int(m.geom_bodyid[c.geom1]), int(m.geom_bodyid[c.geom2])
+            if held in bodies and c.dist < -depth:
+                other = m.body(bodies[1] if bodies[0] == held else bodies[0]).name
+                if not other.startswith("robot/"):
+                    return "table" if other == "world" else other
         return None
 
     def touching(self) -> bool:

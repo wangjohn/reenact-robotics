@@ -3,7 +3,7 @@ and the scene's things.
 
 Movable things are free bodies with real contact physics. Each has a weld to the
 gripper that is switched on while it is held: grasping is an attachment, not friction.
-The gripper passes through movable things and collides with the table and fixed things.
+The gripper and arm collide with the table and with every thing; a held thing collides with everything but the arm.
 """
 
 from __future__ import annotations
@@ -39,8 +39,9 @@ def _add_thing(spec: mujoco.MjSpec, t: Thing, base: float) -> None:
     body = spec.worldbody.add_body(name=t.name, pos=[*t.pos, base + sz / 2 + (0.001 if base else 0)], quat=[math.cos(half_yaw), 0, 0, math.sin(half_yaw)])
     # Collision bits: 1 the arm's links and things, 2 the gripper, 4 a held thing (see World.hold). Things meet the
     # arm, the gripper and each other. A held thing meets the table and other things but not the arm holding it.
+    # Friction 0.5: wood on wood is about 0.3 to 0.5, so towers are no steadier than real ones.
     common = {"rgba": [*COLORS[t.color], 1], "group": THING_GROUP, "conaffinity": 7,
-              "friction": [1.0, 0.01, 0.002], "density": 400, "solref": CONTACT_SOLREF}
+              "friction": [0.5, 0.01, 0.002], "density": 400, "solref": CONTACT_SOLREF}
 
     if t.shape in ("box", "sheet"):
         body.add_geom(name=t.name, type=BOX, size=[sx / 2, sy / 2, sz / 2], **common)
@@ -92,7 +93,7 @@ def _compile(scene_json: str) -> mujoco.MjModel:
     world.add_light(pos=[0.4, -0.4, 1.6], dir=[-0.2, 0.5, -1], diffuse=[0.7, 0.7, 0.68])
     world.add_light(pos=[-0.6, 1.2, 1.2], dir=[0.4, -0.6, -1], diffuse=[0.3, 0.3, 0.32], castshadow=False)
     world.add_geom(name="table/top", type=BOX, size=[0.65, 0.5, 0.01], pos=[0, 0.35, -0.01], rgba=[1, 1, 1, 1],
-                   conaffinity=7, group=THING_GROUP, friction=[1.0, 0.01, 0.001], solref=CONTACT_SOLREF)
+                   conaffinity=7, group=THING_GROUP, friction=[0.5, 0.01, 0.001], solref=CONTACT_SOLREF)
 
     # A simple parallel gripper on the UR5e's tool flange. Its geoms (contype 2) meet the table and things.
     flange = spec.body("wrist_3_link")

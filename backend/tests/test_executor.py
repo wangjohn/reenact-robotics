@@ -266,7 +266,7 @@ def test_dominoes_too_far_apart_do_not_all_fall_and_the_goal_says_so():
     skill = DOMINOES.model_copy(deep=True)
     for step in skill.program.steps:
         if step.op == "place":
-            step.offset = (step.offset[0] * 2.1, step.offset[1])  # 8.4 cm apart: farther than a block is tall
+            step.offset = (step.offset[0] * 2.3, step.offset[1])  # 9.2 cm apart: farther than a block is tall, even sliding as it falls
     result = run_skill(skill, World(DOMINOES_SCENE), verification=True)
     goals = result.to_dict()["goals"]
     assert result.status == "completed" and goals[0]["met"] and not all(g["met"] for g in goals)
