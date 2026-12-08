@@ -1,0 +1,2987 @@
+{
+ "title": "Dominoes",
+ "prompt": "Stand the jenga blocks up as dominoes and push the first one. They must all fall together when pushed.",
+ "status": "ready",
+ "video": "video.mp4",
+ "video_name": "video.mp4",
+ "keyframes": [
+  {
+   "t": 0.0,
+   "image": "image-1.jpg"
+  },
+  {
+   "t": 1.0,
+   "image": "image-2.jpg"
+  },
+  {
+   "t": 2.0,
+   "image": "image-3.jpg"
+  },
+  {
+   "t": 7.4,
+   "image": "image-4.jpg"
+  },
+  {
+   "t": 8.6,
+   "image": "image-5.jpg"
+  },
+  {
+   "t": 10.6,
+   "image": "image-6.jpg"
+  },
+  {
+   "t": 14.4,
+   "image": "image-7.jpg"
+  },
+  {
+   "t": 14.87,
+   "image": "image-8.jpg"
+  }
+ ],
+ "log": [
+  {
+   "id": 1,
+   "kind": "thinking",
+   "text": "I'm going to start by pulling a few frames to see what's in the video.\n\n",
+   "t": 1.1
+  },
+  {
+   "id": 2,
+   "kind": "tool",
+   "text": "Picking keyframes from the video",
+   "t": 1.1,
+   "tool": "sample_frames",
+   "status": "ok",
+   "detail": "8 frames",
+   "image": "image-9.jpg"
+  },
+  {
+   "id": 3,
+   "kind": "thinking",
+   "text": "I'm looking at a person seated across the table, facing the camera. The block count is at the 12.8-second mark, so I'll check frame 0 and frame 12.8 more closely.\n\n",
+   "t": 3.1
+  },
+  {
+   "id": 4,
+   "kind": "tool",
+   "text": "Looking closely at the video",
+   "t": 3.1,
+   "tool": "look_at_frame",
+   "status": "ok",
+   "detail": "0.0 seconds in",
+   "image": "image-10.jpg"
+  },
+  {
+   "id": 5,
+   "kind": "tool",
+   "text": "Looking closely at the video",
+   "t": 3.1,
+   "tool": "look_at_frame",
+   "status": "ok",
+   "detail": "12.8 seconds in",
+   "image": "image-11.jpg"
+  },
+  {
+   "id": 6,
+   "kind": "thinking",
+   "text": "I'm counting eight blocks in the photo, colored blue, pink, wood, blue, orange, red, blue, and pink from left to right, and I'm estimating the spacing between them. I'm checking their size against a standard Jenga block, roughly 7.5 by 2.5 by 1.5 cm, and working out which faces are showing to the camera.\n\nI'm checking the spacing against the block height, since the dominoes need to be closer than 7.5 cm to fall. Next I'm working out which end of the row the robot pushes from, and I'm going to look at the 13 to 14 second frames to see where its hand is.\n\n",
+   "t": 7.7
+  },
+  {
+   "id": 7,
+   "kind": "tool",
+   "text": "Looking closely at the video",
+   "t": 7.7,
+   "tool": "look_at_frame",
+   "status": "ok",
+   "detail": "12.9 s to 14.2 s",
+   "image": "image-12.jpg"
+  },
+  {
+   "id": 8,
+   "kind": "thinking",
+   "text": "I'm working out the push direction: the blue block on the camera's left gets shoved to the right, so everything falls rightward. Treating the robot as standing where the camera is, that means pushing toward its right with yaw 0, so the thin side of each standing block faces that way and the wide face sits across the row, which runs along x. Next I need to lay out the starting arrangement, with eight blocks lying flat in a pile.\n\nI'm sizing the starting pile now: the blocks are small, about 7.5 by 2.5 cm lying flat, so I'll spread them in a loose cluster without overlaps rather than in a neat row. The final domino row will be around 28 cm across, centered on the target line, while the cluster sits further back. I'm also noting the colour mix to keep track of their order in the row.\n\nI'm deciding how to place the eight blocks in the row: since the gripper's fingers could clip a neighbouring standing block, I'll space them a bit wider, about 4.5 cm apart, which spans roughly 31 cm centred on the line. Because the loop can't compute offsets on its own, I'll write out a separate pick-and-place for each block.\n\nI'm going with a 4.5 cm spacing for the row, so the eight blocks span about 31 cm and the fingers have room. I'll write the push as its own step, and then name the blocks individually so I can build the scene.\n\n",
+   "t": 23.3
+  },
+  {
+   "id": 9,
+   "kind": "note",
+   "text": "Eight Jenga blocks lying in a pile, then stood up in a row from left to right and pushed from the left end. Building the scene.",
+   "t": 23.3
+  },
+  {
+   "id": 10,
+   "kind": "tool",
+   "text": "Building the scene",
+   "t": 23.3,
+   "tool": "build_scene",
+   "status": "ok",
+   "detail": "8 things",
+   "image": "image-14.jpg",
+   "check": {
+    "matches": false,
+    "differences": "Video shows the blocks in a tight cluster at the far edge, partly covered by the person's hands, with light blue, orange and red blocks standing upright or stacked; simulation shows eight flat blocks laid out in a neat three-row grid near the table center.\nVideo shows the blocks pushed against the far edge, roughly 20+ cm farther from the robot than the simulation's grid at y\u22480.56\u20130.63.",
+    "moment": "start",
+    "t": 0.0,
+    "frame": "image-13.jpg"
+   }
+  },
+  {
+   "id": 11,
+   "kind": "thinking",
+   "text": "I'm checking the video's first frame, which is mostly hands, and the blocks are far away in it. The y limit stops at 0.66, so I'm trying to keep the pile as close to that edge as I can. I'm moving the rows to y=0.585, 0.615, and 0.645, packing them tighter.\n\nI'm checking the spacing math: a half-depth of 0.0125 caps the rows at about 0.6575, and I'm leaving 0.005 between rows and 0.08 between columns.\n\n",
+   "t": 33.7
+  },
+  {
+   "id": 12,
+   "kind": "note",
+   "text": "Moving the pile as far back as the arm reaches and packing it tighter.",
+   "t": 33.7
+  },
+  {
+   "id": 13,
+   "kind": "tool",
+   "text": "Building the scene",
+   "t": 33.7,
+   "tool": "build_scene",
+   "status": "ok",
+   "detail": "8 things",
+   "image": "image-16.jpg",
+   "check": {
+    "matches": false,
+    "differences": "Video shows the blocks in a single loose row (light blue, light blue, orange, red, light blue, pink) running left-right near the person at the far edge; simulation shows a compact 3-row brick-pattern cluster.\nVideo shows one pale wood/white block lying lengthwise at the left end of the row and a pink piece being held by the person's hand at the right end; simulation has all blocks flat in the tidy grid.",
+    "moment": "start",
+    "t": 0.0,
+    "frame": "image-15.jpg"
+   }
+  },
+  {
+   "id": 14,
+   "kind": "thinking",
+   "text": "I'm aiming for a loose row of eight blocks along x at about y 0.62, mixing orientations so some face the camera end-on. I'm also matching the video, where the light blue long block sits at the left, roughly at x -0.06.\n\nNow I'm placing the eight blocks along x at y 0.62, with the yaw-0 blocks spaced by their 0.0375 half-width and the yaw-90 ones by 0.0125, so the row runs from about x -0.21 to 0.24 without overlapping.\n\n",
+   "t": 47.3
+  },
+  {
+   "id": 15,
+   "kind": "note",
+   "text": "The check reads the start as a loose row of blocks at the far side. Rearranging to match.",
+   "t": 47.3
+  },
+  {
+   "id": 16,
+   "kind": "tool",
+   "text": "Building the scene",
+   "t": 47.3,
+   "tool": "build_scene",
+   "status": "ok",
+   "detail": "8 things",
+   "image": "image-18.jpg",
+   "check": {
+    "matches": false,
+    "differences": "Video shows the blocks clustered near the person (robot side) at the far edge from the camera, with light blue blocks, an orange and a red block lying flat side by side in a compact group; simulation shows a long single row of eight blocks spread across about 45 cm.\nVideo shows no wooden/natural colored block visible at the left end; simulation has a wood block at the row's left end.\nVideo shows the pink block being held in the person's hands rather than resting in the row; simulation shows two pink blocks placed at the right end.",
+    "moment": "start",
+    "t": 0.0,
+    "frame": "image-17.jpg"
+   }
+  },
+  {
+   "id": 17,
+   "kind": "thinking",
+   "text": "I'm finding the start frame hard to check, since hands are blocking it. I want a tighter layout, maybe a group about 20cm across, with a center row of yaw-90 blocks and blue blocks on the sides. The pink and wood ones are further back and probably out of the camera's view anyway.\n\nI'm laying out a tighter cluster about 20cm wide: a front row of blue, yaw-90 red, orange and blue blocks, with wood and pink set back. The yaw-90 group needs its center pulled back to keep the corners from touching. I'm going to stop tuning this soon and try one more pass before moving on.\n\n",
+   "t": 63.6
+  },
+  {
+   "id": 18,
+   "kind": "note",
+   "text": "Tightening it into a compact group as a last pass on the start layout; the first frame is mostly covered by hands, so I won't chase it further.",
+   "t": 63.6
+  },
+  {
+   "id": 19,
+   "kind": "tool",
+   "text": "Building the scene",
+   "t": 63.6,
+   "tool": "build_scene",
+   "status": "ok",
+   "detail": "8 things",
+   "image": "image-20.jpg",
+   "check": {
+    "matches": false,
+    "differences": "Video shows the block group at the far edge of the table, slightly left of center in the plan; simulation centers it near x\u22480.04, roughly matching.\nVideo shows a light-blue block, then a blue block, an orange block and a red block in a row, with a pink block held in the person's hands at the right end; simulation has a blue upright block, orange and red blocks between two flat blue blocks, with no block in hand.\nVideo shows no separate row of blocks behind (farther up) with a wood-colored block and a pink block; simulation has a wood block and a pink block at y\u22480.647 behind the row.\nVideo shows the row of blocks still being assembled by hand, partly hidden; simulation shows a complete arrangement.",
+    "moment": "start",
+    "t": 0.0,
+    "frame": "image-19.jpg"
+   }
+  },
+  {
+   "id": 20,
+   "kind": "thinking",
+   "text": "I'm setting aside the leftover complaints about the hand-occluded state, since that can't be modeled, and moving on to writing the skill. For the dominoes row at y=0.45, I'm working out the placement order, starting from the far right end and moving leftward, with the arm approaching from above.\n\nI'm settling the placement details now: I'll use the learned place with two retries for the standing blocks, since precise positioning matters there and runtime checks will catch failures. For recovery, a failed placement gets retried, a premature fall means stopping, and if the push doesn't topple all eight, I'll stop and call the person.\n\n",
+   "t": 89.7
+  },
+  {
+   "id": 21,
+   "kind": "note",
+   "text": "Now the skill: stand all eight up in a row along x, 4.5 cm apart, with their wide faces toward the next block, in the video's colour order, then push the leftmost one toward the robot's right.",
+   "t": 89.7
+  },
+  {
+   "id": 22,
+   "kind": "tool",
+   "text": "Writing the skill",
+   "t": 89.7,
+   "tool": "write_skill",
+   "status": "ok",
+   "detail": "jenga-domino-row v1"
+  },
+  {
+   "id": 23,
+   "kind": "tool",
+   "text": "Running it in simulation",
+   "t": 90.4,
+   "tool": "run_simulation",
+   "status": "ok",
+   "simulation_id": 5,
+   "detail": "8 of 8 goals met",
+   "passed": true,
+   "image": "image-22.jpg",
+   "check": {
+    "matches": false,
+    "differences": "Video: blocks end loosely scattered in a wide, staggered arrangement (light blue, pink, wood at robot's right; blue, orange, red, blue in middle at different depths; pink lying far off to the robot's left), not a tight line. Simulation: all eight blocks placed end to end in one straight tight row along x.\nVideo: pink block ends well apart on the robot's left side; simulation: pink blocks inside the row at its ends/near middle.\nVideo: color order across the table differs (from robot's right: light blue, pink, wood, light blue, orange, red, light blue, pink); simulation row from robot's left reads blue, pink, wood, blue, orange, red, blue, pink but packed with no gaps and moved ~15 cm toward the robot.",
+    "moment": "end",
+    "t": 14.9,
+    "frame": "image-21.jpg"
+   }
+  },
+  {
+   "id": 24,
+   "kind": "thinking",
+   "text": "All goals are met now. The check flags scatter and location, and it also reads the video's left-right orientation as reversed. It says pink sits to the robot's left, but in the video pink is on the camera's right. So it's treating the robot as sitting where the person sits and facing the camera, which would make the push direction toward the robot's left.\n\nThe check is also reading the robot's orientation as the reverse of the camera's, so I'm considering whether the video camera works like the sim's front view: both look at the person or robot from across the table. If so, the first block on camera-left sits at the robot's right, and the push would point toward its left. Before settling on that, I still need to check whether the blocks in the video are close enough to the robot to matter.\n\nI'm placing the pile near the robot's side, around y 0.30 to 0.36, and the front row at y 0.41. Mirroring the scene across x means the pile goes on the opposite side from the camera's view, with pink at the robot's left.\n\nI'm laying out the pile and the front row in the mirrored layout, checking that the flat blocks and the yaw-90 blocks don't overlap in x. The pink and red blocks look clear of each other as well. I'm keeping the front row at y 0.45 and weighing whether that matches the scatter in the video.\n\nI'm laying out the full row now: pink at the far end, then the blocks in order toward the pushed blue one at the near end. The push goes in direction 180 on that first blue block. The scatter in the video was just the physics of a pink block flying off, not something the demonstrator intended.\n\n",
+   "t": 116.1
+  },
+  {
+   "id": 25,
+   "kind": "thinking",
+   "text": "All eight dominoes fell in the chain, which suggests the camera's left is the robot's right. I'm mirroring the layout so the first domino sits on the robot's right and the push runs toward its left.\n\n",
+   "t": 116.1
+  },
+  {
+   "id": 26,
+   "kind": "tool",
+   "text": "Building the scene",
+   "t": 116.1,
+   "tool": "build_scene",
+   "status": "ok",
+   "detail": "8 things",
+   "image": "image-24.jpg",
+   "check": {
+    "matches": false,
+    "differences": "Video shows the blocks at the far edge of the table, right in front of the person; simulation places them near the table center, about 0.36 m from the robot.\nVideo shows the person's hands holding or covering pink blocks at the right end of the row, so the pink blocks cannot be placed with confidence; simulation shows the pink blocks laid flat at the left end.\nVideo shows a light blue, orange and red group, with the red block at the right of the cluster as seen from the camera; simulation has red, orange and blue upright blocks side by side in the middle of the row.\nVideo shows no visible wood-colored block or second row in front; simulation has a pale wood block and a pink block in a second row closer to the robot.",
+    "moment": "start",
+    "t": 0.0,
+    "frame": "image-23.jpg"
+   }
+  },
+  {
+   "id": 27,
+   "kind": "thinking",
+   "text": "I'm checking the colour order in the scene against the video, since the description I had doesn't line up with the simulation's placement. In the video the objects run blue, blue, orange, red from the camera's left, and I'm trying to work out whether the mirrored front view gives the same sequence.\n\nThe picture's ordering checks out: blue flat, blue upright, orange, red, blue, pink, which matches the video. The complaints from the check come from the occluded starting frame, so I'll stop chasing them and write the mirrored skill.\n\n",
+   "t": 137.5
+  },
+  {
+   "id": 28,
+   "kind": "note",
+   "text": "The start frame is mostly hidden by hands, and seen from the front the colour order now matches the video, so I'm leaving the layout as it is. Rewriting the skill mirrored.",
+   "t": 137.5
+  },
+  {
+   "id": 29,
+   "kind": "tool",
+   "text": "Writing the skill",
+   "t": 137.5,
+   "tool": "write_skill",
+   "status": "ok",
+   "detail": "jenga-domino-row v2"
+  },
+  {
+   "id": 30,
+   "kind": "tool",
+   "text": "Running it in simulation",
+   "t": 137.5,
+   "tool": "run_simulation",
+   "status": "ok",
+   "simulation_id": 6,
+   "detail": "8 of 8 goals met",
+   "passed": true,
+   "image": "image-26.jpg",
+   "check": {
+    "matches": false,
+    "differences": "Video shows the blocks spread out on the table in a loose, scattered arrangement (several blocks lying flat in a staggered line, with a pink block set apart well off to the side); simulation shows all eight blocks leaning in a tight domino-like row near the table center.\nVideo shows a light pink block about 20 cm away from the others; simulation has every block within a compact ~30 cm row.\nVideo shows the blocks lying flat and not stacked; simulation shows them leaning on one another in a chain.",
+    "moment": "end",
+    "t": 14.9,
+    "frame": "image-25.jpg"
+   }
+  },
+  {
+   "id": 31,
+   "kind": "thinking",
+   "text": "Both goals are met now, so the remaining question is why the blocks look different. My guess is the spacing: at 4.5 cm apart, which is less than the block height, they end up leaning on each other, whereas the video has wider gaps that let them settle flat.\n\nI'm working out the block width from the pixel measurements: about 18 px wide and 55 px tall, a ratio near 3, which would fit a 2.5 by 7.5 cm face pointing at the camera. That doesn't line up cleanly with how they fell, though, so this resolution is too coarse to trust the dimensions.\n\nComparing the video's spacing to the simulation's, the gaps come out about the same, roughly 4 cm. The real difference is the blocks lying flat in the video, and I suspect that comes down to physics detail rather than spacing alone. Raising the spacing to around 6 cm might let them settle flatter, and that would still keep the toppling block within reach of the next one.\n\nWeighing whether to push the spacing higher to get flatter blocks, I'm deciding it isn't needed: the goal of all blocks falling together is already met, and leaning blocks still count as fallen, so I'll just explain the difference in my final message.\n\n",
+   "t": 160.7
+  },
+  {
+   "id": 32,
+   "kind": "note",
+   "text": "I wrote the skill `jenga-domino-row` and tested it in the simulator. All eight blocks fell in one chain from a single push. The automatic video check still marks a difference, which I explain below.\n\n**What the skill does:** The robot picks up each of the eight Jenga blocks and stands it on end. It builds one straight row across the table, 45 cm from its base, with the blocks 4.5 cm apart and their wide faces toward the next block. The colours go in the video's order. It builds from the end where the chain stops toward the end it will push, so it never reaches over a standing block. Then it pushes the end block, `blue_1`, toward its left, and each block knocks over the next. The goals check that all eight blocks have fallen.\n\n**What I assumed about the scene:** In the video the camera faces you from across the table, just as the simulator's front view faces the robot. So I treated you as standing where the robot is: the block on the camera's left (the one you pushed) is on the robot's right. My first version had this mirrored; it also passed, but I rebuilt it this way to match the video. I gave the blocks standard Jenga sizes (7.5 \u00d7 2.5 \u00d7 1.5 cm) and laid them flat in a loose pile near the robot. The first frame of the video is mostly hidden by your hands, so the exact pile layout is a guess. That is why the check never matched the starting scene, and I stopped adjusting it. It doesn't affect the skill, because the robot looks up each block by name when a run starts.\n\n**Test:** The simulator run finished with no failed steps, and all eight \"fallen\" goals were met.\n\n**Verdict:** The skill does what you asked: the robot stands the blocks up as dominoes, pushes the first one, and they all fall together. The video check failed because of how the blocks came to rest. In the simulator they end up leaning on one another in a tidy row; in your video they bounced and scattered, with one pink block sliding off to the side. Where blocks land after falling is down to physics, not something the skill controls, so I left it alone.\n\n**Open choice:** I didn't ask you anything. If the colour order doesn't matter, or you want the push from the other end, it's a quick change.",
+   "t": 160.7
+  },
+  {
+   "id": 33,
+   "kind": "done",
+   "text": "Ready for you to review",
+   "t": 160.7
+  }
+ ],
+ "scene_id": 19,
+ "skill_id": 15,
+ "scenes": [
+  {
+   "id": 18,
+   "name": "Jenga dominoes",
+   "spec": {
+    "things": [
+     {
+      "name": "blue_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.075,
+       0.6
+      ],
+      "yaw": 0.0,
+      "color": "blue",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "blue_2",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.02,
+       0.595
+      ],
+      "yaw": 90.0,
+      "color": "blue",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "orange_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.01,
+       0.595
+      ],
+      "yaw": 90.0,
+      "color": "orange",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "red_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.04,
+       0.595
+      ],
+      "yaw": 90.0,
+      "color": "red",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "blue_3",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.095,
+       0.6
+      ],
+      "yaw": 0.0,
+      "color": "blue",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "wood_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.075,
+       0.647
+      ],
+      "yaw": 0.0,
+      "color": "wood",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "pink_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.095,
+       0.647
+      ],
+      "yaw": 0.0,
+      "color": "pink",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "pink_2",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.175,
+       0.6
+      ],
+      "yaw": 0.0,
+      "color": "pink",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     }
+    ]
+   }
+  },
+  {
+   "id": 19,
+   "name": "Jenga dominoes",
+   "spec": {
+    "things": [
+     {
+      "name": "blue_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.075,
+       0.365
+      ],
+      "yaw": 0.0,
+      "color": "blue",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "blue_2",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.02,
+       0.36
+      ],
+      "yaw": 90.0,
+      "color": "blue",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "orange_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.01,
+       0.36
+      ],
+      "yaw": 90.0,
+      "color": "orange",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "red_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.04,
+       0.36
+      ],
+      "yaw": 90.0,
+      "color": "red",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "blue_3",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.095,
+       0.365
+      ],
+      "yaw": 0.0,
+      "color": "blue",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "pink_2",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.175,
+       0.365
+      ],
+      "yaw": 0.0,
+      "color": "pink",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "wood_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.075,
+       0.31
+      ],
+      "yaw": 0.0,
+      "color": "wood",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "pink_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.095,
+       0.31
+      ],
+      "yaw": 0.0,
+      "color": "pink",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     }
+    ]
+   }
+  }
+ ],
+ "skills": [
+  {
+   "id": 14,
+   "name": "jenga-domino-row",
+   "description": "Stands eight Jenga blocks on end in a domino row and pushes the first one so the whole row falls in a chain.",
+   "intent": "## Goal\nStand all eight Jenga blocks on end as dominoes in one straight row running left to right in front of the robot, then push the leftmost block toward the robot's right so that every block falls, each knocking over the next.\n\n## Taught by\nA video demonstration (15 s). The person took Jenga blocks from a loose pile and stood them on end one by one in a left-to-right row (light blue, pink, wood, light blue, orange, red, light blue, pink from the camera's left), then flicked the leftmost block and the whole row fell to the right.\n\n## Clarifications\n- Row: along x at y = 0.45 m, centered on x = 0, block centers 4.5 cm apart (x = -0.1575 ... +0.1575). The spacing is well under a block's standing height (7.5 cm), so each falling block reaches the next one.\n- Each block stands with its thin side facing along the row (yaw 0), so its wide face is toward its neighbours and it tips along the row.\n- Colour order copies the video; nothing in the request says the order matters, so it is kept only for faithfulness.\n- The blocks are set up from the right end (where the chain stops) toward the left end (where the push happens), so the arm never reaches over a block that is already standing.\n- The push is on the leftmost block (blue_1), toward the robot's right (direction 0), as in the video.\n- I did not ask the teacher anything; the video and request settle what matters here.\n\n## Preconditions\n- Eight Jenga blocks (about 7.5 x 2.5 x 1.5 cm) lie flat within reach of the arm.\n- The strip of table at y about 0.43-0.47 m, x -0.2 to 0.2 m is clear.\n\n## If something goes wrong\n- A block fails to stand where it should (falls over or lands off its spot) after its retries: retry, picking it up again and standing it again.\n- Setting a block knocks over blocks already standing (the chain fires early): stop and call a person, since the row must be rebuilt.\n- After the push some blocks are still standing: stop and call a person.\n- A block cannot be picked up at all: stop and call a person; the chain needs all eight.",
+   "program": {
+    "steps": [
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "pink_2"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.1575,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "blue_3"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.1125,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "red_1"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.0675,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "orange_1"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.0225,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "blue_2"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       -0.0225,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "wood_1"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       -0.0675,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "pink_1"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       -0.1125,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "blue_1"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       -0.1575,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 1,
+      "on_fail": "stop",
+      "op": "push",
+      "object": "blue_1",
+      "direction": 0.0
+     }
+    ]
+   },
+   "goals": [
+    {
+     "object": "blue_1",
+     "fallen": true
+    },
+    {
+     "object": "pink_1",
+     "fallen": true
+    },
+    {
+     "object": "wood_1",
+     "fallen": true
+    },
+    {
+     "object": "blue_2",
+     "fallen": true
+    },
+    {
+     "object": "orange_1",
+     "fallen": true
+    },
+    {
+     "object": "red_1",
+     "fallen": true
+    },
+    {
+     "object": "blue_3",
+     "fallen": true
+    },
+    {
+     "object": "pink_2",
+     "fallen": true
+    }
+   ],
+   "scene_id": 18,
+   "evidence": {
+    "video": "video.mp4",
+    "prompt": "Stand the jenga blocks up as dominoes and push the first one. They must all fall together when pushed.",
+    "keyframes": [
+     0.0,
+     1.0,
+     2.0,
+     7.4,
+     8.6,
+     10.6,
+     14.4,
+     14.87
+    ],
+    "session_id": 4
+   }
+  },
+  {
+   "id": 15,
+   "name": "jenga-domino-row",
+   "description": "Stands eight Jenga blocks on end in a domino row and pushes the first one so the whole row falls in a chain.",
+   "intent": "## Goal\nStand all eight Jenga blocks on end as dominoes in one straight row running across the table in front of the robot, then push the block at the robot's right end toward the robot's left so that every block falls, each knocking over the next.\n\n## Taught by\nA video demonstration (15 s), filmed from across the table facing the demonstrator (the demonstrator is in the robot's place, so the camera's left is the robot's right). The person took Jenga blocks from a loose pile and stood them on end one by one in a row (light blue, pink, wood, light blue, orange, red, light blue, pink from their right to their left), then flicked the block at their right end and the whole row fell toward their left.\n\n## Clarifications\n- Row: along x at y = 0.45 m, centered on x = 0, block centers 4.5 cm apart (x = +0.1575 ... -0.1575). The spacing is well under a block's standing height (7.5 cm), so each falling block reaches the next.\n- Each block stands with its thin side facing along the row (yaw 0), so its wide face is toward its neighbours and it tips along the row.\n- Colour order copies the video, from the robot's right: blue_1, pink_1, wood_1, blue_2, orange_1, red_1, blue_3, pink_2. Nothing in the request says the order matters.\n- Blocks are set up starting at the robot's left end (where the chain stops) and working toward the right end (where the push happens).\n- The push is on blue_1 at the robot's right end, toward the robot's left (direction 180), as in the video.\n- I did not ask the teacher anything; the video and request settle what matters here. Where the blocks scatter after falling is physics, not part of the task.\n\n## Preconditions\n- Eight Jenga blocks (about 7.5 x 2.5 x 1.5 cm) lie flat within reach of the arm.\n- The strip of table at y about 0.43-0.47 m, x -0.2 to 0.2 m is clear.\n\n## If something goes wrong\n- A block fails to stand where it should (falls over or lands off its spot) after its retries: retry, picking it up again and standing it again.\n- Setting a block knocks over blocks already standing (the chain fires early): stop and call a person, since the row must be rebuilt.\n- After the push some blocks are still standing: stop and call a person.\n- A block cannot be picked up at all: stop and call a person; the chain needs all eight.",
+   "program": {
+    "steps": [
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "pink_2"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       -0.1575,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "blue_3"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       -0.1125,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "red_1"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       -0.0675,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "orange_1"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       -0.0225,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "blue_2"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.0225,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "wood_1"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.0675,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "pink_1"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.1125,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "blue_1"
+     },
+     {
+      "retries": 3,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.1575,
+       0.45
+      ],
+      "yaw": 0.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 1,
+      "on_fail": "stop",
+      "op": "push",
+      "object": "blue_1",
+      "direction": 180.0
+     }
+    ]
+   },
+   "goals": [
+    {
+     "object": "blue_1",
+     "fallen": true
+    },
+    {
+     "object": "pink_1",
+     "fallen": true
+    },
+    {
+     "object": "wood_1",
+     "fallen": true
+    },
+    {
+     "object": "blue_2",
+     "fallen": true
+    },
+    {
+     "object": "orange_1",
+     "fallen": true
+    },
+    {
+     "object": "red_1",
+     "fallen": true
+    },
+    {
+     "object": "blue_3",
+     "fallen": true
+    },
+    {
+     "object": "pink_2",
+     "fallen": true
+    }
+   ],
+   "scene_id": 19,
+   "evidence": {
+    "video": "video.mp4",
+    "prompt": "Stand the jenga blocks up as dominoes and push the first one. They must all fall together when pushed.",
+    "keyframes": [
+     0.0,
+     1.0,
+     2.0,
+     7.4,
+     8.6,
+     10.6,
+     14.4,
+     14.87
+    ],
+    "session_id": 4,
+    "verdict": "I wrote the skill `jenga-domino-row` and tested it in the simulator. All eight blocks fell in one chain from a single push. The automatic video check still marks a difference, which I explain below.\n\n**What the skill does:** The robot picks up each of the eight Jenga blocks and stands it on end. It builds one straight row across the table, 45 cm from its base, with the blocks 4.5 cm apart and their wide faces toward the next block. The colours go in the video's order. It builds from the end where the chain stops toward the end it will push, so it never reaches over a standing block. Then it pushes the end block, `blue_1`, toward its left, and each block knocks over the next. The goals check that all eight blocks have fallen.\n\n**What I assumed about the scene:** In the video the camera faces you from across the table, just as the simulator's front view faces the robot. So I treated you as standing where the robot is: the block on the camera's left (the one you pushed) is on the robot's right. My first version had this mirrored; it also passed, but I rebuilt it this way to match the video. I gave the blocks standard Jenga sizes (7.5 \u00d7 2.5 \u00d7 1.5 cm) and laid them flat in a loose pile near the robot. The first frame of the video is mostly hidden by your hands, so the exact pile layout is a guess. That is why the check never matched the starting scene, and I stopped adjusting it. It doesn't affect the skill, because the robot looks up each block by name when a run starts.\n\n**Test:** The simulator run finished with no failed steps, and all eight \"fallen\" goals were met.\n\n**Verdict:** The skill does what you asked: the robot stands the blocks up as dominoes, pushes the first one, and they all fall together. The video check failed because of how the blocks came to rest. In the simulator they end up leaning on one another in a tidy row; in your video they bounced and scattered, with one pink block sliding off to the side. Where blocks land after falling is down to physics, not something the skill controls, so I left it alone.\n\n**Open choice:** I didn't ask you anything. If the colour order doesn't matter, or you want the push from the other end, it's a quick change.",
+    "video_checks": {
+     "start": {
+      "matches": false,
+      "differences": "Video shows the blocks at the far edge of the table, right in front of the person; simulation places them near the table center, about 0.36 m from the robot.\nVideo shows the person's hands holding or covering pink blocks at the right end of the row, so the pink blocks cannot be placed with confidence; simulation shows the pink blocks laid flat at the left end.\nVideo shows a light blue, orange and red group, with the red block at the right of the cluster as seen from the camera; simulation has red, orange and blue upright blocks side by side in the middle of the row.\nVideo shows no visible wood-colored block or second row in front; simulation has a pale wood block and a pink block in a second row closer to the robot."
+     },
+     "end": {
+      "matches": false,
+      "differences": "Video shows the blocks spread out on the table in a loose, scattered arrangement (several blocks lying flat in a staggered line, with a pink block set apart well off to the side); simulation shows all eight blocks leaning in a tight domino-like row near the table center.\nVideo shows a light pink block about 20 cm away from the others; simulation has every block within a compact ~30 cm row.\nVideo shows the blocks lying flat and not stacked; simulation shows them leaning on one another in a chain."
+     }
+    }
+   }
+  }
+ ],
+ "runs": [
+  {
+   "id": 5,
+   "skill_id": 14,
+   "scene_id": 18,
+   "kind": "verification",
+   "initial_state": {
+    "scene": {
+     "things": [
+      {
+       "name": "blue_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.075,
+        0.6
+       ],
+       "yaw": 0.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "blue_2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.02,
+        0.595
+       ],
+       "yaw": 90.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "orange_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.01,
+        0.595
+       ],
+       "yaw": 90.0,
+       "color": "orange",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "red_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.04,
+        0.595
+       ],
+       "yaw": 90.0,
+       "color": "red",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "blue_3",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.095,
+        0.6
+       ],
+       "yaw": 0.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "wood_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.075,
+        0.647
+       ],
+       "yaw": 0.0,
+       "color": "wood",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "pink_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.095,
+        0.647
+       ],
+       "yaw": 0.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "pink_2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.175,
+        0.6
+       ],
+       "yaw": 0.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      }
+     ]
+    },
+    "qpos": [
+     -1.5708,
+     -1.5708,
+     1.5708,
+     -1.5708,
+     -1.5708,
+     0.0,
+     0.03,
+     0.03,
+     -0.075,
+     0.6,
+     0.0075,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     -0.02,
+     0.595,
+     0.0075,
+     0.7071067811865476,
+     0.0,
+     0.0,
+     0.7071067811865475,
+     0.01,
+     0.595,
+     0.0075,
+     0.7071067811865476,
+     0.0,
+     0.0,
+     0.7071067811865475,
+     0.04,
+     0.595,
+     0.0075,
+     0.7071067811865476,
+     0.0,
+     0.0,
+     0.7071067811865475,
+     0.095,
+     0.6,
+     0.0075,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     -0.075,
+     0.647,
+     0.0075,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.095,
+     0.647,
+     0.0075,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.175,
+     0.6,
+     0.0075,
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "qvel": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "time": 0.0,
+    "held": null,
+    "ink": []
+   },
+   "options": {
+    "seed": 7,
+    "policy_noise": 0.0,
+    "checks_enabled": true,
+    "slip": null
+   },
+   "status": "completed",
+   "result": {
+    "status": "completed",
+    "reason": null,
+    "skipped": [],
+    "goals": [
+     {
+      "object": "blue_1",
+      "fallen": true,
+      "met": true
+     },
+     {
+      "object": "pink_1",
+      "fallen": true,
+      "met": true
+     },
+     {
+      "object": "wood_1",
+      "fallen": true,
+      "met": true
+     },
+     {
+      "object": "blue_2",
+      "fallen": true,
+      "met": true
+     },
+     {
+      "object": "orange_1",
+      "fallen": true,
+      "met": true
+     },
+     {
+      "object": "red_1",
+      "fallen": true,
+      "met": true
+     },
+     {
+      "object": "blue_3",
+      "fallen": true,
+      "met": true
+     },
+     {
+      "object": "pink_2",
+      "fallen": true,
+      "met": true
+     }
+    ],
+    "score": {
+     "met": 8,
+     "total": 8
+    }
+   },
+   "events": [
+    {
+     "type": "step_start",
+     "t": 0.0,
+     "frame": 1,
+     "path": "steps.0",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 3.91,
+     "frame": 116,
+     "path": "steps.0",
+     "op": "pick",
+     "detail": "pink_2"
+    },
+    {
+     "type": "step_start",
+     "t": 3.91,
+     "frame": 116,
+     "path": "steps.1",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 8.84,
+     "frame": 261,
+     "path": "steps.1",
+     "op": "place",
+     "detail": "pink_2 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 8.84,
+     "frame": 261,
+     "path": "steps.2",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 14.11,
+     "frame": 416,
+     "path": "steps.2",
+     "op": "pick",
+     "detail": "blue_3"
+    },
+    {
+     "type": "step_start",
+     "t": 14.11,
+     "frame": 416,
+     "path": "steps.3",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 20.434,
+     "frame": 602,
+     "path": "steps.3",
+     "op": "place",
+     "detail": "blue_3 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 20.434,
+     "frame": 602,
+     "path": "steps.4",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 24.82,
+     "frame": 731,
+     "path": "steps.4",
+     "op": "pick",
+     "detail": "red_1"
+    },
+    {
+     "type": "step_start",
+     "t": 24.82,
+     "frame": 731,
+     "path": "steps.5",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 30.226,
+     "frame": 890,
+     "path": "steps.5",
+     "op": "place",
+     "detail": "red_1 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 30.226,
+     "frame": 890,
+     "path": "steps.6",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 34.612,
+     "frame": 1019,
+     "path": "steps.6",
+     "op": "pick",
+     "detail": "orange_1"
+    },
+    {
+     "type": "step_start",
+     "t": 34.612,
+     "frame": 1019,
+     "path": "steps.7",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 40.018,
+     "frame": 1178,
+     "path": "steps.7",
+     "op": "place",
+     "detail": "orange_1 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 40.018,
+     "frame": 1178,
+     "path": "steps.8",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 44.404,
+     "frame": 1307,
+     "path": "steps.8",
+     "op": "pick",
+     "detail": "blue_2"
+    },
+    {
+     "type": "step_start",
+     "t": 44.404,
+     "frame": 1307,
+     "path": "steps.9",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 49.81,
+     "frame": 1466,
+     "path": "steps.9",
+     "op": "place",
+     "detail": "blue_2 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 49.81,
+     "frame": 1466,
+     "path": "steps.10",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 53.822,
+     "frame": 1584,
+     "path": "steps.10",
+     "op": "pick",
+     "detail": "wood_1"
+    },
+    {
+     "type": "step_start",
+     "t": 53.822,
+     "frame": 1584,
+     "path": "steps.11",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 58.854,
+     "frame": 1732,
+     "path": "steps.11",
+     "op": "place",
+     "detail": "wood_1 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 58.854,
+     "frame": 1732,
+     "path": "steps.12",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 62.968,
+     "frame": 1853,
+     "path": "steps.12",
+     "op": "pick",
+     "detail": "pink_1"
+    },
+    {
+     "type": "step_start",
+     "t": 62.968,
+     "frame": 1853,
+     "path": "steps.13",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 69.394,
+     "frame": 2042,
+     "path": "steps.13",
+     "op": "place",
+     "detail": "pink_1 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 69.394,
+     "frame": 2042,
+     "path": "steps.14",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 74.664,
+     "frame": 2197,
+     "path": "steps.14",
+     "op": "pick",
+     "detail": "blue_1"
+    },
+    {
+     "type": "step_start",
+     "t": 74.664,
+     "frame": 2197,
+     "path": "steps.15",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 80.988,
+     "frame": 2383,
+     "path": "steps.15",
+     "op": "place",
+     "detail": "blue_1 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 80.988,
+     "frame": 2383,
+     "path": "steps.16",
+     "op": "push",
+     "attempt": 1,
+     "attempts": 2
+    },
+    {
+     "type": "step_ok",
+     "t": 88.774,
+     "frame": 2612,
+     "path": "steps.16",
+     "op": "push",
+     "detail": "blue_1 pushed"
+    },
+    {
+     "type": "completed",
+     "t": 92.548,
+     "frame": 2723
+    }
+   ],
+   "final_state": {
+    "scene": {
+     "things": [
+      {
+       "name": "blue_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.075,
+        0.6
+       ],
+       "yaw": 0.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "blue_2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.02,
+        0.595
+       ],
+       "yaw": 90.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "orange_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.01,
+        0.595
+       ],
+       "yaw": 90.0,
+       "color": "orange",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "red_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.04,
+        0.595
+       ],
+       "yaw": 90.0,
+       "color": "red",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "blue_3",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.095,
+        0.6
+       ],
+       "yaw": 0.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "wood_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.075,
+        0.647
+       ],
+       "yaw": 0.0,
+       "color": "wood",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "pink_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.095,
+        0.647
+       ],
+       "yaw": 0.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "pink_2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.175,
+        0.6
+       ],
+       "yaw": 0.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      }
+     ]
+    },
+    "qpos": [
+     -1.912389845112781,
+     -1.8440423270443802,
+     1.7983597799189388,
+     -1.5250916227646134,
+     -1.570796418317546,
+     -0.34156829481312173,
+     0.030000016412978524,
+     0.029999983590104116,
+     -0.11456678401426916,
+     0.45077871711865053,
+     0.019448367463220147,
+     -2.0916974395584466e-05,
+     0.16738211254457164,
+     -9.762195920244915e-07,
+     -0.9858920975246955,
+     0.021271389761850616,
+     0.4504526380991192,
+     0.019498778328707386,
+     0.0001253826180158773,
+     -0.16821239118010128,
+     3.66083848962106e-06,
+     0.9857507675468826,
+     0.06648023223425954,
+     0.4504272968549406,
+     0.019499592915727344,
+     8.36507797642354e-05,
+     -0.16817379730054824,
+     1.456130068887089e-05,
+     0.9857573569048463,
+     0.1117481446836338,
+     0.45039486094462233,
+     0.01923922799162762,
+     0.00013362190609016348,
+     -0.1644613429541421,
+     1.1145825510038976e-05,
+     0.9863835200846958,
+     0.16137347933337023,
+     0.45068815285313824,
+     0.020957943109719532,
+     2.8929151461279083e-06,
+     0.1902004147034958,
+     -2.9457708440776887e-05,
+     -0.981745283345173,
+     -0.02392171366342314,
+     0.45027776644565903,
+     0.019498742453675565,
+     0.9857367251808917,
+     -1.1061771541378942e-05,
+     -0.16829470604992516,
+     2.056355034648173e-05,
+     -0.06895895107256332,
+     0.4507033949515692,
+     0.019531185799739018,
+     7.413417255915028e-05,
+     0.16859539663078485,
+     -1.0915628274834498e-05,
+     -0.985685338543635,
+     0.20402426783939423,
+     0.45019176690038304,
+     0.007485754715757204,
+     8.751273523260932e-05,
+     0.0001495079445168516,
+     0.9999999849938078,
+     1.1310294549796971e-06
+    ],
+    "qvel": [
+     -5.9887548204567635e-05,
+     -0.00024105724325747504,
+     0.001920257105599811,
+     -0.0017707045302665242,
+     4.998545958451555e-07,
+     -0.0001887139618434883,
+     -8.798160339924945e-08,
+     8.795075956682073e-08,
+     -1.6065645752965216e-05,
+     -1.1542303017820025e-08,
+     -1.4770995137320332e-06,
+     5.918007709170466e-07,
+     -4.492370540589042e-05,
+     1.6674340232633265e-07,
+     -1.6737167635057525e-06,
+     -1.322601855452772e-08,
+     -5.974139563985678e-07,
+     -5.904717957937279e-07,
+     -1.8174491778793837e-05,
+     7.293135978102371e-06,
+     -3.308124030383553e-06,
+     9.381999383991458e-08,
+     -3.0166625962090775e-06,
+     -1.3511684733362715e-07,
+     -7.532714063497368e-05,
+     1.9040332739438056e-06,
+     9.165394586333883e-06,
+     -8.246705247235026e-08,
+     -5.630999045122836e-08,
+     1.9115515973090723e-06,
+     -1.0585967504110388e-05,
+     -6.809454790293525e-07,
+     -5.927082537890967e-06,
+     -7.946528268544934e-07,
+     -9.666010633543308e-06,
+     7.154394562406906e-06,
+     -0.0003016144378311369,
+     -3.5039667910323065e-05,
+     2.393482269281584e-07,
+     -2.449118379994168e-07,
+     3.410870638203707e-07,
+     -8.253192839590269e-07,
+     5.522216199598596e-06,
+     -5.302588721550522e-06,
+     -1.2262729870662903e-05,
+     -1.272989975729941e-07,
+     -2.2836948210463725e-06,
+     1.7487740362898618e-06,
+     -6.136742394591911e-05,
+     -1.0860144603262793e-05,
+     2.0174884603953304e-05,
+     -1.50443073224534e-07,
+     2.273593018176594e-09,
+     1.8484288980660675e-06,
+     2.1940144147955552e-08,
+     -4.281013240767823e-06
+    ],
+    "time": 92.54799999996571,
+    "held": null,
+    "ink": []
+   },
+   "fps": 30.0,
+   "n_frames": 2723,
+   "n_bodies": 19
+  },
+  {
+   "id": 6,
+   "skill_id": 15,
+   "scene_id": 19,
+   "kind": "verification",
+   "initial_state": {
+    "scene": {
+     "things": [
+      {
+       "name": "blue_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.075,
+        0.365
+       ],
+       "yaw": 0.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "blue_2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.02,
+        0.36
+       ],
+       "yaw": 90.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "orange_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.01,
+        0.36
+       ],
+       "yaw": 90.0,
+       "color": "orange",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "red_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.04,
+        0.36
+       ],
+       "yaw": 90.0,
+       "color": "red",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "blue_3",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.095,
+        0.365
+       ],
+       "yaw": 0.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "pink_2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.175,
+        0.365
+       ],
+       "yaw": 0.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "wood_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.075,
+        0.31
+       ],
+       "yaw": 0.0,
+       "color": "wood",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "pink_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.095,
+        0.31
+       ],
+       "yaw": 0.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      }
+     ]
+    },
+    "qpos": [
+     -1.5708,
+     -1.5708,
+     1.5708,
+     -1.5708,
+     -1.5708,
+     0.0,
+     0.03,
+     0.03,
+     0.075,
+     0.365,
+     0.0075,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.02,
+     0.36,
+     0.0075,
+     0.7071067811865476,
+     0.0,
+     0.0,
+     0.7071067811865475,
+     -0.01,
+     0.36,
+     0.0075,
+     0.7071067811865476,
+     0.0,
+     0.0,
+     0.7071067811865475,
+     -0.04,
+     0.36,
+     0.0075,
+     0.7071067811865476,
+     0.0,
+     0.0,
+     0.7071067811865475,
+     -0.095,
+     0.365,
+     0.0075,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     -0.175,
+     0.365,
+     0.0075,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.075,
+     0.31,
+     0.0075,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     -0.095,
+     0.31,
+     0.0075,
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "qvel": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "time": 0.0,
+    "held": null,
+    "ink": []
+   },
+   "options": {
+    "seed": 7,
+    "policy_noise": 0.0,
+    "checks_enabled": true,
+    "slip": null
+   },
+   "status": "completed",
+   "result": {
+    "status": "completed",
+    "reason": null,
+    "skipped": [],
+    "goals": [
+     {
+      "object": "blue_1",
+      "fallen": true,
+      "met": true
+     },
+     {
+      "object": "pink_1",
+      "fallen": true,
+      "met": true
+     },
+     {
+      "object": "wood_1",
+      "fallen": true,
+      "met": true
+     },
+     {
+      "object": "blue_2",
+      "fallen": true,
+      "met": true
+     },
+     {
+      "object": "orange_1",
+      "fallen": true,
+      "met": true
+     },
+     {
+      "object": "red_1",
+      "fallen": true,
+      "met": true
+     },
+     {
+      "object": "blue_3",
+      "fallen": true,
+      "met": true
+     },
+     {
+      "object": "pink_2",
+      "fallen": true,
+      "met": true
+     }
+    ],
+    "score": {
+     "met": 8,
+     "total": 8
+    }
+   },
+   "events": [
+    {
+     "type": "step_start",
+     "t": 0.0,
+     "frame": 1,
+     "path": "steps.0",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 3.74,
+     "frame": 111,
+     "path": "steps.0",
+     "op": "pick",
+     "detail": "pink_2"
+    },
+    {
+     "type": "step_start",
+     "t": 3.74,
+     "frame": 111,
+     "path": "steps.1",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 9.928,
+     "frame": 293,
+     "path": "steps.1",
+     "op": "place",
+     "detail": "pink_2 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 9.928,
+     "frame": 293,
+     "path": "steps.2",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 15.13,
+     "frame": 446,
+     "path": "steps.2",
+     "op": "pick",
+     "detail": "blue_3"
+    },
+    {
+     "type": "step_start",
+     "t": 15.13,
+     "frame": 446,
+     "path": "steps.3",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 19.856,
+     "frame": 585,
+     "path": "steps.3",
+     "op": "place",
+     "detail": "blue_3 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 19.856,
+     "frame": 585,
+     "path": "steps.4",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 24.174,
+     "frame": 712,
+     "path": "steps.4",
+     "op": "pick",
+     "detail": "red_1"
+    },
+    {
+     "type": "step_start",
+     "t": 24.174,
+     "frame": 712,
+     "path": "steps.5",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 29.512,
+     "frame": 869,
+     "path": "steps.5",
+     "op": "place",
+     "detail": "red_1 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 29.512,
+     "frame": 869,
+     "path": "steps.6",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 33.83,
+     "frame": 996,
+     "path": "steps.6",
+     "op": "pick",
+     "detail": "orange_1"
+    },
+    {
+     "type": "step_start",
+     "t": 33.83,
+     "frame": 996,
+     "path": "steps.7",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 39.168,
+     "frame": 1153,
+     "path": "steps.7",
+     "op": "place",
+     "detail": "orange_1 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 39.168,
+     "frame": 1153,
+     "path": "steps.8",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 43.452,
+     "frame": 1279,
+     "path": "steps.8",
+     "op": "pick",
+     "detail": "blue_2"
+    },
+    {
+     "type": "step_start",
+     "t": 43.452,
+     "frame": 1279,
+     "path": "steps.9",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 48.79,
+     "frame": 1436,
+     "path": "steps.9",
+     "op": "place",
+     "detail": "blue_2 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 48.79,
+     "frame": 1436,
+     "path": "steps.10",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 54.026,
+     "frame": 1590,
+     "path": "steps.10",
+     "op": "pick",
+     "detail": "wood_1"
+    },
+    {
+     "type": "step_start",
+     "t": 54.026,
+     "frame": 1590,
+     "path": "steps.11",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 58.922,
+     "frame": 1734,
+     "path": "steps.11",
+     "op": "place",
+     "detail": "wood_1 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 58.922,
+     "frame": 1734,
+     "path": "steps.12",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 62.934,
+     "frame": 1852,
+     "path": "steps.12",
+     "op": "pick",
+     "detail": "pink_1"
+    },
+    {
+     "type": "step_start",
+     "t": 62.934,
+     "frame": 1852,
+     "path": "steps.13",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 69.36,
+     "frame": 2041,
+     "path": "steps.13",
+     "op": "place",
+     "detail": "pink_1 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 69.36,
+     "frame": 2041,
+     "path": "steps.14",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 73.066,
+     "frame": 2150,
+     "path": "steps.14",
+     "op": "pick",
+     "detail": "blue_1"
+    },
+    {
+     "type": "step_start",
+     "t": 73.066,
+     "frame": 2150,
+     "path": "steps.15",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 79.322,
+     "frame": 2334,
+     "path": "steps.15",
+     "op": "place",
+     "detail": "blue_1 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 79.322,
+     "frame": 2334,
+     "path": "steps.16",
+     "op": "push",
+     "attempt": 1,
+     "attempts": 2
+    },
+    {
+     "type": "step_ok",
+     "t": 87.108,
+     "frame": 2563,
+     "path": "steps.16",
+     "op": "push",
+     "detail": "blue_1 pushed"
+    },
+    {
+     "type": "completed",
+     "t": 90.882,
+     "frame": 2674
+    }
+   ],
+   "final_state": {
+    "scene": {
+     "things": [
+      {
+       "name": "blue_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.075,
+        0.365
+       ],
+       "yaw": 0.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "blue_2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.02,
+        0.36
+       ],
+       "yaw": 90.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "orange_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.01,
+        0.36
+       ],
+       "yaw": 90.0,
+       "color": "orange",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "red_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.04,
+        0.36
+       ],
+       "yaw": 90.0,
+       "color": "red",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "blue_3",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.095,
+        0.365
+       ],
+       "yaw": 0.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "pink_2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.175,
+        0.365
+       ],
+       "yaw": 0.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "wood_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.075,
+        0.31
+       ],
+       "yaw": 0.0,
+       "color": "wood",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "pink_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.095,
+        0.31
+       ],
+       "yaw": 0.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      }
+     ]
+    },
+    "qpos": [
+     -1.912409607964202,
+     -1.8440431920904123,
+     1.7983597295674119,
+     -1.525091456106158,
+     -1.5707962302213792,
+     -0.341588285912651,
+     0.029999912218950684,
+     0.030000087784166646,
+     0.1152002046254758,
+     0.4511549882693821,
+     0.019540322761763654,
+     -3.3584177974165674e-05,
+     0.9856580240521285,
+     -3.429874257496792e-05,
+     -0.16875502160632536,
+     -0.019693981359576295,
+     0.45052444515683493,
+     0.01939921845311276,
+     0.00011051102010519468,
+     -0.9859729699624723,
+     3.330343258904568e-05,
+     0.16690503042622065,
+     -0.06555179415630459,
+     0.4507855119967329,
+     0.01953081258110401,
+     0.00015926550695280343,
+     -0.9856908566040857,
+     0.0012465704948485241,
+     0.16855846434872923,
+     -0.11075655364115483,
+     0.4509427867940053,
+     0.019149755351883745,
+     0.0003339147310407753,
+     -0.9866011638767535,
+     0.001082835165647102,
+     0.16314674194109438,
+     -0.1595066721552681,
+     0.45047350229132355,
+     0.02018199683505201,
+     0.9839604452957571,
+     0.00040191382948370183,
+     0.1783471402595428,
+     -0.003738732390920135,
+     -0.2044070877415508,
+     0.45171060461357004,
+     0.007486016864469135,
+     0.003414229765702199,
+     8.653525510205717e-05,
+     1.875404826219515e-06,
+     0.999994167754613,
+     0.024688793310686557,
+     0.45022427005743315,
+     0.019735066180413485,
+     0.9851600369919273,
+     3.987377711230358e-05,
+     0.17163827564518613,
+     -4.751517276768769e-05,
+     0.07013165572260154,
+     0.4515589956748635,
+     0.01954666585133313,
+     0.0002906218846358404,
+     0.16891464705412848,
+     -9.613312109740917e-06,
+     0.9856306394674849
+    ],
+    "qvel": [
+     4.087068004494635e-05,
+     -0.00023714620498765772,
+     0.001920564338200713,
+     -0.001771509548302715,
+     -3.400386370523522e-07,
+     -8.725294056631182e-05,
+     4.4381163527709614e-07,
+     -4.4384290724904097e-07,
+     1.4605138123674334e-05,
+     1.4607377148453345e-05,
+     -1.2997112108975015e-06,
+     0.0008865445565729844,
+     6.174533030975149e-05,
+     5.4818867685022976e-05,
+     -1.3785122109605734e-05,
+     1.1319915460539083e-07,
+     1.0613724979240437e-06,
+     1.287433940923526e-05,
+     -3.086837254633944e-05,
+     1.7469150351822445e-05,
+     6.466756888768363e-06,
+     -1.6461983137139098e-06,
+     -5.967829344855322e-06,
+     -4.967238628990893e-07,
+     0.00018128634120338105,
+     -6.550727270987081e-05,
+     -1.2702128090214284e-05,
+     1.3822878142298646e-06,
+     1.0665001958080432e-06,
+     2.135391772000735e-05,
+     -3.209632076113987e-05,
+     0.00010176882884108904,
+     1.7248796681259965e-05,
+     -1.089601522911371e-05,
+     -1.1062725732346414e-05,
+     1.7299341771138884e-05,
+     -0.00024032996040671537,
+     0.0006974909932755379,
+     -1.5727455537809724e-05,
+     -2.5260831165293545e-06,
+     3.6316059933806125e-09,
+     -1.669495737382108e-06,
+     8.76744696981637e-08,
+     -3.108952328446441e-05,
+     1.0654897571679331e-05,
+     -1.659150767865471e-06,
+     -7.800061764188138e-06,
+     0.00014916642059544514,
+     -0.00023574985436621107,
+     -3.656720181630689e-05,
+     7.174478457782907e-06,
+     -1.0091930309573472e-05,
+     -2.8764651094019246e-06,
+     -0.0007266716428389631,
+     2.637613580521883e-05,
+     -0.0011548634363543232
+    ],
+    "time": 90.8819999999696,
+    "held": null,
+    "ink": []
+   },
+   "fps": 30.0,
+   "n_frames": 2674,
+   "n_bodies": 19
+  }
+ ]
+}
