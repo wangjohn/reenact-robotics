@@ -17,8 +17,9 @@ COLORS = {
     "red": (0.84, 0.2, 0.2), "green": (0.055, 0.486, 0.353), "blue": (0.169, 0.424, 0.69),
     "yellow": (0.95, 0.77, 0.2), "orange": (1.0, 0.478, 0.102), "purple": (0.5, 0.35, 0.7),
     "black": (0.09, 0.09, 0.1), "white": (0.96, 0.96, 0.96), "gray": (0.63, 0.63, 0.67), "wood": (0.82, 0.66, 0.44),
+    "pink": (0.94, 0.7, 0.76),
 }
-Color = Literal["red", "green", "blue", "yellow", "orange", "purple", "black", "white", "gray", "wood"]
+Color = Literal["red", "green", "blue", "yellow", "orange", "purple", "black", "white", "gray", "wood", "pink"]
 
 # Where thing centers may go: inside the arm's comfortable reach.
 AREA = {"x": (-0.4, 0.4), "y": (0.28, 0.66)}
@@ -32,12 +33,13 @@ class Thing(BaseModel):
 
     Shapes: "box" and "cylinder" (standing upright) are solid. "rod" is a cylinder lying
     along its x axis (a pen). "bin" is an open-top box and "cup" an open-top cylinder;
-    things can be dropped into them.
+    things can be dropped into them. "sheet" is a sheet of paper, fixed and flat, that a
+    held pen can draw on.
     """
 
     model_config = ConfigDict(extra="forbid")
     name: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
-    shape: Literal["box", "cylinder", "rod", "bin", "cup"] = "box"
+    shape: Literal["box", "cylinder", "rod", "bin", "cup", "sheet"] = "box"
     size: tuple[float, float, float]  # full extents along its own x, y, z
     pos: tuple[float, float]  # center, on the table
     yaw: float = 0.0  # degrees, anticlockwise seen from above
@@ -82,16 +84,16 @@ class SceneSpec(BaseModel):
         if len(set(names)) != len(names):
             raise ValueError("Thing names must be unique")
         for t in self.things:
-            if t.name in ("item", "world"):
+            if t.name in ("item", "world", "table", "ink"):
                 raise ValueError(f'"{t.name}" cannot be used as a name')
-            if min(t.size) < 0.004 or max(t.size) > 0.6:
-                raise ValueError(f"{t.name}: each size must be between 0.004 and 0.6 meters")
+            if min(t.size[:2] if t.shape == "sheet" else t.size) < 0.004 or max(t.size) > 0.6 or t.size[2] < 0.0005:
+                raise ValueError(f"{t.name}: each size must be between 0.004 and 0.6 meters (a sheet may be thinner)")
             if not (-0.55 <= t.pos[0] <= 0.55 and 0.2 <= t.pos[1] <= 0.75):
                 raise ValueError(f"{t.name}: position {t.pos} is off the table (x -0.55..0.55, y 0.2..0.75)")
             if not t.fixed and min(t.size[:2]) > GRIPPER_OPENING:
                 raise ValueError(f"{t.name}: too wide to grasp. A movable thing must be at most {GRIPPER_OPENING} m across one way")
-            if t.shape in ("bin", "cup") and not t.fixed:
-                raise ValueError(f"{t.name}: bins and cups must be fixed")
+            if t.shape in ("bin", "cup", "sheet") and not t.fixed:
+                raise ValueError(f"{t.name}: bins, cups and sheets must be fixed")
             if t.spots and not t.fixed:
                 raise ValueError(f"{t.name}: only fixed things can have spots")
             if t.on is not None:

@@ -1,7 +1,7 @@
 /** The plain words shown for program steps and run events. */
 import { expect, test } from "vitest";
 import type { RunEvent, Skill } from "@/lib/api";
-import { describeEvent, describeStep, isExample, lastLearnedPath, moveNote, recoveryStory, statusLine, stepKind, title } from "@/lib/describe";
+import { describeEvent, describeGoal, describeStep, isExample, lastLearnedPath, moveNote, recoveryStory, statusLine, stepKind, title } from "@/lib/describe";
 
 const event = (type: RunEvent["type"], more: Partial<RunEvent> = {}): RunEvent => ({ type, frame: 0, ...more });
 
@@ -19,6 +19,31 @@ test("each step reads as a sentence", () => {
   expect(describeStep({ op: "branch", if: "item.color == red" })).toBe("If its color is red");
   expect(describeStep({ op: "branch", if: "item.length >= 0.1" })).toBe("If its length is at least 0.1");
   expect(describeStep({ op: "branch", if: "item.shape != box" })).toBe("If its shape is not box");
+});
+
+test("standing, pushing, drawing and repeating read as sentences too", () => {
+  expect(describeStep({ op: "place", on: "table", offset: [-0.025, 0.45], yaw: 90, stand: true })).toBe("Stand it on end on the table at x -0.03 m, y 0.45 m, turned to 90°");
+  expect(describeStep({ op: "place", on: "block_1", stand: true })).toBe("Stand it on end on the block 1");
+  expect(describeStep({ op: "push", object: "domino_1", direction: 0 })).toBe("Push the domino 1 to the right");
+  expect(describeStep({ op: "push", object: "domino_1", direction: 45 })).toBe("Push the domino 1 toward 45°");
+  expect(describeStep({ op: "draw", on: "paper", strokes: [[[0, 0], [0, 0.02]], [[0.01, 0], [0.01, 0.02]]] })).toBe("Draw 2 lines on the paper");
+  expect(describeStep({ op: "each", in: "blocks", steps: [] })).toBe("For each of the blocks:");
+  expect(describeStep({ op: "place", on: "table", offset: [0.1, 0.5] })).toBe("Put it down on the table at x 0.10 m, y 0.50 m");
+  expect(describeStep({ op: "push", object: "item", direction: -90 })).toBe("Push it toward the robot");
+  expect(describeStep({ op: "push", object: "domino_9" })).toBe("Push the domino 9 to the right");
+  expect(describeStep({ op: "draw", on: "paper", strokes: [[[0, 0], [0, 0.02]]] })).toBe("Draw 1 line on the paper");
+  expect(stepKind({ op: "each" })).toBe("sensing");
+  expect(statusLine([event("step_start", { op: "draw", attempt: 1, attempts: 1 })])).toBe("Drawing");
+  expect(lastLearnedPath({ steps: [{ op: "each", in: "blocks", steps: [{ op: "pick", object: "item" }, { op: "place", on: "bin", learned: true }] }] })).toBe("steps.0.steps.1");
+});
+
+test("each kind of goal reads as a sentence", () => {
+  expect(describeGoal({ object: "block_1", on: "red_bin" })).toBe("Block 1 on red bin");
+  expect(describeGoal({ object: "block_red", on: "bin", not: true })).toBe("Block red not on bin");
+  expect(describeGoal({ object: "block_1", on: "table", offset: [0, 0.45], stand: true })).toBe("Block 1 standing on the table at x 0.00 m, y 0.45 m");
+  expect(describeGoal({ object: "domino_3", fallen: true })).toBe("Domino 3 knocked over");
+  expect(describeGoal({ object: "paper", ink: [[[0, 0], [0, 0.02]]] })).toBe("Drawing on the paper");
+  expect(describeGoal({ object: "pencil", on: "table" })).toBe("Pencil on the table");
 });
 
 test("a step is motion, sensing, or learned", () => {

@@ -154,7 +154,7 @@ def save_skill(skill: SkillInput, scene_id: int, *, evidence: dict | None = None
         latest = s.scalar(select(func.max(db.Skill.version)).where(db.Skill.root_id == root)) if root else 0
         row = db.Skill(
             root_id=root, name=skill.name, version=latest + 1, description=skill.description, intent=skill.intent,
-            program=skill.program.to_json(), goals=[g.model_dump(exclude_none=True) for g in skill.goals],
+            program=skill.program.to_json(), goals=[g.dump() for g in skill.goals],
             scene_id=scene_id, evidence=evidence or {}, approved=False, session_id=session_id,
         )
         s.add(row)

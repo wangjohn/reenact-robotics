@@ -1,11 +1,11 @@
 /** Plain words for program steps and run events. Code is one tap away, not the first thing shown. */
-import type { Program, RunEvent, Scene, Skill, Step } from "./api";
+import type { Goal, Program, RunEvent, Scene, Skill, Step } from "./api";
 
 export type StepKind = "motion" | "learned" | "sensing";
 
 export function stepKind(step: Step): StepKind {
   if (step.learned) return "learned";
-  return step.op === "branch" ? "sensing" : "motion";
+  return step.op === "branch" || step.op === "each" ? "sensing" : "motion";
 }
 
 export const words = (ref = "") => ref.replace(/[._-]/g, " ");
@@ -26,7 +26,7 @@ export function moveNote(m: Move, scene: Scene): string {
 }
 
 /** The word shown for each kind of step. */
-export const opLabel: Record<Step["op"], string> = { pick: "Pick", place: "Place", branch: "Check" };
+export const opLabel: Record<Step["op"], string> = { pick: "Pick", place: "Place", branch: "Check", push: "Push", draw: "Draw", each: "Repeat" };
 const thing = (name = "") => (name === "item" ? "it" : `the ${words(name)}`);
 
 export function describeStep(step: Step): string {
@@ -34,13 +34,36 @@ export function describeStep(step: Step): string {
     case "pick":
       return step.object === "item" ? "Pick it up" : `Pick up ${thing(step.object)}`;
     case "place":
-      return `Put it on the ${words(step.on)}${step.offset ? `, ${step.offset.map((v) => `${Math.round(v * 1000)} mm`).join(" and ")} from its center` : ""}${step.yaw !== undefined ? `, turned to ${step.yaw}°` : ""}`;
+      if (step.on === "table")
+        return `${step.stand ? "Stand it on end" : "Put it down"} on the table at ${step.offset ? at(step.offset) : "its place"}${step.yaw !== undefined ? `, turned to ${step.yaw}°` : ""}`;
+      return `${step.stand ? "Stand it on end" : "Put it"} on the ${words(step.on)}${step.offset ? `, ${step.offset.map((v) => `${Math.round(v * 1000)} mm`).join(" and ")} from its center` : ""}${step.yaw !== undefined ? `, turned to ${step.yaw}°` : ""}`;
+    case "push":
+      return `Push ${thing(step.object)} ${direction(step.direction ?? 0)}`;
+    case "draw":
+      return `Draw ${step.strokes?.length ?? 0} ${step.strokes?.length === 1 ? "line" : "lines"} on the ${words(step.on)}`;
+    case "each":
+      return `For each of the ${words(step.in)}:`;
     case "branch":
       return `If ${(step.if ?? "").replace("item.", "its ").replace("==", "is").replace("!=", "is not").replace(">=", "is at least").replace("<=", "is at most")}`;
   }
 }
 
-const progressive: Record<Step["op"], string> = { pick: "picking it up", place: "putting it down", branch: "deciding" };
+const progressive: Record<Step["op"], string> = { pick: "picking it up", place: "putting it down", branch: "deciding", push: "pushing", draw: "drawing", each: "repeating" };
+
+/** A push direction in words: 0° is the robot's right, 90° away from it. */
+function direction(degrees: number): string {
+  const names = ["to the right", "away", "to the left", "toward the robot"];
+  const quarter = ((Math.round(degrees / 90) % 4) + 4) % 4;
+  return Math.abs(degrees - Math.round(degrees / 90) * 90) < 1 ? names[quarter] : `toward ${degrees}°`;
+}
+
+/** A goal in words, e.g. "Block 1 standing on the table" or "Red block not in the bin". */
+export function describeGoal(goal: Goal): string {
+  if (goal.fallen) return `${title(goal.object)} knocked over`;
+  if (goal.ink) return `Drawing on the ${words(goal.object)}`;
+  const where = goal.on === "table" ? `on the table${goal.offset ? ` at ${at(goal.offset)}` : ""}` : `on ${words(goal.on)}`;
+  return `${title(goal.object)}${goal.not ? " not" : ""}${goal.stand ? " standing" : ""} ${where}`;
+}
 
 /** One status line, e.g. "Block 2 of 6 · putting it down · try 2 of 3". */
 export function statusLine(events: RunEvent[]): string {
@@ -103,6 +126,7 @@ export function lastLearnedPath(program: Program): string | null {
         walk(step.then ?? [], `${path}.${i}.then`);
         walk(step.else ?? [], `${path}.${i}.else`);
       }
+      if (step.op === "each") walk(step.steps ?? [], `${path}.${i}.steps`);
     });
   walk(program.steps, "steps");
   return found;

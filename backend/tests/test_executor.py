@@ -1,9 +1,9 @@
 import pytest
 from pydantic import ValidationError
 
-from reenact.runtime.executor import NotApproved, evaluate, run_skill, validate_skill
+from reenact.runtime.executor import NotApproved, evaluate, goal_met, run_skill, validate_skill
 from reenact.runtime.reference import EXAMPLES, example
-from reenact.runtime.skill import Program, SkillInput
+from reenact.runtime.skill import Goal, Program, SkillInput
 from reenact.sim.driver import Driver, DriverError
 from reenact.sim.scene import SceneSpec, Thing
 from reenact.sim.world import World
@@ -190,6 +190,11 @@ PUT = {"op": "place", "on": "red_bin"}
     ({"steps": [{"op": "branch", "if": "item.weight > 1", "then": []}]}, [], 'Unsupported condition "item.weight > 1"'),
     ({"steps": [{"op": "branch", "if": "ghost.color == red", "then": []}]}, [], "names a thing that is not in the scene"),
     ({"steps": [PUT]}, [{"object": "block_1", "on": "moon"}], 'goal: "block_1" on "moon"'),
+    ({"steps": [{"op": "push", "object": "item"}]}, [], 'push "item" needs a for_each or an each'),
+    ({"steps": [{"op": "each", "in": "tubes", "steps": [PUT]}]}, [], 'each: no thing in the scene has group "tubes"'),
+    ({"steps": [{"op": "place", "on": "table"}]}, [], '"table" needs an offset'),
+    ({"steps": [{"op": "draw", "on": "red_bin", "strokes": [[[0, 0], [0.01, 0]]]}]}, [], 'draw: "red_bin" is not a sheet'),
+    ({"steps": [PUT]}, [{"object": "red_bin", "ink": [[[0, 0], [0.01, 0]]]}], 'ink goes on a sheet'),
 ])
 def test_a_skill_that_does_not_fit_its_scene_is_caught_before_it_runs(program, goals, problem):
     skill = SORT.model_copy(update={"program": Program.model_validate(program), "goals": [type(SORT.goals[0]).model_validate(g) for g in goals]})
@@ -241,3 +246,64 @@ def test_a_thing_can_start_on_another_and_stays_with_it_when_shuffled():
         SceneSpec(things=[{**things[0], "on": things[1]["name"]}, *things[1:]])
     with pytest.raises(ValidationError, match="fixed thing stands on the table"):
         SceneSpec(things=[*things[:-1], {**things[-1], "on": things[0]["name"]}])
+
+
+TOWER, TOWER_SCENE = example("block-tower")
+DOMINOES, DOMINOES_SCENE = example("dominoes")
+SMILEY, SMILEY_SCENE = example("smiley-face")
+PINK_BLUE, PINK_BLUE_SCENE = example("pink-then-blue")
+
+
+def test_blocks_stand_on_end_and_a_block_laid_across_two_rests_on_both():
+    world = World(TOWER_SCENE)
+    run_skill(TOWER, world, verification=True)
+    assert world.standing("block_7") and world.standing("block_8")
+    assert world.position("block_8")[2] > 0.25  # the top of the tower: three blocks on end and two laid across
+    assert world.tilt("block_3") == pytest.approx(90, abs=2)  # laid flat across the first two
+
+
+def test_dominoes_too_far_apart_do_not_all_fall_and_the_goal_says_so():
+    skill = DOMINOES.model_copy(deep=True)
+    for step in skill.program.steps:
+        if step.op == "place":
+            step.offset = (step.offset[0] * 2.4, step.offset[1])  # 9.6 cm apart: farther than a block is tall
+    result = run_skill(skill, World(DOMINOES_SCENE), verification=True)
+    goals = result.to_dict()["goals"]
+    assert goals[0]["met"] and not all(g["met"] for g in goals)
+
+
+def test_a_drawing_is_checked_against_where_its_strokes_should_be():
+    world = World(SMILEY_SCENE)
+    run_skill(SMILEY, world, verification=True)
+    assert len(world.ink) > 20 and all(goal_met(g, world) for g in SMILEY.goals)
+    upside_down = Goal(object="paper", ink=[[(x, -y) for x, y in stroke] for stroke in SMILEY.goals[0].ink])
+    assert not goal_met(upside_down, world)
+    again = World.restore(world.snapshot())  # ink is kept with the rest of the world
+    assert again.ink == world.ink and goal_met(SMILEY.goals[0], again)
+
+
+def test_a_thing_that_must_stay_out_counts_against_the_run_when_it_goes_in():
+    skill = PINK_BLUE.model_copy(deep=True)
+    skill.program.steps[1].steps[0].if_ = "item.color != pink"  # the second pass takes every other color
+    result = run_skill(skill, World(PINK_BLUE_SCENE), verification=True).to_dict()
+    assert {g["object"] for g in result["goals"] if not g["met"]} == {"red", "orange", "wood"}
+
+
+def test_each_does_every_thing_of_one_kind_before_the_next():
+    result = run_skill(PINK_BLUE, World(PINK_BLUE_SCENE), verification=True)
+    picked = [e["detail"] for e in result.events if e["type"] == "step_ok" and e["op"] == "pick"]
+    assert picked == ["pink_1", "pink_2", "blue_1", "blue_2"]
+
+
+def test_a_goal_says_one_thing():
+    with pytest.raises(ValidationError):
+        Goal(object="paper")
+    with pytest.raises(ValidationError):
+        Goal(object="domino_1", on="table", fallen=True)
+
+
+def test_blue_before_pink_fails_the_order_goals():
+    skill = PINK_BLUE.model_copy(deep=True)
+    skill.program.steps.reverse()  # every blue block first
+    goals = run_skill(skill, World(PINK_BLUE_SCENE), verification=True).to_dict()["goals"]
+    assert {g["object"] for g in goals if g.get("out_of_order")} == {"blue_1", "blue_2"}

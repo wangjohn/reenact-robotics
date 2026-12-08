@@ -1,0 +1,72 @@
+[
+  {
+    "object": "block_1",
+    "on": "table",
+    "offset": [
+      0.145,
+      0.5
+    ],
+    "stand": true
+  },
+  {
+    "object": "block_2",
+    "on": "table",
+    "offset": [
+      0.095,
+      0.5
+    ],
+    "stand": true
+  },
+  {
+    "object": "block_3",
+    "on": "table",
+    "offset": [
+      0.12,
+      0.5
+    ]
+  },
+  {
+    "object": "block_4",
+    "on": "table",
+    "offset": [
+      0.145,
+      0.5
+    ],
+    "stand": true
+  },
+  {
+    "object": "block_5",
+    "on": "table",
+    "offset": [
+      0.095,
+      0.5
+    ],
+    "stand": true
+  },
+  {
+    "object": "block_6",
+    "on": "table",
+    "offset": [
+      0.12,
+      0.5
+    ]
+  },
+  {
+    "object": "block_7",
+    "on": "table",
+    "offset": [
+      0.12,
+      0.5
+    ],
+    "stand": true
+  },
+  {
+    "object": "block_8",
+    "on": "table",
+    "offset": [
+      0.12,
+      0.5
+    ],
+    "stand": true
+  }
+]

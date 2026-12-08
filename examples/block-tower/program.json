@@ -1,0 +1,122 @@
+{
+  "steps": [
+    {
+      "op": "pick",
+      "object": "block_1"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        0.145,
+        0.5
+      ],
+      "yaw": 90,
+      "retries": 1,
+      "stand": true
+    },
+    {
+      "op": "pick",
+      "object": "block_2"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        0.095,
+        0.5
+      ],
+      "yaw": 90,
+      "retries": 1,
+      "stand": true
+    },
+    {
+      "op": "pick",
+      "object": "block_3"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        0.12,
+        0.5
+      ],
+      "yaw": 0,
+      "retries": 1
+    },
+    {
+      "op": "pick",
+      "object": "block_4"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        0.145,
+        0.5
+      ],
+      "yaw": 90,
+      "retries": 1,
+      "stand": true
+    },
+    {
+      "op": "pick",
+      "object": "block_5"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        0.095,
+        0.5
+      ],
+      "yaw": 90,
+      "retries": 1,
+      "stand": true
+    },
+    {
+      "op": "pick",
+      "object": "block_6"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        0.12,
+        0.5
+      ],
+      "yaw": 0,
+      "retries": 1
+    },
+    {
+      "op": "pick",
+      "object": "block_7"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        0.12,
+        0.5
+      ],
+      "yaw": 90,
+      "retries": 1,
+      "stand": true
+    },
+    {
+      "op": "pick",
+      "object": "block_8"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        0.12,
+        0.5
+      ],
+      "yaw": 90,
+      "retries": 1,
+      "stand": true
+    }
+  ]
+}

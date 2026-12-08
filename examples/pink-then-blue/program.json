@@ -1,0 +1,46 @@
+{
+  "steps": [
+    {
+      "op": "each",
+      "in": "blocks",
+      "steps": [
+        {
+          "op": "branch",
+          "if": "item.color == pink",
+          "then": [
+            {
+              "op": "pick",
+              "object": "item"
+            },
+            {
+              "op": "place",
+              "on": "basket",
+              "retries": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": "each",
+      "in": "blocks",
+      "steps": [
+        {
+          "op": "branch",
+          "if": "item.color == blue",
+          "then": [
+            {
+              "op": "pick",
+              "object": "item"
+            },
+            {
+              "op": "place",
+              "on": "basket",
+              "retries": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

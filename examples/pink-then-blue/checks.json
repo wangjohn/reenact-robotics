@@ -1,0 +1,41 @@
+[
+  {
+    "object": "pink_1",
+    "on": "basket"
+  },
+  {
+    "object": "blue_1",
+    "on": "basket",
+    "after": [
+      "pink_1",
+      "pink_2"
+    ]
+  },
+  {
+    "object": "pink_2",
+    "on": "basket"
+  },
+  {
+    "object": "blue_2",
+    "on": "basket",
+    "after": [
+      "pink_1",
+      "pink_2"
+    ]
+  },
+  {
+    "object": "red",
+    "on": "basket",
+    "not": true
+  },
+  {
+    "object": "orange",
+    "on": "basket",
+    "not": true
+  },
+  {
+    "object": "wood",
+    "on": "basket",
+    "not": true
+  }
+]

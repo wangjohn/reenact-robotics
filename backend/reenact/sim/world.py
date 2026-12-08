@@ -17,6 +17,8 @@ from .scene import SceneSpec, Thing
 HOME = np.array([0.0, 0.4, 0.35])
 FPS = 30
 PLACE_TOLERANCE = 0.01  # a placed thing must end up this close to where it was meant to go
+STANDING_TILT = 20  # degrees: a thing standing on end leans less than this from upright
+FALLEN_TILT = 30  # degrees: a thing that stood on end and leans more than this has been knocked over
 
 
 @dataclass
@@ -37,6 +39,7 @@ class World:
         self.model = build_model(scene)
         self.data = mujoco.MjData(self.model)
         self.held: str | None = None
+        self.ink: list[tuple[float, float]] = []  # marks left on paper, in table coordinates
         self.grip = FINGER_OPEN  # finger position the gripper is commanded to
         self.recording = Recording() if record else None
         self.tcp_site = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SITE, "tcp")
@@ -63,9 +66,19 @@ class World:
         return self.data.xpos[self.model.body(name).id].copy()
 
     def yaw(self, name: str) -> float:
-        """Rotation about the vertical, in degrees."""
-        m = self.data.xmat[self.model.body(name).id]
-        return math.degrees(math.atan2(m[3], m[0]))
+        """Rotation about the vertical, in degrees: where its own x axis points. For a thing standing
+        on its x axis it is where its own z axis points, which is where its length pointed before it was stood up."""
+        m = self.data.xmat[self.model.body(name).id].reshape(3, 3)
+        axis = 2 if abs(m[2, 0]) > 0.7 else 0
+        return math.degrees(math.atan2(m[1, axis], m[0, axis]))
+
+    def tilt(self, name: str) -> float:
+        """How far its longest axis leans from upright, in degrees: 0 when it stands on end, 90 when it lies down."""
+        m = self.data.xmat[self.model.body(name).id].reshape(3, 3)
+        return math.degrees(math.acos(min(1.0, abs(m[2, int(np.argmax(self.thing(name).size))]))))
+
+    def standing(self, name: str) -> bool:
+        return self.tilt(name) < STANDING_TILT
 
     def half_height(self, name: str) -> float:
         """Half the thing's vertical extent as it lies now."""
@@ -73,8 +86,11 @@ class World:
         return float(up @ np.array(self.thing(name).size) / 2)
 
     def point(self, ref: str, offset: tuple[float, float] = (0.0, 0.0)) -> np.ndarray:
-        """The x, y of a place named by role: "tray", "tray.spot_2", or either with an offset in the thing's own frame."""
+        """The x, y of a place named by role: "tray", "tray.spot_2", or either with an offset in the thing's own frame.
+        "table" with an offset is that point of the table."""
         name, _, spot = ref.partition(".")
+        if name == "table":
+            return np.array(offset, dtype=float)
         thing = self.thing(name)
         if spot and spot not in thing.spots:
             raise KeyError(f'"{name}" has no spot "{spot}"')
@@ -94,8 +110,11 @@ class World:
     def is_on(self, name: str, ref: str, offset: tuple[float, float] = (0.0, 0.0)) -> bool:
         """Whether a thing rests where it was meant to go. For a bin or cup that is anywhere inside
         it; for anything else it is within a centimeter of the place, and above it."""
+        p = self.position(name)
+        if ref == "table":
+            return bool(np.linalg.norm(p[:2] - self.point(ref, offset)) <= PLACE_TOLERANCE)
         target = self.thing(ref.partition(".")[0])
-        p, tp = self.position(name), self.position(target.name)
+        tp = self.position(target.name)
         if target.shape not in ("bin", "cup"):
             return bool(np.linalg.norm(p[:2] - self.point(ref, offset)) <= PLACE_TOLERANCE and p[2] > tp[2])
         a = math.radians(self.yaw(target.name))
@@ -103,6 +122,26 @@ class World:
         lx, ly = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)
         inside = math.hypot(lx, ly) <= target.size[0] / 2 if target.shape == "cup" else abs(lx) <= target.size[0] / 2 and abs(ly) <= target.size[1] / 2
         return bool(inside and p[2] > tp[2] - self.half_height(target.name))
+
+    # --- ink ----------------------------------------------------------------------
+
+    def mark(self, xy) -> None:
+        """Leave ink at a point, unless the last mark is right there. Marks run out after the last dot."""
+        if self.ink and math.dist(self.ink[-1], xy) < 0.002:
+            return
+        if self._ink_dot(len(self.ink)) is None:
+            return
+        self.ink.append((round(float(xy[0]), 4), round(float(xy[1]), 4)))
+        self._show_ink()
+
+    def _ink_dot(self, i: int) -> int | None:
+        body = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, f"ink/{i}")
+        return None if body < 0 else int(self.model.body_mocapid[body])
+
+    def _show_ink(self) -> None:
+        for i, (x, y) in enumerate(self.ink):
+            paper = max((t for t in self.scene.things if t.shape == "sheet" and t.covers((x, y))), key=lambda t: t.size[2], default=None)
+            self.data.mocap_pos[self._ink_dot(i)] = [x, y, (paper.size[2] if paper else 0.0) + 0.00015]
 
     # --- holding ------------------------------------------------------------------
 
@@ -156,7 +195,7 @@ class World:
     def snapshot(self) -> dict:
         """Everything needed to rebuild this world later."""
         return {"scene": self.scene.model_dump(), "qpos": self.data.qpos.tolist(), "qvel": self.data.qvel.tolist(),
-                "time": self.data.time, "held": self.held}
+                "time": self.data.time, "held": self.held, "ink": self.ink}
 
     @staticmethod
     def restore(snapshot: dict, *, record: bool = False) -> World:
@@ -165,6 +204,8 @@ class World:
         world.data.qvel[:] = snapshot["qvel"]
         world.data.ctrl[:8] = snapshot["qpos"][:8]
         world.data.time = snapshot["time"]
+        world.ink = [tuple(p) for p in snapshot.get("ink", [])]
+        world._show_ink()
         mujoco.mj_forward(world.model, world.data)
         if snapshot["held"]:
             world.hold(snapshot["held"])
@@ -174,6 +215,7 @@ class World:
         """The things and where they are now, for the model."""
         return [
             {**t.model_dump(exclude={"pos", "yaw"}, exclude_defaults=True), "shape": t.shape, "size": list(t.size),
-             "position": self.position(t.name).round(3).tolist(), "yaw": round(self.yaw(t.name), 1)}
+             "position": self.position(t.name).round(3).tolist(), "yaw": round(self.yaw(t.name), 1),
+             **({"standing_on_end": True} if np.argmax(t.size) != 2 and self.standing(t.name) else {})}
             for t in self.scene.things
         ]

@@ -7,19 +7,21 @@ and enforced limits) but does not use the standard.
 
 from __future__ import annotations
 
+import itertools
 import math
 
 import mujoco
 import numpy as np
 
+from .model import FINGER_OPEN
 from .world import FPS, HOME, World
 
 REFERENCE = {
     "device": "simulated-ur5e",
     "kind": "simulation",
     "simulator": f"MuJoCo {mujoco.__version__}",
-    "capabilities": ["move_to", "pick", "place"],
-    "grasp": "top-down only; a held thing keeps its tilt and can be turned about the vertical",
+    "capabilities": ["move_to", "pick", "place", "stand", "push", "draw"],
+    "grasp": "top-down only; a held thing can be turned about the vertical, or turned in the hand to stand on end",
     "limits": {
         "workspace": {"min": [-0.6, 0.15, 0.008], "max": [0.6, 0.8, 0.6]},
         "max_speed_m_s": 0.5,
@@ -30,6 +32,12 @@ TRAVEL_HEIGHT = 0.3
 GRASP_TOLERANCE = 0.015
 MIN_GRASP_HEIGHT = 0.012  # keeps the fingertips off the surface under a flat thing
 RELEASE_GAP = 0.003  # a placed thing is let go this far above the surface
+CLEARANCE = 0.06  # travel at least this far above where the move ends
+PUSH_SPEED = 0.15
+PUSH_THROUGH = 0.03  # how far past the thing's near face a push goes
+PEN_SPEED = 0.08
+PEN_LIFT = 0.015
+INK_GAP = 0.0025  # a pen tip this close to the paper leaves ink
 
 
 class DriverError(Exception):
@@ -49,6 +57,8 @@ class Driver:
         self._ik_data = mujoco.MjData(world.model)
         self._q = world.data.qpos[:6].copy()  # last commanded arm joints
         self.yaw = 0.0  # gripper rotation about the vertical, degrees
+        self.pushing = False  # while pushing, the closed fingers may touch movable things
+        self.pen_on: str | None = None  # the sheet the held pen is drawing on
 
     @property
     def position(self) -> np.ndarray:
@@ -112,10 +122,16 @@ class Driver:
             raise DriverError("blocked", f"The arm could not get to {np.round(target, 3).tolist()}; something is in the way")
 
     def _step(self) -> None:
-        self.world.advance(self._q, 1 / FPS)
-        hits = self.world.arm_contacts()
+        w = self.world
+        w.advance(self._q, 1 / FPS)
+        hits = [h for h in w.arm_contacts() if not (self.pushing and h != "table" and not w.thing(h).fixed)]
         if hits:
             raise DriverError("collision", f"The gripper would collide with {hits[0]}")
+        if self.pen_on and w.held:
+            tip = w.position(w.held) - [0, 0, w.half_height(w.held)]
+            paper = w.thing(self.pen_on)
+            if paper.covers(tip[:2]) and tip[2] - paper.size[2] < INK_GAP:
+                w.mark(tip[:2])
 
     def wait(self, seconds: float) -> None:
         for _ in range(max(1, round(seconds * FPS))):
@@ -126,8 +142,9 @@ class Driver:
         target = np.asarray(target, dtype=float)
         here = self.position
         if np.linalg.norm(here[:2] - target[:2]) > 1e-4:
-            self.move_to([here[0], here[1], TRAVEL_HEIGHT])
-            self.move_to([target[0], target[1], TRAVEL_HEIGHT], yaw)
+            height = max(TRAVEL_HEIGHT, target[2] + CLEARANCE)  # over a tall stack, travel higher
+            self.move_to([here[0], here[1], height])
+            self.move_to([target[0], target[1], height], yaw)
         self.move_to(target, yaw)
 
     # --- primitives -------------------------------------------------------------
@@ -148,20 +165,119 @@ class Driver:
         w.hold(name)
         self.wait(0.2)
 
-    def place(self, xy, yaw: float | None = None, *, drop_from: float | None = None) -> None:
-        """Set the held thing down at a point, on whatever surface is there, optionally turned
-        to face a direction. With drop_from, let go at that height instead (into a bin)."""
+    def stand(self, up: bool = True) -> None:
+        """Turn the held thing in the hand so its longest side points up (or, with up=False, lies level), high
+        above the table. The grasp is an attachment, so this turns the attachment; a real gripper would pivot
+        the thing against the table."""
         w = self.world
         name = w.held
         if name is None:
             raise DriverError("not_holding", "The gripper is not holding anything")
+        m, d = w.model, w.data
+        length = d.xmat[m.body(name).id].reshape(3, 3)[:, int(np.argmax(w.thing(name).size))]
+        length = length if length[2] >= 0 else -length
+        tilt = math.acos(min(1.0, length[2]))  # from upright
+        turn = tilt if up else tilt - math.pi / 2  # positive turns it toward upright
+        if abs(turn) < 1e-3:
+            return
+        axis = np.cross(length, [0, 0, 1])
+        axis = axis / np.linalg.norm(axis) if np.linalg.norm(axis) > 1e-6 else d.xmat[m.body("robot/gripper").id].reshape(3, 3)[:, 0]
+        here = self.position
+        self.move_to([here[0], here[1], max(here[2], TRAVEL_HEIGHT)])
+        weld = m.equality(name).id
+        start = m.eq_data[weld, 6:10].copy()
+        local, inverse, step, quat = np.zeros(3), np.zeros(4), np.zeros(4), np.zeros(4)
+        mujoco.mju_negQuat(inverse, d.xquat[m.body("robot/gripper").id])
+        mujoco.mju_rotVecQuat(local, axis, inverse)  # the turn, in the gripper's frame
+        frames = FPS // 2
+        for i in range(1, frames + 1):
+            mujoco.mju_axisAngle2Quat(step, local, turn * i / frames)
+            mujoco.mju_mulQuat(quat, step, start)
+            m.eq_data[weld, 6:10] = quat
+            self.wait(1 / FPS)
+        self.wait(0.2)
+
+    def _surface_under(self, name: str, xy, turn: float = 0.0) -> float:
+        """The highest surface under where the held thing's footprint will be, centered at xy after turning it
+        by `turn` degrees: a thing laid across two others rests on them though there is a gap under its middle."""
+        w = self.world
+        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        rot = np.array([[c, -s], [s, c]]) @ w.data.xmat[w.model.body(name).id].reshape(3, 3)[:2]
+        half = [rot[:, k] * w.thing(name).size[k] / 2 * 0.8 for k in range(3)]
+        center = np.asarray(xy, dtype=float)[:2]
+        points = [center + sum(sign * h for sign, h in zip(signs, half)) for signs in itertools.product((-1, 0, 1), repeat=3)]
+        return max(w.surface_height(p, ignore=name) for p in points)
+
+    def place(self, xy, yaw: float | None = None, *, drop_from: float | None = None, stand: bool = False) -> None:
+        """Set the held thing down at a point, on whatever surface is there, optionally turned
+        to face a direction and stood on end. With drop_from, let go at that height instead (into a bin)."""
+        w = self.world
+        name = w.held
+        if name is None:
+            raise DriverError("not_holding", "The gripper is not holding anything")
+        if stand:
+            self.stand()
         bottom_to_tcp = self.position[2] - (w.position(name)[2] - w.half_height(name))
-        surface = w.surface_height(xy, ignore=name) if drop_from is None else drop_from
+        surface = self._surface_under(name, xy, 0.0 if yaw is None else yaw - w.yaw(name)) if drop_from is None else drop_from
         center_to_tcp = self.position[:2] - w.position(name)[:2]
         gripper_yaw = None if yaw is None else self.yaw + (yaw - w.yaw(name))
         self.travel_to([xy[0] + center_to_tcp[0], xy[1] + center_to_tcp[1], surface + RELEASE_GAP + bottom_to_tcp], gripper_yaw)
         w.let_go()
         self.wait(0.5)
+
+    def push(self, name: str, direction: float) -> None:
+        """Push a thing with the closed fingers, toward a direction in degrees (0 is the robot's right, 90 away
+        from it), at three quarters of its height: enough to tip over something standing on end."""
+        w = self.world
+        if w.held:
+            raise DriverError("already_holding", f"The gripper is holding {w.held}")
+        if w.thing(name).fixed:
+            raise DriverError("fixed", f"{name} is fixed and cannot be pushed")
+        p = w.position(name)
+        half = w.half_height(name)
+        way = np.array([math.cos(math.radians(direction)), math.sin(math.radians(direction)), 0.0])
+        rot = w.data.xmat[w.model.body(name).id].reshape(3, 3)
+        reach = float(np.abs(rot.T @ way) @ np.array(w.thing(name).size) / 2)  # center to its face, along the push
+        height = max(p[2] + half / 2, MIN_GRASP_HEIGHT)
+        w.grip = 0.0
+        self.travel_to(np.array([p[0], p[1], height]) - way * (reach + 0.03), direction + 90)
+        fingers = [w.model.geom(f"gripper/{f}").id for f in ("finger_left", "finger_right")]
+        bodies = w.model.geom_bodyid[fingers]
+        self.pushing = True
+        w.model.geom_conaffinity[fingers] = w.model.body_conaffinity[bodies] = 1  # the fingers now meet movable things
+        try:
+            self.move_to(np.array([p[0], p[1], height]) - way * (reach - PUSH_THROUGH), speed=PUSH_SPEED)
+            self.move_to(np.array([p[0], p[1], height]) - way * (reach + 0.03), speed=PUSH_SPEED)
+        finally:
+            self.pushing = False
+            w.model.geom_conaffinity[fingers] = w.model.body_conaffinity[bodies] = 0
+        self.move_to([self.position[0], self.position[1], TRAVEL_HEIGHT])
+        w.grip = FINGER_OPEN
+        self.wait(1.5)  # let whatever was knocked over come to rest
+
+    def draw(self, sheet: str, strokes: list[list[np.ndarray]]) -> None:
+        """Draw lines on a sheet with the held pen: it is stood on end, tip down, and each stroke is traced
+        through its points with the tip on the paper. Points are on the table, in meters."""
+        w = self.world
+        if w.held is None:
+            raise DriverError("not_holding", "The gripper is not holding a pen")
+        if w.thing(sheet).shape != "sheet":
+            raise DriverError("not_paper", f"{sheet} is not a sheet to draw on")
+        self.stand()
+        tip_to_tcp = self.position[2] - (w.position(w.held)[2] - w.half_height(w.held))
+        down = w.thing(sheet).size[2] + 0.0005 + tip_to_tcp
+        self.pen_on = sheet
+        try:
+            for stroke in strokes:
+                start = stroke[0]
+                self.travel_to([start[0], start[1], down + PEN_LIFT])
+                self.move_to([start[0], start[1], down], speed=PEN_SPEED)
+                for point in stroke[1:]:
+                    self.move_to([point[0], point[1], down], speed=PEN_SPEED)
+                self.move_to([self.position[0], self.position[1], down + PEN_LIFT], speed=PEN_SPEED)
+        finally:
+            self.pen_on = None
+        self.stand(up=False)  # lay it back down, ready to be put away
 
     def home(self) -> None:
         self.travel_to(HOME, 0.0)

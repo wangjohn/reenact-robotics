@@ -8,7 +8,7 @@ from ..sim.scene import SceneSpec
 from .skill import SkillInput, import_files
 
 EXAMPLES_DIR = Path(__file__).resolve().parents[3] / "examples"
-EXAMPLES = ("pen-to-tray", "sort-blocks", "pack-kit", "stack-blocks", "jenga-tower")
+EXAMPLES = ("pen-to-tray", "sort-blocks", "pack-kit", "stack-blocks", "jenga-tower", "block-tower", "pink-then-blue", "dominoes", "smiley-face")
 
 
 def example(name: str) -> tuple[SkillInput, SceneSpec]:

@@ -1,0 +1,38 @@
+[
+  {
+    "object": "domino_1",
+    "fallen": true
+  },
+  {
+    "object": "domino_2",
+    "fallen": true
+  },
+  {
+    "object": "domino_3",
+    "fallen": true
+  },
+  {
+    "object": "domino_4",
+    "fallen": true
+  },
+  {
+    "object": "domino_5",
+    "fallen": true
+  },
+  {
+    "object": "domino_6",
+    "fallen": true
+  },
+  {
+    "object": "domino_7",
+    "fallen": true
+  },
+  {
+    "object": "domino_8",
+    "fallen": true
+  },
+  {
+    "object": "domino_9",
+    "fallen": true
+  }
+]
