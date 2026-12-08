@@ -18,7 +18,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from . import db
 from .runtime.reference import EXAMPLES_DIR
@@ -105,13 +105,13 @@ def _install(folder: Path) -> None:
                          state={"recording": _key(folder)})
         s.add(row)
         s.flush()
-        skills = {}
+        skills, root = {}, None  # the recording's skills are the versions of one new skill
         for k in data["skills"]:
-            version = 1 + (s.scalar(select(func.max(db.Skill.version)).where(db.Skill.name == k["name"], db.Skill.org == db.current_org.get())) or 0)
-            skills[k["id"]] = db.Skill(**{**k, "id": None, "scene_id": scenes[k["scene_id"]].id, "version": version, "session_id": row.id,
-                                          "evidence": {**k["evidence"], "session_id": row.id, "recorded": True}})
-            s.add(skills[k["id"]])
+            skills[k["id"]] = skill = db.Skill(**{**k, "id": None, "scene_id": scenes[k["scene_id"]].id, "version": len(skills) + 1,
+                                                 "session_id": row.id, "evidence": {**k["evidence"], "session_id": row.id, "recorded": True}})
+            s.add(skill)
             s.flush()
+            root = skill.root_id = root or skill.id
         runs = {r["id"]: db.Simulation(**{**r, "id": None, "skill_id": skills[r["skill_id"]].id, "scene_id": scenes[r["scene_id"]].id},
                                        frames=(folder / f"run-{r['id']}.bin").read_bytes()) for r in data["runs"]}
         s.add_all(runs.values())

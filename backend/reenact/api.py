@@ -247,8 +247,8 @@ def list_simulations(skill_id: int | None = None, limit: int = 50) -> list[dict]
     with db.SessionLocal() as s:
         query = select(db.Simulation).where(db.Simulation.org == db.current_org.get()).order_by(db.Simulation.id.desc()).limit(limit)
         if skill_id is not None:
-            name = service.get(s, db.Skill, skill_id, "skill").name
-            query = query.join(db.Skill, db.Skill.id == db.Simulation.skill_id).where(db.Skill.name == name)
+            root = service.get(s, db.Skill, skill_id, "skill").root_id  # runs of every version of this skill
+            query = query.join(db.Skill, db.Skill.id == db.Simulation.skill_id).where(db.Skill.root_id == root)
         return [
             {"id": r.id, "skill_id": r.skill_id, "scene_id": r.scene_id, "kind": r.kind, "status": r.status,
              "options": r.options, "result": r.result, "n_frames": r.n_frames, "created_at": r.created_at.isoformat()}

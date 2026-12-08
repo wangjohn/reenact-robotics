@@ -53,6 +53,7 @@ jobs:
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     concurrency: deploy # one deploy at a time
+    environment: production # its secrets are readable only from main (Settings, Environments)
     steps:
       - name: Check out
         env:
