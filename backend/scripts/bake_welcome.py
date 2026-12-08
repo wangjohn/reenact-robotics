@@ -1,4 +1,5 @@
-"""Saves what the public homepage draws: the stack-blocks example's scene and one run of its skill.
+"""Saves what the public homepage draws: the scene and one run of the skill Reenact learned from the block tower
+phone clip (the block-tower recording in examples/recordings), so the robot reenacts the clip shown beside it.
 
 The homepage has no backend to ask, because its visitors are not signed in. Run this again after a
 change to how scenes are built or how the arm moves:
@@ -21,7 +22,9 @@ def get(path: str) -> bytes:
 
 
 def main() -> None:
-    skill = next(s for s in json.loads(get("/skills")) if s["name"] == "stack-blocks")
+    recording = next(r for r in json.loads(get("/examples"))["recordings"] if r["name"] == "block-tower")
+    session = json.loads(get(f"/sessions/{recording['session_id']}"))
+    skill = json.loads(get(f"/skills/{session['skill_id']}"))
     start = urllib.request.Request(API + "/simulations", json.dumps({"skill_id": skill["id"]}).encode(), {"content-type": "application/json"})
     run = json.loads(urllib.request.urlopen(start).read())
     while run["status"] == "running":
