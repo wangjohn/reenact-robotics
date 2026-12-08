@@ -49,7 +49,7 @@ export function WelcomeScene() {
   }, []);
 
   // The run starts once the live view has faded in over the still, so the arm starts moving where the picture left it.
-  // A phone clip beside the words (a <video data-clip> in app/welcome/page.tsx; off the page until a real clip is filmed) is the clock: the arm shows the frame that goes with the
+  // The phone clip beside the words (the <video data-clip> in app/welcome/page.tsx, on landscape screens) is the clock: the arm shows the frame that goes with the
   // clip's moment, so the two keep together even when the clip stalls to load. Without a clip that plays, a timer is.
   useEffect(() => {
     if (!ready || !frames) return;
@@ -69,6 +69,7 @@ export function WelcomeScene() {
     let ended = 0; // when the clip or the run reached its end; the finished tower rests from then
     const play = () => {
       video!.currentTime = 0;
+      video!.playbackRate = clip.rate; // slowed: the person in the clip works faster than the robot
       video!.play().then(
         () => void (clock = "clip"),
         () => void ((clock = "timer"), (started = performance.now())), // a phone saving power may refuse to play it

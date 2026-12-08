@@ -9,7 +9,8 @@ the same task next to it: the clip is the clock, and each moment of the clip sho
 
 --from and --to trim the clip (in seconds). Each --mark pairs a second of the trimmed clip with a frame of
 the run (find one by scrubbing the run on the Review page: 30 frames a second). With no marks the clip is
-stretched over the whole run. Writes public/welcome/clip.mp4, public/welcome/clip.webp (its first frame,
+stretched over the whole run. --crop W:H:X:Y keeps part of the picture (ffmpeg's crop, in the clip's pixels), and
+--rate plays the clip slower on the page (0.5 is half speed), for a person who works faster than the robot. Writes public/welcome/clip.mp4, public/welcome/clip.webp (its first frame,
 shown until it plays) and app/welcome/clip.json.
 """
 
@@ -48,11 +49,13 @@ def main() -> None:
     args.add_argument("--from", dest="start", type=float, default=0.0)
     args.add_argument("--to", dest="end", type=float)
     args.add_argument("--mark", action="append", default=[], help="SECONDS:FRAME")
+    args.add_argument("--crop", help="W:H:X:Y")
+    args.add_argument("--rate", type=float, default=1.0)
     a = args.parse_args()
 
     end = a.end if a.end is not None else seconds(a.clip)
     trim = ["-ss", str(a.start), "-to", str(end), "-i", str(a.clip)]
-    scale = f"scale={WIDTH}:-2"
+    scale = (f"crop={a.crop}," if a.crop else "") + f"scale={WIDTH}:-2"
     OUT.mkdir(parents=True, exist_ok=True)
     # Small and quiet: no sound, H.264 for every browser, the index first so it starts before it has all arrived.
     subprocess.run(["ffmpeg", "-v", "error", "-y", *trim, "-an", "-vf", f"{scale},fps=30", "-c:v", "libx264", "-preset", "slow",
@@ -64,7 +67,7 @@ def main() -> None:
     width, height = (int(v) for v in subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(OUT / "clip.mp4")],
         capture_output=True, text=True, check=True).stdout.strip().split(","))
-    clip = {"width": width, "height": height, "marks": lineup(duration, run_frames(), marks)}
+    clip = {"width": width, "height": height, "rate": a.rate, "marks": lineup(duration, run_frames(), marks)}
     (ROOT / "app" / "welcome" / "clip.json").write_text(json.dumps(clip) + "\n")
     print(f"Saved a {duration:.1f} s clip, {(OUT / 'clip.mp4').stat().st_size // 1024} KB, lined up at {len(clip['marks'])} points")
 
