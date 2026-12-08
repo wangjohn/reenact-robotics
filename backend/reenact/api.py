@@ -132,30 +132,28 @@ def move_thing(scene_id: int, body: Move) -> dict:
 
 
 # What a viewer needs to draw a scene, worked out once per scene: scenes never change, a change is a new scene.
-# The meshes are kept apart, by a hash of their bytes, because every scene so far shares the same ones.
+# The meshes are kept apart, by a hash of their bytes, because every scene shares them: the arm and the props come from
+# the code, not from anything an organization made, so serving them by name to any member gives nothing away.
 _mesh_files: dict[str, bytes] = {}
+_mesh_lock = threading.Lock()
 
 
 @lru_cache(maxsize=256)
-def _scene_view(org: str | None, scene_id: int) -> tuple[dict, bytes]:  # org is in the key so one organization never sees another's
+def _scene_view(org: str | None, scene_id: int) -> tuple[dict, bytes, bytes]:  # org is in the key: another org's scene id is not found
     world = _world(scene_id)
     meshes = viewer.mesh_bytes(world.model)
     geometry = {**viewer.geometry(world.model), "things": [t.name for t in world.scene.things]}
     name = hashlib.sha256(meshes + json.dumps(geometry["meshes"]).encode()).hexdigest()[:24]
-    _keep(name, meshes)
-    return {**geometry, "mesh_file": name}, viewer.pose_of(world)
+    return {**geometry, "mesh_file": name}, viewer.pose_of(world), meshes
 
 
-def _keep(name: str, meshes: bytes) -> None:
-    if name not in _mesh_files and len(_mesh_files) >= 8:
-        _mesh_files.pop(next(iter(_mesh_files)))
-    _mesh_files[name] = meshes
-
-
-def _view(scene_id: int) -> tuple[dict, bytes]:
+def _view(scene_id: int) -> tuple[dict, bytes, bytes]:
+    """A scene's geometry, pose and mesh bytes. Also makes its meshes available by name from /api/meshes."""
     view = _scene_view(db.current_org.get(), scene_id)
-    if view[0]["mesh_file"] not in _mesh_files:  # pushed out by others since; the browser will ask for it next
-        _keep(view[0]["mesh_file"], viewer.mesh_bytes(_world(scene_id).model))
+    with _mesh_lock:
+        if view[0]["mesh_file"] not in _mesh_files and len(_mesh_files) >= 8:
+            _mesh_files.pop(next(iter(_mesh_files)), None)
+        _mesh_files[view[0]["mesh_file"]] = view[2]
     return view
 
 
@@ -168,8 +166,10 @@ def scene_geometry(scene_id: int) -> dict:
 
 @app.get("/api/meshes/{name}")
 def mesh_file(name: str) -> Response:
-    """Mesh bytes by the name /geometry gave. The name changes when the bytes do, so a browser keeps them for good."""
-    meshes = _mesh_files.get(name)
+    """Mesh bytes by the name /geometry gave. The name changes when the bytes do, so a browser keeps them for good.
+    A name this server has not given out since it started is not found; the browser then asks by scene instead."""
+    with _mesh_lock:
+        meshes = _mesh_files.get(name)
     if meshes is None:
         raise HTTPException(404, "Ask for the scene's geometry first.")
     return Response(meshes, media_type="application/octet-stream", headers={"cache-control": "private, max-age=31536000, immutable"})
@@ -177,8 +177,8 @@ def mesh_file(name: str) -> Response:
 
 @app.get("/api/scenes/{scene_id}/meshes")
 def scene_meshes(scene_id: int) -> Response:
-    """The same bytes as /api/meshes, by scene. Kept for scripts that bake a scene into files."""
-    return Response(_mesh_files[_view(scene_id)[0]["mesh_file"]], media_type="application/octet-stream")
+    """The same bytes as /api/meshes, by scene."""
+    return Response(_view(scene_id)[2], media_type="application/octet-stream", headers={"cache-control": "private, max-age=86400"})
 
 
 @app.get("/api/scenes/{scene_id}/pose")

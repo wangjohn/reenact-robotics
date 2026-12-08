@@ -31,12 +31,12 @@ function build(scene: SceneGeometry, buffer: ArrayBuffer): THREE.BufferGeometry[
   });
 }
 
-/** A scene's meshes, by the file it shares with every scene that has the same ones. */
-function meshesOf(scene: SceneGeometry): Promise<THREE.BufferGeometry[]> {
+/** A scene's meshes, by the file it shares with every scene that has the same ones. A backend that has just restarted may not know the name yet: then by scene. */
+function meshesOf(id: number, scene: SceneGeometry): Promise<THREE.BufferGeometry[]> {
   const name = scene.mesh_file;
   const known = built.get(name);
   if (known) return known;
-  const loading = api.meshFile(name).then((buffer) => build(scene, buffer));
+  const loading = api.meshFile(name).catch(() => api.meshes(id)).then((buffer) => build(scene, buffer));
   built.set(name, loading);
   loading.catch(() => built.delete(name));
   return loading;
@@ -51,7 +51,7 @@ function loadScene(id: number | string): Promise<Loaded> {
   if (cached) return cached;
   const loading =
     typeof id === "number"
-      ? api.geometry(id).then(async (scene) => ({ scene, geometries: await meshesOf(scene) }))
+      ? api.geometry(id).then(async (scene) => ({ scene, geometries: await meshesOf(id, scene) }))
       : Promise.all([file(`${id}/geometry.json`).then((r) => r.json() as Promise<SceneGeometry>), file(`${id}/meshes.bin`).then((r) => r.arrayBuffer())])
           .then(([scene, buffer]) => ({ scene, geometries: build(scene, buffer) }));
   cache.set(id, loading);

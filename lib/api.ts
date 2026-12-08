@@ -172,6 +172,7 @@ export const api = {
   shuffleScene: (id: number) => post<Scene>(`/scenes/${id}/shuffle`),
   moveThing: (id: number, thing: string, pos: [number, number]) => post<Scene>(`/scenes/${id}/move`, { thing, pos }),
   geometry: (id: number) => json<SceneGeometry>(`/scenes/${id}/geometry`),
+  meshes: (id: number) => request(`/scenes/${id}/meshes`).then((r) => r.arrayBuffer()),
   meshFile: (name: string) => request(`/meshes/${name}`).then((r) => r.arrayBuffer()),
   scenePose: (id: number) => floats(`/scenes/${id}/pose`),
   skills: () => json<Skill[]>("/skills"),

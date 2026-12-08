@@ -75,6 +75,8 @@ test("poses and meshes arrive as raw numbers", async () => {
   reply(new ArrayBuffer(24));
   expect((await api.meshFile("3fa9")).byteLength).toBe(24);
   expect(fetchMock.mock.lastCall![0]).toBe("/api/meshes/3fa9");
+  reply(new ArrayBuffer(24));
+  expect((await api.meshes(4)).byteLength).toBe(24);
   reply({ n_bodies: 2 });
   expect(await api.geometry(4)).toEqual({ n_bodies: 2 });
 });

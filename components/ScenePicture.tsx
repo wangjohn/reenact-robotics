@@ -7,7 +7,7 @@ import { BenchView } from "./BenchView";
 const stills = new Map<number, string>(); // one picture per scene, kept while the tab is open
 let line = Promise.resolve(); // pictures are drawn one at a time: a browser allows only a few 3D views at once
 
-// Pictures are also kept between visits. Each build of the app has its own store, so a picture never outlives the look it was drawn with.
+// Pictures are also kept between visits. Each build of the app has its own store, so a deploy draws them again with its look.
 const STORE = `scene-pictures-${process.env.NEXT_PUBLIC_BUILD ?? "dev"}`;
 const address = (sceneId: number) => `/scene-pictures/${sceneId}`; // a key in the store, never fetched
 const store = () => (typeof caches === "undefined" ? null : caches.open(STORE).catch(() => null)); // none on plain http
@@ -57,7 +57,8 @@ export function ScenePicture({ sceneId }: { sceneId: number }) {
     let canceled = false;
     kept(sceneId).then(
       (url) => {
-        if (url) stills.set(sceneId, url);
+        if (url && stills.has(sceneId)) URL.revokeObjectURL(url); // another card for this scene got there first
+        else if (url) stills.set(sceneId, url);
         if (!canceled) setLooked(true);
       },
       () => !canceled && setLooked(true),

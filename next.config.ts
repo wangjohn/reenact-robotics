@@ -23,9 +23,9 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    // The 3D scene's files: kept for a day, then used while a fresh copy is fetched. A changed file shows up within a day.
-    const keep = [{ key: "cache-control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
-    return [{ source: "/look/:file*", headers: keep }, { source: "/welcome/:file*", headers: keep }];
+    // The studio's light and wood: kept for a day, then used while a fresh copy is fetched. Each file stands alone, so a mix of old and new is fine.
+    // Not /welcome: its baked files must change together.
+    return [{ source: "/look/:file*", headers: [{ key: "cache-control", value: "public, max-age=86400, stale-while-revalidate=604800" }] }];
   },
   async rewrites() {
     // Sign-in (/api/auth) is served by this app; see lib/auth.ts.
