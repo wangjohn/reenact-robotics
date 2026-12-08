@@ -3,7 +3,7 @@ from pydantic import ValidationError
 
 from reenact.runtime.executor import NotApproved, evaluate, run_skill, validate_skill
 from reenact.runtime.reference import EXAMPLES, example
-from reenact.runtime.skill import Program
+from reenact.runtime.skill import Program, SkillInput
 from reenact.sim.driver import Driver, DriverError
 from reenact.sim.scene import SceneSpec, Thing
 from reenact.sim.world import World
@@ -201,6 +201,27 @@ def test_scenes_and_skills_saved_with_the_old_spelling_still_work():
     old = Thing.model_validate({"name": "a", "size": [0.03, 0.03, 0.03], "pos": [0, 0.4], "colour": "grey"})
     assert old.color == "gray"
     assert evaluate("item.colour == red", SORT_SCENE, "block_1")
+
+
+def test_a_goal_with_after_fails_a_run_that_meets_it_too_soon():
+    """Both things end in the right place either way, but the dice must go on the tray only once the cube is on the plate."""
+    scene = SceneSpec(things=[Thing(name="cube", size=(0.03, 0.03, 0.03), pos=(0.1, 0.4)), Thing(name="dice", size=(0.03, 0.03, 0.03), pos=(0.2, 0.4)),
+                              Thing(name="plate", shape="cylinder", size=(0.12, 0.12, 0.006), pos=(-0.15, 0.45), fixed=True),
+                              Thing(name="tray", size=(0.12, 0.12, 0.006), pos=(0.0, 0.6), fixed=True)])
+    cube, dice = [{"op": "pick", "object": "cube"}, {"op": "place", "on": "plate"}], [{"op": "pick", "object": "dice"}, {"op": "place", "on": "tray"}]
+
+    def skill(*steps, after=("cube",)):
+        return SkillInput(name="ordered", description="Cube, then dice.", intent="## Goal\nCube first.", program={"steps": [s for part in steps for s in part]},
+                          goals=[{"object": "cube", "on": "plate"}, {"object": "dice", "on": "tray", "after": list(after)}])
+
+    right = run_skill(skill(cube, dice), World(scene), verification=True)
+    assert score(right) == {"met": 2, "total": 2}
+    wrong = run_skill(skill(dice, cube), World(scene), verification=True)
+    assert score(wrong) == {"met": 1, "total": 2}
+    assert wrong.goals[1] == {"object": "dice", "on": "tray", "after": ["cube"], "met": False, "out_of_order": ["cube"]}
+    assert validate_skill(skill(cube, dice, after=["lid"]), scene) == ['goal: "dice" is after "lid", which is not the object of another goal']
+    twice = skill(cube, dice).model_copy(update={"goals": [*skill(cube, dice).goals, skill(cube, dice).goals[0].model_copy(update={"on": "tray"})]})
+    assert validate_skill(twice, scene) == ['goal: "dice" is after "cube", which is the object of more than one goal, so it is unclear which']
 
 
 def test_a_thing_can_start_on_another_and_stays_with_it_when_shuffled():

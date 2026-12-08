@@ -48,7 +48,7 @@ export type StageView = {
   lines: Line[];
 };
 
-export type CheckState = "matches" | "differs" | "checking" | "waiting";
+export type CheckState = "matches" | "differs" | "unclear" | "checking" | "waiting";
 
 export type Progress = {
   headline: string;
@@ -72,7 +72,11 @@ const ENDED: Record<Exclude<TeachingSession["status"], "working">, string> = {
 };
 
 const isTool = (e: LogEntry, tool: string, status = "ok") => e.kind === "tool" && e.tool === tool && e.status === status;
-const frameWord = (moment: "start" | "end") => (moment === "start" ? "first" : "last");
+/** What a check says, passed or failed: the scene against the video before the task, or what a run changed against what the video changed. */
+const CHECKED = {
+  start: { matches: "Matches the start of your video.", differs: "Does not match the start of your video." },
+  end: { matches: "Matches the change in your video.", differs: "Does not match the change in your video." },
+};
 
 export function progress(session: TeachingSession): Progress {
   const log = session.log;
@@ -118,9 +122,12 @@ export function progress(session: TeachingSession): Progress {
     // The check against the video belongs to the line that made the scene or ran the skill.
     const check = entry.check;
     if (!check) return [line];
-    const which = frameWord(check.moment);
     const fixed = later(entry, (e) => e.check?.moment === check.moment && e.check.matches);
-    const words = check.matches ? `Matches your ${which} frame.` : `Does not match your ${which} frame. ${check.differences}`;
+    if (check.unclear) {
+      const words = `Could not check against your video: ${check.differences}`;
+      return [{ ...line, detail: [line.detail && `${line.detail}.`, words].filter(Boolean).join(" ") }];
+    }
+    const words = check.matches ? CHECKED[check.moment].matches : `${CHECKED[check.moment].differs} ${check.differences}`;
     return [{ ...line, mark: check.matches ? line.mark : "failed", fixed: line.fixed || (!check.matches && fixed),
               detail: [line.detail && `${line.detail}.`, words].filter(Boolean).join(" "), compare: { ...check, image: entry.image } }];
   }
@@ -133,14 +140,14 @@ export function progress(session: TeachingSession): Progress {
   // After ten minutes without an answer Reenact carries on with its best guess, so the question no longer holds it up.
   const waiting = !!session.question && !session.question.assumed;
   const checkState = (entry: LogEntry | undefined, tool: string): CheckState =>
-    working && log.some((e) => isTool(e, tool, "running")) ? "checking" : entry?.check ? (entry.check.matches ? "matches" : "differs") : "waiting";
+    working && log.some((e) => isTool(e, tool, "running")) ? "checking" : entry?.check ? (entry.check.unclear ? "unclear" : entry.check.matches ? "matches" : "differs") : "waiting";
   const checks = { start: checkState(lastBuild, "build_scene"), end: checkState(stale ? undefined : lastRun, "run_simulation") };
 
   const summaries = [
     session.keyframes.length ? `${session.keyframes.length} frames from your video.` : "",
-    [lastBuild?.detail && `${title(lastBuild.detail)}.`, checks.start === "matches" && "Matches your first frame."].filter(Boolean).join(" "),
+    [lastBuild?.detail && `${title(lastBuild.detail)}.`, checks.start === "matches" && CHECKED.start.matches].filter(Boolean).join(" "),
     writes.length ? `${lines(writes.at(-1)!)[0].detail}.` : "",
-    [runs.length && `${runs.length} ${runs.length === 1 ? "run" : "runs"}.`, checks.end === "matches" && "Matches your last frame."].filter(Boolean).join(" "),
+    [runs.length && `${runs.length} ${runs.length === 1 ? "run" : "runs"}.`, checks.end === "matches" && CHECKED.end.matches].filter(Boolean).join(" "),
   ];
 
   const starts = groups.map((group, i) => (i === first ? 0 : (group[0]?.t ?? null)));

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { StepRows } from "@/components/StepRows";
 import { Button, Card, CodeBlock, Note, Tag } from "@/components/ui";
 import { api, type Goal, type RunEvent, type Simulation, type Skill, type StressResult } from "@/lib/api";
-import { describeEvent, recoveryStory, title } from "@/lib/describe";
+import { describeEvent, recoveryStory, title, words } from "@/lib/describe";
 import { useAction } from "@/lib/hooks";
 
 /** The side panels of the Review screen. Each one shows a different view of the same skill. */
@@ -35,7 +35,11 @@ export function SkillPanel({ skill, runningPath, lastGoals }: { skill: Skill; ru
               ) : (
                 <X className="size-4 text-fail" />
               )}
-              {title(goal.object)} on {goal.on.replace(/[._]/g, " ")}
+              <span>
+                {title(goal.object)} on {goal.on.replace(/[._]/g, " ")}
+                {goal.after?.length ? <span className="text-muted">, after the {goal.after.map((name) => words(name)).join(" and the ")}</span> : null}
+                {goal.out_of_order?.length ? <span className="block text-fail">Done too soon, before the {goal.out_of_order.map((name) => words(name)).join(" and the ")}</span> : null}
+              </span>
             </li>
           ))}
         </ul>
@@ -93,7 +97,7 @@ export function EvidencePanel({ skill }: { skill: Skill }) {
                   <li key={moment} className="flex items-baseline gap-2">
                     <Tag kind={check.matches ? "motion" : "fail"}>{check.matches ? "Pass" : "Fail"}</Tag>
                     <span>
-                      {moment === "start" ? "Starting scene and the first frame" : "End of the run and the last frame"}
+                      {moment === "start" ? "Starting scene and the start of your video" : "What the run changed and what your video changed"}
                       {!check.matches && <span className="block whitespace-pre-wrap text-muted">{check.differences}</span>}
                     </span>
                   </li>

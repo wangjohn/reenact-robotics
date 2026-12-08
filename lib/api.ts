@@ -25,7 +25,7 @@ export type Skill = {
   scene_id: number;
   evidence: {
     video?: string | null; prompt?: string; keyframes?: number[]; verdict?: string | null; taught_by?: string; session_id?: number;
-    /** Whether the simulation matched the video's first frame (start) and last frame (end). */
+    /** Whether the scene matched the video before the task (start), and whether a run made the same change as the video (end). */
     video_checks?: Partial<Record<"start" | "end", { matches: boolean; differences: string }>>;
     /** Taught in a recorded session that ships with the app, not by this organization. */
     recorded?: boolean;
@@ -34,7 +34,8 @@ export type Skill = {
   session_id: number | null;
 };
 
-export type Goal = { object: string; on: string; offset?: [number, number]; met?: boolean };
+/** Where a thing must rest when the task is done. `after`: goals (by object) that must be met first; `out_of_order`: those a run met too late. */
+export type Goal = { object: string; on: string; offset?: [number, number]; after?: string[]; met?: boolean; out_of_order?: string[] };
 export type Scene = { id: number; name: string; spec: { things: { name: string; on?: string | null }[] } };
 
 export type RunEvent = {
@@ -73,7 +74,11 @@ export type Simulation = {
 };
 
 /** Whether the simulation matched the video's first ("start") or last ("end") frame. `frame` is the video frame's picture. */
-export type VideoCheck = { moment: "start" | "end"; matches: boolean; differences: string; frame: string };
+export type VideoCheck = {
+  moment: "start" | "end"; matches: boolean; differences: string; frame: string; /** Seconds into the video. */ t?: number;
+  /** The video there did not show the table (credits, a title), so nothing was judged: not a fail. `differences` says what it showed. */
+  unclear?: boolean;
+};
 
 export type LogEntry = {
   id: number;

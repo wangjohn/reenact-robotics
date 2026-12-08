@@ -71,6 +71,7 @@ class Goal(BaseModel):
     object: str
     on: str
     offset: tuple[float, float] | None = None
+    after: list[str] | None = None  # goals (by object) that must be met before this one, when the order matters
 
 
 class SkillInput(BaseModel):
