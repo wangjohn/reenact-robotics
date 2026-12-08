@@ -5,7 +5,7 @@ import { useState } from "react";
 import { StepRows } from "@/components/StepRows";
 import { Button, Card, CodeBlock, Note, Tag } from "@/components/ui";
 import { api, type Goal, type RunEvent, type Simulation, type Skill, type StressResult } from "@/lib/api";
-import { describeEvent, recoveryStory, title } from "@/lib/describe";
+import { describeEvent, describeGoal, recoveryStory } from "@/lib/describe";
 import { useAction } from "@/lib/hooks";
 
 /** The side panels of the Review screen. Each one shows a different view of the same skill. */
@@ -35,7 +35,7 @@ export function SkillPanel({ skill, runningPath, lastGoals }: { skill: Skill; ru
               ) : (
                 <X className="size-4 text-fail" />
               )}
-              {title(goal.object)} on {goal.on.replace(/[._]/g, " ")}
+              {describeGoal(goal)}
             </li>
           ))}
         </ul>

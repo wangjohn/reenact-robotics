@@ -1,0 +1,139 @@
+{
+  "things": [
+    {
+      "name": "domino_1",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        -0.3,
+        0.33
+      ],
+      "yaw": 90,
+      "color": "blue",
+      "group": "dominoes"
+    },
+    {
+      "name": "domino_2",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        -0.225,
+        0.33
+      ],
+      "yaw": 90,
+      "color": "wood",
+      "group": "dominoes"
+    },
+    {
+      "name": "domino_3",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        -0.15,
+        0.33
+      ],
+      "yaw": 90,
+      "color": "pink",
+      "group": "dominoes"
+    },
+    {
+      "name": "domino_4",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        -0.075,
+        0.33
+      ],
+      "yaw": 90,
+      "color": "blue",
+      "group": "dominoes"
+    },
+    {
+      "name": "domino_5",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        0.0,
+        0.33
+      ],
+      "yaw": 90,
+      "color": "orange",
+      "group": "dominoes"
+    },
+    {
+      "name": "domino_6",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        -0.3,
+        0.62
+      ],
+      "yaw": 90,
+      "color": "red",
+      "group": "dominoes"
+    },
+    {
+      "name": "domino_7",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        -0.225,
+        0.62
+      ],
+      "yaw": 90,
+      "color": "blue",
+      "group": "dominoes"
+    },
+    {
+      "name": "domino_8",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        -0.15,
+        0.62
+      ],
+      "yaw": 90,
+      "color": "pink",
+      "group": "dominoes"
+    },
+    {
+      "name": "domino_9",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        -0.075,
+        0.62
+      ],
+      "yaw": 90,
+      "color": "orange",
+      "group": "dominoes"
+    }
+  ]
+}

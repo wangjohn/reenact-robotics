@@ -1,0 +1,144 @@
+{
+  "steps": [
+    {
+      "op": "pick",
+      "object": "domino_1"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        0.16,
+        0.48
+      ],
+      "yaw": 0,
+      "stand": true,
+      "retries": 1
+    },
+    {
+      "op": "pick",
+      "object": "domino_2"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        0.12,
+        0.48
+      ],
+      "yaw": 0,
+      "stand": true,
+      "retries": 1
+    },
+    {
+      "op": "pick",
+      "object": "domino_3"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        0.08,
+        0.48
+      ],
+      "yaw": 0,
+      "stand": true,
+      "retries": 1
+    },
+    {
+      "op": "pick",
+      "object": "domino_4"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        0.04,
+        0.48
+      ],
+      "yaw": 0,
+      "stand": true,
+      "retries": 1
+    },
+    {
+      "op": "pick",
+      "object": "domino_5"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        0.0,
+        0.48
+      ],
+      "yaw": 0,
+      "stand": true,
+      "retries": 1
+    },
+    {
+      "op": "pick",
+      "object": "domino_6"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        -0.04,
+        0.48
+      ],
+      "yaw": 0,
+      "stand": true,
+      "retries": 1
+    },
+    {
+      "op": "pick",
+      "object": "domino_7"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        -0.08,
+        0.48
+      ],
+      "yaw": 0,
+      "stand": true,
+      "retries": 1
+    },
+    {
+      "op": "pick",
+      "object": "domino_8"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        -0.12,
+        0.48
+      ],
+      "yaw": 0,
+      "stand": true,
+      "retries": 1
+    },
+    {
+      "op": "pick",
+      "object": "domino_9"
+    },
+    {
+      "op": "place",
+      "on": "table",
+      "offset": [
+        -0.16,
+        0.48
+      ],
+      "yaw": 0,
+      "stand": true,
+      "retries": 1
+    },
+    {
+      "op": "push",
+      "object": "domino_1",
+      "direction": 180
+    }
+  ]
+}

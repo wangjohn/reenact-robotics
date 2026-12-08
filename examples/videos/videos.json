@@ -1,3 +1,6 @@
 [
- {"file": "stack-blocks-placeholder.mp4", "title": "Stack blocks (placeholder)", "prompt": "Stack the four blocks into a tower on the mat."}
+ {"file": "block-tower.mp4", "title": "Block tower", "prompt": "Build this tower of blocks in exactly the orientation shown. The colors don't matter."},
+ {"file": "pink-then-blue.mp4", "title": "Pink, then blue", "prompt": "Put all the pink blocks in the bin first, then all the blue blocks. No other colors go in."},
+ {"file": "dominoes.mp4", "title": "Dominoes", "prompt": "Stand the blocks up like dominoes and push the first one. They must all fall from that one push."},
+ {"file": "smiley-face.mp4", "title": "Smiley face", "prompt": "Draw a smiley face on the piece of paper."}
 ]

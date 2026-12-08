@@ -1,15 +1,23 @@
 /** The browser's view of the backend. Types mirror backend/reenact/api.py. */
 
 export type Step = {
-  op: "pick" | "place" | "branch";
+  op: "pick" | "place" | "branch" | "push" | "draw" | "each";
   object?: string;
   on?: string;
   offset?: [number, number];
   yaw?: number;
+  stand?: boolean;
   learned?: boolean;
   if?: string;
   then?: Step[];
   else?: Step[];
+  /** push: which way, in degrees (0 is the robot's right, 90 away from it). */
+  direction?: number;
+  /** draw: lines through points, in meters from the sheet's center. */
+  strokes?: [number, number][][];
+  /** each: the group to loop over, and the steps run for every thing in it. */
+  in?: string;
+  steps?: Step[];
   [key: string]: unknown;
 };
 export type Program = { for_each?: string; steps: Step[] };
@@ -34,7 +42,19 @@ export type Skill = {
   session_id: number | null;
 };
 
-export type Goal = { object: string; on: string; offset?: [number, number]; met?: boolean };
+export type Goal = {
+  object: string;
+  on?: string;
+  offset?: [number, number];
+  stand?: boolean;
+  /** The thing must not be there. */
+  not?: boolean;
+  /** The thing must have been knocked over. */
+  fallen?: boolean;
+  /** Ink on this sheet must trace these strokes. */
+  ink?: [number, number][][];
+  met?: boolean;
+};
 export type Scene = { id: number; name: string; spec: { things: { name: string; on?: string | null }[] } };
 
 export type RunEvent = {

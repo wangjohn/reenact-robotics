@@ -1,0 +1,124 @@
+{
+  "things": [
+    {
+      "name": "pink_1",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        -0.25,
+        0.36
+      ],
+      "yaw": 10,
+      "color": "pink",
+      "group": "blocks"
+    },
+    {
+      "name": "blue_1",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        -0.12,
+        0.38
+      ],
+      "yaw": -15,
+      "color": "blue",
+      "group": "blocks"
+    },
+    {
+      "name": "red",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        0.0,
+        0.36
+      ],
+      "yaw": 5,
+      "color": "red",
+      "group": "blocks"
+    },
+    {
+      "name": "pink_2",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        -0.2,
+        0.52
+      ],
+      "yaw": 80,
+      "color": "pink",
+      "group": "blocks"
+    },
+    {
+      "name": "orange",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        -0.06,
+        0.5
+      ],
+      "yaw": 0,
+      "color": "orange",
+      "group": "blocks"
+    },
+    {
+      "name": "blue_2",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        0.08,
+        0.5
+      ],
+      "yaw": 30,
+      "color": "blue",
+      "group": "blocks"
+    },
+    {
+      "name": "wood",
+      "size": [
+        0.075,
+        0.025,
+        0.015
+      ],
+      "pos": [
+        -0.32,
+        0.62
+      ],
+      "yaw": 0,
+      "color": "wood",
+      "group": "blocks"
+    },
+    {
+      "name": "basket",
+      "shape": "bin",
+      "size": [
+        0.13,
+        0.26,
+        0.06
+      ],
+      "pos": [
+        0.28,
+        0.48
+      ],
+      "color": "white",
+      "fixed": true
+    }
+  ]
+}

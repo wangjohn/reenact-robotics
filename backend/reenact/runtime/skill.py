@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 from typing import Annotated, Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Recovery = Literal["retry", "return_and_skip", "stop"]
 RECOVERIES: tuple[str, ...] = get_args(Recovery)
@@ -33,13 +33,34 @@ class Pick(_Step):
 
 
 class Place(_Step):
-    """Set down what is held. `on` names a thing or one of its spots ("tray.spot_2")."""
+    """Set down what is held. `on` names a thing or one of its spots ("tray.spot_2"), or "table" with an offset
+    that is a point on the table."""
 
     op: Literal["place"]
     on: str
     offset: tuple[float, float] | None = None  # meters, in the target's own frame
     yaw: float | None = None  # degrees; turn the thing to face this way before setting it down
+    stand: bool | None = None  # stand it on end, its longest side up
     learned: bool | None = None  # done by a learned policy: less exact, so it needs a check and retries
+
+
+class Push(_Step):
+    """Push a thing with the closed gripper, toward a direction: enough to tip over something standing on end."""
+
+    op: Literal["push"]
+    object: str
+    direction: float = 0.0  # degrees: 0 is the robot's right, 90 away from the robot
+
+
+Stroke = list[tuple[float, float]]
+
+
+class Draw(_Step):
+    """Draw on a sheet with the held pen. Each stroke is a line through points, in meters from the sheet's center."""
+
+    op: Literal["draw"]
+    on: str
+    strokes: list[Stroke] = Field(min_length=1)
 
 
 class Branch(BaseModel):
@@ -50,8 +71,18 @@ class Branch(BaseModel):
     else_: list[Step] | None = Field(default=None, alias="else")
 
 
-Step = Annotated[Pick | Place | Branch, Field(discriminator="op")]
+class Each(BaseModel):
+    """Run the steps once for every thing in a group, with "item" standing for the current one."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    op: Literal["each"]
+    in_: str = Field(alias="in")  # a group
+    steps: list[Step] = Field(min_length=1)
+
+
+Step = Annotated[Pick | Place | Push | Draw | Branch | Each, Field(discriminator="op")]
 Branch.model_rebuild()
+Each.model_rebuild()
 
 
 class Program(BaseModel):
@@ -64,13 +95,27 @@ class Program(BaseModel):
 
 
 class Goal(BaseModel):
-    """One thing that must be true when the task is done: a thing rests on or in a place.
-    Written the same way as a place step."""
+    """One thing that must be true when the task is done. Usually a thing rests on or in a place, written the
+    same way as a place step, and maybe standing on end; or, with "not", that it does not. A goal may instead
+    say a thing has been knocked over ("fallen"), or that ink on a sheet traces strokes ("ink")."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
     object: str
-    on: str
+    on: str | None = None
     offset: tuple[float, float] | None = None
+    stand: bool | None = None
+    not_: bool | None = Field(default=None, alias="not")
+    fallen: bool | None = None
+    ink: list[Stroke] | None = None
+
+    @model_validator(mode="after")
+    def _one_kind(self) -> Goal:
+        if [self.on is not None, bool(self.fallen), self.ink is not None].count(True) != 1:
+            raise ValueError('A goal says exactly one of: "on" (where it rests), "fallen": true, or "ink" (strokes on a sheet)')
+        return self
+
+    def dump(self) -> dict:
+        return self.model_dump(by_alias=True, exclude_none=True)
 
 
 class SkillInput(BaseModel):
@@ -97,7 +142,7 @@ def export_files(skill: SkillInput, evidence: dict | None = None, scene: dict | 
     """The skill as an Agent Skills folder, keyed by path. It holds everything needed to run it again."""
     files = {
         "program.json": json.dumps(skill.program.to_json(), indent=2) + "\n",
-        "checks.json": json.dumps([g.model_dump(exclude_none=True) for g in skill.goals], indent=2) + "\n",
+        "checks.json": json.dumps([g.dump() for g in skill.goals], indent=2) + "\n",
         "references/FORMAT.md": FORMAT_GUIDE,
     }
     guide = [

@@ -18,6 +18,7 @@ function flatten(steps: Step[], path = "steps", depth = 0, rows: Row[] = []): Ro
         flatten(step.else, `${here}.else`, depth + 1, rows);
       }
     }
+    if (step.op === "each") flatten(step.steps ?? [], `${here}.steps`, depth + 1, rows);
   });
   return rows;
 }
@@ -43,7 +44,7 @@ export function StepRows({ program, runningPath }: { program: Program; runningPa
               <span className="flex-1">{describeStep(row.step)}</span>
               <Tag kind={stepKind(row.step)}>{opLabel[row.step.op]}</Tag>
             </div>
-            {row.path === runningPath && row.step.op !== "branch" && (
+            {row.path === runningPath && row.step.op !== "branch" && row.step.op !== "each" && (
               <div className="mt-1 mb-2">
                 <CodeBlock>{JSON.stringify(row.step, null, 2)}</CodeBlock>
               </div>

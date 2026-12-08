@@ -21,6 +21,10 @@ from .scene import COLORS, WALL, SceneSpec, Thing
 MODELS_DIR = Path(os.environ.get("REENACT_MODELS_DIR", Path(__file__).resolve().parents[2] / "models"))
 UR5E = MODELS_DIR / "universal_robots_ur5e" / "ur5e.xml"
 
+INK_DOTS = 240  # marks a pen can leave, when the scene has a sheet to draw on
+INK_COLOR = [0.2, 0.36, 0.72, 1]
+INK_PARKED = -0.01  # unused marks wait inside the table top, out of sight
+CONTACT_SOLREF = [0.005, 1]  # stiffer than MuJoCo's default, so a tall stack of slender blocks does not sway and topple
 TCP_OFFSET = 0.14  # flange to the point between the fingertips
 FINGER_OPEN = 0.03
 THING_GROUP = 1  # geom group of the table and things; rays that look for a surface only see this group
@@ -35,9 +39,9 @@ def _add_thing(spec: mujoco.MjSpec, t: Thing, base: float) -> None:
     body = spec.worldbody.add_body(name=t.name, pos=[*t.pos, base + sz / 2 + (0.001 if base else 0)], quat=[math.cos(half_yaw), 0, 0, math.sin(half_yaw)])
     # Fixed things also stop the gripper (conaffinity 3). Movable things do not (conaffinity 1).
     common = {"rgba": [*COLORS[t.color], 1], "group": THING_GROUP, "conaffinity": 3 if t.fixed else 1,
-              "friction": [1.0, 0.01, 0.001], "density": 400}
+              "friction": [1.0, 0.01, 0.001], "density": 400, "solref": CONTACT_SOLREF}
 
-    if t.shape == "box":
+    if t.shape in ("box", "sheet"):
         body.add_geom(name=t.name, type=BOX, size=[sx / 2, sy / 2, sz / 2], **common)
     elif t.shape == "cylinder":
         body.add_geom(name=t.name, type=CYLINDER, size=[sx / 2, sz / 2], **common)
@@ -82,7 +86,7 @@ def _compile(scene_json: str) -> mujoco.MjModel:
     world.add_light(pos=[0.4, -0.4, 1.6], dir=[-0.2, 0.5, -1], diffuse=[0.7, 0.7, 0.68])
     world.add_light(pos=[-0.6, 1.2, 1.2], dir=[0.4, -0.6, -1], diffuse=[0.3, 0.3, 0.32], castshadow=False)
     world.add_geom(name="table/top", type=BOX, size=[0.65, 0.5, 0.01], pos=[0, 0.35, -0.01], rgba=[1, 1, 1, 1],
-                   conaffinity=3, group=THING_GROUP, friction=[1.0, 0.01, 0.001])
+                   conaffinity=3, group=THING_GROUP, friction=[1.0, 0.01, 0.001], solref=CONTACT_SOLREF)
 
     # A simple parallel gripper on the UR5e's tool flange. Its geoms (contype 2) only meet conaffinity 3.
     flange = spec.body("wrist_3_link")
@@ -106,5 +110,10 @@ def _compile(scene_json: str) -> mujoco.MjModel:
 
     for thing in scene.things:
         _add_thing(spec, thing, scene.base(thing))
+    if any(t.shape == "sheet" for t in scene.things):
+        # Ink: flat dots that a pen leaves on paper. They are moved, never simulated, so a recording replays them.
+        for i in range(INK_DOTS):
+            dot = world.add_body(name=f"ink/{i}", pos=[0, 0.35, INK_PARKED], mocap=True)
+            dot.add_geom(type=CYLINDER, size=[0.0014, 0.00015], rgba=INK_COLOR, contype=0, conaffinity=0, group=THING_GROUP)
     dress(spec, table="table/top")
     return spec.compile()

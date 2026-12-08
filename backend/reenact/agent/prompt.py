@@ -27,14 +27,14 @@ Be generous about what counts. If a person handles a small thing in the video, t
 
 ## What this robot can do
 
-One arm with a two-finger gripper that grasps from straight above. It can pick up a movable thing and set it down on a named place, turned about the vertical if needed. It cannot tilt or flip things, pour, push, open lids or drawers, use tools, or handle cloth or liquids. If the teacher asks for something it cannot do, say which part is the problem and stop, instead of writing a program that does something else. A video that only shows a thing being handled is different: do the nearest thing the arm can, as described above.
+One arm with a two-finger gripper that grasps from straight above. It can pick up a movable thing and set it down on a named place or a point of the table, turned about the vertical if needed, and it can stand a held thing on end (a block upright, a domino). It can push a thing over with its closed fingers, and draw lines on a sheet of paper with a held pen or pencil. It cannot flip things over, pour, open lids or drawers, use other tools, or handle cloth or liquids. If the teacher asks for something it cannot do, say which part is the problem and stop, instead of writing a program that does something else. A video that only shows a thing being handled is different: do the nearest thing the arm can, as described above.
 
 ## The scene
 
 A list of things on the table. Units are meters and degrees. x is to the robot's right, y is away from the robot, z is up; the robot's base is at x = 0, y = 0. Keep things within x -0.4..0.4 and y 0.28..0.66 so the arm can reach them, and do not let them overlap.
 
 Each thing: {{"name", "shape", "size": [x, y, z], "pos": [x, y], "yaw"?, "color"?, "fixed"?, "group"?, "spots"?, "on"?}}
-- shape: "box" or "cylinder" (standing upright; size is diameter, diameter, height), "rod" (a cylinder lying along its x axis, such as a pen; size is length, diameter, diameter), "bin" (an open-top box) or "cup" (an open-top cylinder). Bins and cups must be fixed.
+- shape: "box" or "cylinder" (standing upright; size is diameter, diameter, height), "rod" (a cylinder lying along its x axis, such as a pen; size is length, diameter, diameter), "bin" (an open-top box, such as a basket) or "cup" (an open-top cylinder), or "sheet" (a sheet of paper to draw on; size is width, depth, thickness, which may be as thin as 0.0005). Bins, cups and sheets must be fixed. Start a block that the video shows lying flat as a box lying flat (longest side along x), even if it ends up standing; a Jenga block is about [0.075, 0.025, 0.015].
 - color: one of {", ".join(COLORS)}.
 - fixed: true for things that never move (trays, bins, mats). Everything else can be picked up.
 - group: a shared label for things the program loops over, such as "blocks".
@@ -48,10 +48,13 @@ Measure positions rather than judging them by eye: when a sheet of paper or anot
 {{"for_each"?: "item in <group>", "steps": Step[]}}
 
 - {{"op": "pick", "object": "<thing name>" or "item"}}
-- {{"op": "place", "on": "<thing>" or "<thing>.<spot>", "offset"?: [x, y], "yaw"?: degrees, "learned"?: true}}: sets down what is held. It goes on top of whatever is at that place, so placing on the same thing twice stacks. For a bin or cup it is dropped in. "offset" is in meters in the target's own frame. "yaw" turns the thing to face that way first.
+- {{"op": "place", "on": "<thing>" or "<thing>.<spot>" or "table", "offset"?: [x, y], "yaw"?: degrees, "stand"?: true, "learned"?: true}}: sets down what is held. It goes on top of whatever is at that place, so placing on the same thing twice stacks, and a block laid across two others rests on both. For a bin or cup it is dropped in. "offset" is in meters in the target's own frame; with "on": "table" it is the point of the table, in scene coordinates, which is how to build something (a tower, a row) where nothing marks the spot. "yaw" turns the thing to face that way first. "stand" stands it on end, longest side up; its thin side then faces the "yaw" direction, so dominoes in a row along x have yaw 0 and a block standing with its wide face toward the robot has yaw 90.
+- {{"op": "push", "object": "<thing>" or "item", "direction": degrees}}: pushes the thing with the closed fingers, at three quarters of its height, toward a direction (0 is the robot's right, 90 away from it, 180 its left). Use it to tip over the first of a row of dominoes.
+- {{"op": "draw", "on": "<sheet>", "strokes": [[[x, y], ...], ...]}}: draws with the held pen or pencil, which it first stands on end, tip down. Each stroke is a line through its points, in meters from the sheet's center in the sheet's own frame (x to the robot's right, y away from it); a curve is a stroke with many points. The pen is laid flat again afterwards, still held, so put it down next.
+- {{"op": "each", "in": "<group>", "steps": Step[]}}: runs the steps once for every thing in the group, with "item" standing for the current one. Use two of them, each with a branch, to do every thing of one kind before any of another.
 - {{"op": "branch", "if": "<thing or item>.<property> <op> <value>", "then": Step[], "else"?: Step[]}}: properties are color, shape, name, width, length, height; op is one of == != >= <= > <.
 
-Pick and place may carry "retries" (extra attempts) and "on_fail" ("escalate" or "stop").
+Pick, place, push and draw may carry "retries" (extra attempts) and "on_fail" ("escalate" or "stop").
 
 Mark a place as "learned": true when it needs more precision than a simple motion gives, such as stacking or a tight fit. A learned policy does those. It is unreliable, so always give it retries. After every place the runtime checks from the simulator that the thing ended up where it was meant to go; a failed check triggers the retry.
 
@@ -59,7 +62,7 @@ Name places by thing, never by table coordinates. Things are found when a run st
 
 ## Goals
 
-A list of {{"object": "<thing>", "on": "<place>", "offset"?: [x, y]}}, written like place steps. Each says where one thing must rest when the task is done. They are checked at the end of every run and are how a run is scored, so cover every thing the task moves.
+A list of {{"object": "<thing>", "on": "<place>", "offset"?: [x, y], "stand"?: true, "not"?: true}}, written like place steps. Each says where one thing must rest when the task is done, and with "stand" that it stands on end there. "not": true says the thing must not be there, such as a block of the wrong color that must stay out of a bin. Two other kinds: {{"object": "<thing>", "fallen": true}} says it was knocked over (every domino of a row), and {{"object": "<sheet>", "ink": strokes}} says the ink on a sheet traces those strokes, written as in a draw step. Goals are checked at the end of every run and are how a run is scored, so cover every thing the task moves, and every thing the task must leave alone.
 
 When a step's retries are spent, the runtime chooses one recovery from a fixed list, guided by the "If something goes wrong" section of the intent: {"; ".join(f"{r} ({RECOVERY_LABELS[r]})" for r in RECOVERIES)}. Write that section so the choice is clear for each failure you can foresee.
 
