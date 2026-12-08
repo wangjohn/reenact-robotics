@@ -48,6 +48,7 @@ class Thing(BaseModel):
     group: str | None = None  # things that a program loops over together, e.g. "blocks"
     spots: dict[str, tuple[float, float]] = {}  # named places on a fixed thing, as offsets from its center
     on: str | None = None  # the thing it rests on, or inside for a bin or cup; None for the table
+    marks: bool = False  # a pen, pencil or marker: its tip leaves ink on a sheet
 
     @model_validator(mode="before")
     @classmethod
@@ -94,6 +95,8 @@ class SceneSpec(BaseModel):
                 raise ValueError(f"{t.name}: too wide to grasp. A movable thing must be at most {GRIPPER_OPENING} m across one way")
             if t.shape in ("bin", "cup", "sheet") and not t.fixed:
                 raise ValueError(f"{t.name}: bins, cups and sheets must be fixed")
+            if t.marks and t.fixed:
+                raise ValueError(f"{t.name}: only a movable thing can mark")
             if t.spots and not t.fixed:
                 raise ValueError(f"{t.name}: only fixed things can have spots")
             if t.on is not None:

@@ -37,8 +37,9 @@ def _add_thing(spec: mujoco.MjSpec, t: Thing, base: float) -> None:
     half_yaw = math.radians(t.yaw) / 2
     # A thing resting on another starts a hair above it and settles, rather than starting inside it.
     body = spec.worldbody.add_body(name=t.name, pos=[*t.pos, base + sz / 2 + (0.001 if base else 0)], quat=[math.cos(half_yaw), 0, 0, math.sin(half_yaw)])
-    # Fixed things also stop the gripper (conaffinity 3). Movable things do not (conaffinity 1).
-    common = {"rgba": [*COLORS[t.color], 1], "group": THING_GROUP, "conaffinity": 3 if t.fixed else 1,
+    # Collision bits: 1 the arm's links and things, 2 the gripper, 4 a held thing (see World.hold). Fixed things stop
+    # the gripper; movable things do not. A held thing meets the table and other things but not the arm holding it.
+    common = {"rgba": [*COLORS[t.color], 1], "group": THING_GROUP, "conaffinity": 7 if t.fixed else 5,
               "friction": [1.0, 0.01, 0.001], "density": 400, "solref": CONTACT_SOLREF}
 
     if t.shape in ("box", "sheet"):
@@ -86,9 +87,9 @@ def _compile(scene_json: str) -> mujoco.MjModel:
     world.add_light(pos=[0.4, -0.4, 1.6], dir=[-0.2, 0.5, -1], diffuse=[0.7, 0.7, 0.68])
     world.add_light(pos=[-0.6, 1.2, 1.2], dir=[0.4, -0.6, -1], diffuse=[0.3, 0.3, 0.32], castshadow=False)
     world.add_geom(name="table/top", type=BOX, size=[0.65, 0.5, 0.01], pos=[0, 0.35, -0.01], rgba=[1, 1, 1, 1],
-                   conaffinity=3, group=THING_GROUP, friction=[1.0, 0.01, 0.001], solref=CONTACT_SOLREF)
+                   conaffinity=7, group=THING_GROUP, friction=[1.0, 0.01, 0.001], solref=CONTACT_SOLREF)
 
-    # A simple parallel gripper on the UR5e's tool flange. Its geoms (contype 2) only meet conaffinity 3.
+    # A simple parallel gripper on the UR5e's tool flange. Its geoms (contype 2) only meet the table and fixed things.
     flange = spec.body("wrist_3_link")
     gripper = flange.add_body(name="gripper", pos=[0, 0.1, 0], quat=[-1, 1, 0, 0])
     gray = [0.32, 0.32, 0.36, 1]

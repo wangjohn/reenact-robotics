@@ -266,10 +266,10 @@ def test_dominoes_too_far_apart_do_not_all_fall_and_the_goal_says_so():
     skill = DOMINOES.model_copy(deep=True)
     for step in skill.program.steps:
         if step.op == "place":
-            step.offset = (step.offset[0] * 2.4, step.offset[1])  # 9.6 cm apart: farther than a block is tall
+            step.offset = (step.offset[0] * 2.1, step.offset[1])  # 8.4 cm apart: farther than a block is tall
     result = run_skill(skill, World(DOMINOES_SCENE), verification=True)
     goals = result.to_dict()["goals"]
-    assert goals[0]["met"] and not all(g["met"] for g in goals)
+    assert result.status == "completed" and goals[0]["met"] and not all(g["met"] for g in goals)
 
 
 def test_a_drawing_is_checked_against_where_its_strokes_should_be():

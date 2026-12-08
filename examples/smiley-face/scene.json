@@ -28,7 +28,8 @@
         0.46
       ],
       "yaw": 90,
-      "color": "wood"
+      "color": "wood",
+      "marks": true
     }
   ]
 }
