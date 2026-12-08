@@ -1,0 +1,972 @@
+{
+ "title": "Smiley face",
+ "prompt": "Draw a smiley face on the piece of paper.",
+ "status": "ready",
+ "video": "video.mp4",
+ "video_name": "video.mp4",
+ "keyframes": [
+  {
+   "t": 0.0,
+   "image": "image-1.jpg"
+  },
+  {
+   "t": 2.0,
+   "image": "image-2.jpg"
+  },
+  {
+   "t": 4.2,
+   "image": "image-3.jpg"
+  },
+  {
+   "t": 8.2,
+   "image": "image-4.jpg"
+  },
+  {
+   "t": 10.6,
+   "image": "image-5.jpg"
+  },
+  {
+   "t": 11.4,
+   "image": "image-6.jpg"
+  },
+  {
+   "t": 13.0,
+   "image": "image-7.jpg"
+  },
+  {
+   "t": 13.8,
+   "image": "image-8.jpg"
+  }
+ ],
+ "log": [
+  {
+   "id": 1,
+   "kind": "thinking",
+   "text": "I'm going to begin by pulling a few frames to see what's in the video.\n\n",
+   "t": 1.4
+  },
+  {
+   "id": 2,
+   "kind": "tool",
+   "text": "Picking keyframes from the video",
+   "t": 1.4,
+   "tool": "sample_frames",
+   "status": "ok",
+   "detail": "8 frames",
+   "image": "image-9.jpg"
+  },
+  {
+   "id": 3,
+   "kind": "thinking",
+   "text": "I'm working out the camera's position relative to the person and the robot. I'm treating the camera as the robot's viewpoint, so the robot sits on the camera side, and the drawing looks upside down from the camera's perspective. I'll check the final drawing closely to confirm the smiley's orientation.\n\n",
+   "t": 5.0
+  },
+  {
+   "id": 4,
+   "kind": "tool",
+   "text": "Looking closely at the video",
+   "t": 5.0,
+   "tool": "look_at_frame",
+   "status": "ok",
+   "detail": "13.8 seconds in",
+   "image": "image-10.jpg"
+  },
+  {
+   "id": 5,
+   "kind": "thinking",
+   "text": "I'm picturing the faint pencil drawing as an arc with two eye lines, which reads as an upside-down smile from the camera's side. That raises the question of whether the smiley should be upright for the robot or for the person, since the robot is on the camera side. The ink check compares the images, so the faint lines matter for that.\n\nI'm checking whether the smiley should be upright from the person's side, which would put the eyes nearer the person and the mouth curving toward the camera. Seen from the camera, that gives an arch with two eye lines inside, and that matches what I see in the faint drawing. Next I want to zoom in on the mid frames and measure the paper size against the pencil.\n\n",
+   "t": 12.6
+  },
+  {
+   "id": 6,
+   "kind": "tool",
+   "text": "Looking closely at the video",
+   "t": 12.6,
+   "tool": "look_at_frame",
+   "status": "ok",
+   "detail": "0.0 seconds in",
+   "image": "image-11.jpg"
+  },
+  {
+   "id": 7,
+   "kind": "thinking",
+   "text": "I'm sorting out the four corners of the paper from the coordinates: a near-left point around (342,708), near-right around (460,684), far-right around (360,610), and far-left around (278,618). The bottom edge looks like it runs from about (340,708) to (460,683), with the far edge between (278,618) and (358,610), so I'm working out how the side edges connect them in perspective.\n\nThe near edge is about 120px and the far edge about 80px, so I'm weighing which side is the long one. The paper could be a small card or a half-sheet, and the steep perspective makes that hard to judge. I'll test a letter-sized portrait guess against the pencil's length, which looks like roughly 0.15 m.\n\n",
+   "t": 18.8
+  },
+  {
+   "id": 8,
+   "kind": "tool",
+   "text": "Measuring where things are",
+   "t": 18.8,
+   "tool": "measure_table",
+   "status": "ok",
+   "detail": "1 things",
+   "image": "image-12.jpg"
+  },
+  {
+   "id": 9,
+   "kind": "thinking",
+   "text": "The pencil comes out at about 0.19 in size, which seems plausible. I'm measuring the frame along the paper's near edge, and that edge looks tilted in the image, so the frame is rotated against the camera. The paper's center sits at (0, 0.47), and while the paper is axis-aligned in this frame, it appears rotated roughly 20 to 30 degrees in the photo.\n\nI'm checking whether the paper's near edge is actually rotated in the image, and it looks strongly tilted. The left corners also suggest about a 30\u00b0 rotation, so I'm weighing whether to give the paper some yaw and how its long side should line up with the frame.\n\nI'm working out the paper's yaw from its left edge, which slants away to the left, so it looks rotated counterclockwise by roughly 25 to 30 degrees. I'm also estimating where the pencil sits and how it's angled, placing the paper near (0.05, 0.47) and the pencil near (-0.25, 0.5), with the pencil's tilt in the image suggesting a heading of about 70 to 80 degrees.\n\nI'm converting the pencil's offset from the paper frame into world coordinates by rotating it 25 degrees, which puts it at roughly (-0.31, -0.08). The rod's heading should be around 110 degrees, since its far end tilts left in the image.\n\nI'm checking the paper's rotation against the vanishing point near the image center, since the left edge's slant could be partly perspective. The pencil's image depth sits close to the paper's, which suggests the world rotation may be smaller than I first assumed.\n\nI'm placing the paper at about (0.08, 0.47) with a yaw near 12 degrees, and putting the pencil at (-0.24, 0.48) angled around 100 degrees. The paper is roughly 0.22 by 0.28 in its own frame, and I'm leaning toward portrait orientation since the 0.19 pencil length fits that better than landscape. The pencil's x position still falls within the limits I need.\n\nNext I'm looking at the drawing itself, so I'll check frames 4 through 11 for the stroke order before deciding how to handle the curve and the two eye lines.\n\n",
+   "t": 38.6
+  },
+  {
+   "id": 10,
+   "kind": "tool",
+   "text": "Looking closely at the video",
+   "t": 38.6,
+   "tool": "look_at_frame",
+   "status": "ok",
+   "detail": "3.8 s to 10.6 s",
+   "image": "image-13.jpg"
+  },
+  {
+   "id": 11,
+   "kind": "thinking",
+   "text": "I'm checking the drawing details, since they're too small to read clearly. The final image seems to show just an arc with two short lines below it, with no outline circle around the face. I'm going to verify the orientation: the eyes should be closer to the robot and the smile farther away, which matches seeing the arc on top and the lines nearer the camera.\n\nI'm working out the orientation: from the camera's view, the smile's middle should sit on the far side, with the eyes nearer the camera, and the arc has to be inside that. Next I'm laying out the face strokes in the sheet frame, with the eyes nearer the robot and the smile farther out. I'm also weighing whether to ask the user which way the face should face before I go further.\n\nStill working out the face layout: I'm placing the two eyes as short vertical strokes, then the smile as a circular arc below them.\n\nStill working out the face geometry: the eyes are short vertical strokes, and the smile is a circular arc that sits below them, with its middle on the far side and its ends nearer the camera.\n\n",
+   "t": 52.5
+  },
+  {
+   "id": 12,
+   "kind": "tool",
+   "text": "Building the scene",
+   "t": 52.5,
+   "tool": "build_scene",
+   "status": "ok",
+   "detail": "2 things",
+   "image": "image-15.jpg",
+   "check": {
+    "matches": true,
+    "differences": "None",
+    "moment": "start",
+    "t": 0.0,
+    "frame": "image-14.jpg"
+   }
+  },
+  {
+   "id": 13,
+   "kind": "thinking",
+   "text": "The scene matches. I'm now wondering whether to ask about the face's orientation, since it would change the program, so I'll ask.\n\n",
+   "t": 57.1
+  },
+  {
+   "id": 14,
+   "kind": "tool",
+   "text": "Asking you a question",
+   "t": 57.1,
+   "tool": "ask_teacher",
+   "status": "ok",
+   "detail": "Two eyes and a smile on the paper."
+  },
+  {
+   "id": 15,
+   "kind": "question",
+   "text": "Which way should the smiley face? In the video it was drawn upright for the person across the table, so it looks upside down from the camera (robot) side. Should the robot do the same?",
+   "t": 59.1,
+   "detail": "Two eyes and a smile on the paper."
+  },
+  {
+   "id": 16,
+   "kind": "thinking",
+   "text": "This isn't about orientation, so I'll go with what the video shows. The pencil ends up near where it started, so I'm putting it back on the table at its original spot, placed on the table with an offset of [-0.24, 0.48] and a yaw of 100. The goals are the ink on the paper and the pencil on the table at that offset.\n\n",
+   "t": 69.1
+  },
+  {
+   "id": 17,
+   "kind": "tool",
+   "text": "Writing the skill",
+   "t": 69.1,
+   "tool": "write_skill",
+   "status": "ok",
+   "detail": "draw-smiley-face v1"
+  },
+  {
+   "id": 18,
+   "kind": "tool",
+   "text": "Running it in simulation",
+   "t": 69.1,
+   "tool": "run_simulation",
+   "status": "ok",
+   "simulation_id": 7,
+   "detail": "2 of 2 goals met",
+   "passed": true,
+   "image": "image-17.jpg",
+   "check": {
+    "matches": true,
+    "differences": "None",
+    "moment": "end",
+    "t": 13.8,
+    "frame": "image-16.jpg"
+   }
+  },
+  {
+   "id": 19,
+   "kind": "note",
+   "text": "I've saved the skill as **draw-smiley-face**. In simulation it worked: the face is on the paper, the pencil is back where it started, both goals were met, and the check found the result matches the end of the video.\n\n**What the robot does:** it picks up the pencil from the left of the paper and draws a face about 8 cm across in the middle of the sheet. The face is two short eye lines and a curved smile, with no circle around it, as in the video. Then it puts the pencil back where it was.\n\n**What I assumed:**\n- **Which way the face points:** I asked about this, and your answer (\"two eyes and a smile\") didn't say. I copied the video, where the face is upright for the person across the table, so the robot sees it upside down. If you want it upright from the robot's side, it's a quick change.\n- **The scene:** I assumed the paper is US letter size, set lengthwise toward the robot and turned about 12\u00b0. I measured the pencil against the paper: it's about 19 cm long, about 32 cm to the paper's left. The check found the built scene matches the start of the video.\n- **If something goes wrong:** if a pick or the final placing fails, the robot tries again. If the drawing fails partway, it stops and calls a person, because a half-drawn face can't be undone.\n\n**Test:** one simulation run. It picked up the pencil, drew all three lines and set the pencil back down, with no retries needed.",
+   "t": 76.5
+  },
+  {
+   "id": 20,
+   "kind": "done",
+   "text": "Ready for you to review",
+   "t": 76.5
+  }
+ ],
+ "scene_id": 20,
+ "skill_id": 16,
+ "scenes": [
+  {
+   "id": 20,
+   "name": "Pencil and paper",
+   "spec": {
+    "things": [
+     {
+      "name": "paper",
+      "shape": "sheet",
+      "size": [
+       0.2159,
+       0.2794,
+       0.0005
+      ],
+      "pos": [
+       0.08,
+       0.47
+      ],
+      "yaw": 12.0,
+      "color": "white",
+      "fixed": true,
+      "group": null,
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "pencil",
+      "shape": "rod",
+      "size": [
+       0.19,
+       0.008,
+       0.008
+      ],
+      "pos": [
+       -0.24,
+       0.48
+      ],
+      "yaw": 100.0,
+      "color": "wood",
+      "fixed": false,
+      "group": null,
+      "spots": {},
+      "on": null
+     }
+    ]
+   }
+  }
+ ],
+ "skills": [
+  {
+   "id": 16,
+   "name": "draw-smiley-face",
+   "description": "Pick up the pencil, draw a smiley face (two eyes and a smile) on the paper, and put the pencil back down beside it.",
+   "intent": "## Goal\nDraw a simple smiley face on the sheet of paper with the pencil: two short eye strokes and a curved smile, about 8 cm across, in the middle of the sheet. Then lay the pencil back on the table where it started, to the left of the paper.\n\n## Taught by\nOne video (14 s): the person picks up the pencil from the left of the paper, draws two eyes and a smile on the paper while holding it with the other hand, and puts the pencil back where it was.\n\n## Clarifications\n- Asked which way the face should point. The teacher answered \"two eyes and a smile on the paper\", without choosing an orientation. Assumed it faces as in the video: upright for a person sitting across the table from the robot (eyes nearer the robot, smile farther away, curving toward the far edge), so it looks upside down from the robot's side.\n- The face has no outline circle, as in the video.\n\n## Preconditions\n- A blank sheet of paper (\"paper\") lies flat on the table within reach.\n- A pencil (\"pencil\") lies on the table within reach, not on the paper.\n\n## If something goes wrong\n- Pencil not picked up: pick it up again and retry.\n- Drawing fails or the pencil slips while drawing: stop and call a person, since a half-drawn face cannot be undone.\n- Pencil cannot be set back down at its spot: pick it up again and retry; if it still fails, stop and call a person.",
+   "program": {
+    "steps": [
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "pick",
+      "object": "pencil"
+     },
+     {
+      "retries": 1,
+      "on_fail": "stop",
+      "op": "draw",
+      "on": "paper",
+      "strokes": [
+       [
+        [
+         -0.018,
+         -0.035
+        ],
+        [
+         -0.018,
+         -0.01
+        ]
+       ],
+       [
+        [
+         0.018,
+         -0.035
+        ],
+        [
+         0.018,
+         -0.01
+        ]
+       ],
+       [
+        [
+         0.039,
+         0.0125
+        ],
+        [
+         0.0289,
+         0.0245
+        ],
+        [
+         0.0154,
+         0.0323
+        ],
+        [
+         0.0,
+         0.035
+        ],
+        [
+         -0.0154,
+         0.0323
+        ],
+        [
+         -0.0289,
+         0.0245
+        ],
+        [
+         -0.039,
+         0.0125
+        ]
+       ]
+      ]
+     },
+     {
+      "retries": 2,
+      "on_fail": "escalate",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       -0.24,
+       0.48
+      ],
+      "yaw": 100.0
+     }
+    ]
+   },
+   "goals": [
+    {
+     "object": "paper",
+     "ink": [
+      [
+       [
+        -0.018,
+        -0.035
+       ],
+       [
+        -0.018,
+        -0.01
+       ]
+      ],
+      [
+       [
+        0.018,
+        -0.035
+       ],
+       [
+        0.018,
+        -0.01
+       ]
+      ],
+      [
+       [
+        0.039,
+        0.0125
+       ],
+       [
+        0.0289,
+        0.0245
+       ],
+       [
+        0.0154,
+        0.0323
+       ],
+       [
+        0.0,
+        0.035
+       ],
+       [
+        -0.0154,
+        0.0323
+       ],
+       [
+        -0.0289,
+        0.0245
+       ],
+       [
+        -0.039,
+        0.0125
+       ]
+      ]
+     ]
+    },
+    {
+     "object": "pencil",
+     "on": "table",
+     "offset": [
+      -0.24,
+      0.48
+     ]
+    }
+   ],
+   "scene_id": 20,
+   "evidence": {
+    "video": "video.mp4",
+    "prompt": "Draw a smiley face on the piece of paper.",
+    "keyframes": [
+     0.0,
+     2.0,
+     4.2,
+     8.2,
+     10.6,
+     11.4,
+     13.0,
+     13.8
+    ],
+    "session_id": 5,
+    "verdict": "I've saved the skill as **draw-smiley-face**. In simulation it worked: the face is on the paper, the pencil is back where it started, both goals were met, and the check found the result matches the end of the video.\n\n**What the robot does:** it picks up the pencil from the left of the paper and draws a face about 8 cm across in the middle of the sheet. The face is two short eye lines and a curved smile, with no circle around it, as in the video. Then it puts the pencil back where it was.\n\n**What I assumed:**\n- **Which way the face points:** I asked about this, and your answer (\"two eyes and a smile\") didn't say. I copied the video, where the face is upright for the person across the table, so the robot sees it upside down. If you want it upright from the robot's side, it's a quick change.\n- **The scene:** I assumed the paper is US letter size, set lengthwise toward the robot and turned about 12\u00b0. I measured the pencil against the paper: it's about 19 cm long, about 32 cm to the paper's left. The check found the built scene matches the start of the video.\n- **If something goes wrong:** if a pick or the final placing fails, the robot tries again. If the drawing fails partway, it stops and calls a person, because a half-drawn face can't be undone.\n\n**Test:** one simulation run. It picked up the pencil, drew all three lines and set the pencil back down, with no retries needed.",
+    "video_checks": {
+     "start": {
+      "matches": true,
+      "differences": "None"
+     },
+     "end": {
+      "matches": true,
+      "differences": "None"
+     }
+    }
+   }
+  }
+ ],
+ "runs": [
+  {
+   "id": 7,
+   "skill_id": 16,
+   "scene_id": 20,
+   "kind": "verification",
+   "initial_state": {
+    "scene": {
+     "things": [
+      {
+       "name": "paper",
+       "shape": "sheet",
+       "size": [
+        0.2159,
+        0.2794,
+        0.0005
+       ],
+       "pos": [
+        0.08,
+        0.47
+       ],
+       "yaw": 12.0,
+       "color": "white",
+       "fixed": true,
+       "group": null,
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "pencil",
+       "shape": "rod",
+       "size": [
+        0.19,
+        0.008,
+        0.008
+       ],
+       "pos": [
+        -0.24,
+        0.48
+       ],
+       "yaw": 100.0,
+       "color": "wood",
+       "fixed": false,
+       "group": null,
+       "spots": {},
+       "on": null
+      }
+     ]
+    },
+    "qpos": [
+     -1.5708,
+     -1.5708,
+     1.5708,
+     -1.5708,
+     -1.5708,
+     0.0,
+     0.03,
+     0.03,
+     -0.24,
+     0.48,
+     0.004,
+     0.6427876096865394,
+     0.0,
+     0.0,
+     0.766044443118978
+    ],
+    "qvel": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "time": 0.0,
+    "held": null,
+    "ink": []
+   },
+   "options": {
+    "seed": 7,
+    "policy_noise": 0.0,
+    "checks_enabled": true,
+    "slip": null
+   },
+   "status": "completed",
+   "result": {
+    "status": "completed",
+    "reason": null,
+    "skipped": [],
+    "goals": [
+     {
+      "object": "paper",
+      "ink": [
+       [
+        [
+         -0.018,
+         -0.035
+        ],
+        [
+         -0.018,
+         -0.01
+        ]
+       ],
+       [
+        [
+         0.018,
+         -0.035
+        ],
+        [
+         0.018,
+         -0.01
+        ]
+       ],
+       [
+        [
+         0.039,
+         0.0125
+        ],
+        [
+         0.0289,
+         0.0245
+        ],
+        [
+         0.0154,
+         0.0323
+        ],
+        [
+         0.0,
+         0.035
+        ],
+        [
+         -0.0154,
+         0.0323
+        ],
+        [
+         -0.0289,
+         0.0245
+        ],
+        [
+         -0.039,
+         0.0125
+        ]
+       ]
+      ],
+      "met": true
+     },
+     {
+      "object": "pencil",
+      "on": "table",
+      "offset": [
+       -0.24,
+       0.48
+      ],
+      "met": true
+     }
+    ],
+    "score": {
+     "met": 2,
+     "total": 2
+    }
+   },
+   "events": [
+    {
+     "type": "step_start",
+     "t": 0.0,
+     "frame": 1,
+     "path": "steps.0",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 3.128,
+     "frame": 93,
+     "path": "steps.0",
+     "op": "pick",
+     "detail": "pencil"
+    },
+    {
+     "type": "step_start",
+     "t": 3.128,
+     "frame": 93,
+     "path": "steps.1",
+     "op": "draw",
+     "attempt": 1,
+     "attempts": 2
+    },
+    {
+     "type": "step_ok",
+     "t": 23.052,
+     "frame": 679,
+     "path": "steps.1",
+     "op": "draw",
+     "detail": "drew 3 strokes on paper"
+    },
+    {
+     "type": "step_start",
+     "t": 23.052,
+     "frame": 679,
+     "path": "steps.2",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 26.248,
+     "frame": 773,
+     "path": "steps.2",
+     "op": "place",
+     "detail": "pencil on table"
+    },
+    {
+     "type": "completed",
+     "t": 30.328,
+     "frame": 893
+    }
+   ],
+   "final_state": {
+    "scene": {
+     "things": [
+      {
+       "name": "paper",
+       "shape": "sheet",
+       "size": [
+        0.2159,
+        0.2794,
+        0.0005
+       ],
+       "pos": [
+        0.08,
+        0.47
+       ],
+       "yaw": 12.0,
+       "color": "white",
+       "fixed": true,
+       "group": null,
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "pencil",
+       "shape": "rod",
+       "size": [
+        0.19,
+        0.008,
+        0.008
+       ],
+       "pos": [
+        -0.24,
+        0.48
+       ],
+       "yaw": 100.0,
+       "color": "wood",
+       "fixed": false,
+       "group": null,
+       "spots": {},
+       "on": null
+      }
+     ]
+    },
+    "qpos": [
+     -1.9123894263996775,
+     -1.8440403404919354,
+     1.7983576705577113,
+     -1.5250917092358427,
+     -1.5707964196549482,
+     -0.3415964049411003,
+     0.0300000146596757,
+     0.029999985340405117,
+     -0.2402189767322134,
+     0.48018416647012974,
+     0.003986340268498513,
+     0.6424654834715259,
+     -0.020598293656875852,
+     -0.024547570276707963,
+     0.7656443231942832
+    ],
+    "qvel": [
+     -6.19661280439059e-05,
+     -0.00025125289272181486,
+     0.0019309521375125583,
+     -0.0017702427099607998,
+     5.039374667124934e-07,
+     -4.6005452538008894e-05,
+     -7.867788707855953e-08,
+     7.867721551272693e-08,
+     -4.396665693675343e-05,
+     -7.751561805598324e-06,
+     3.743599468539602e-17,
+     -0.011180277248657302,
+     1.0725711631049429e-12,
+     -1.48139216441267e-11
+    ],
+    "time": 30.32799999999407,
+    "held": null,
+    "ink": [
+     [
+      0.0697,
+      0.4317
+     ],
+     [
+      0.0693,
+      0.4337
+     ],
+     [
+      0.0688,
+      0.4363
+     ],
+     [
+      0.0681,
+      0.4396
+     ],
+     [
+      0.0673,
+      0.4433
+     ],
+     [
+      0.0669,
+      0.4453
+     ],
+     [
+      0.0663,
+      0.4484
+     ],
+     [
+      0.0658,
+      0.4507
+     ],
+     [
+      0.0653,
+      0.4529
+     ],
+     [
+      0.1049,
+      0.4392
+     ],
+     [
+      0.1045,
+      0.4412
+     ],
+     [
+      0.104,
+      0.4438
+     ],
+     [
+      0.1033,
+      0.447
+     ],
+     [
+      0.1026,
+      0.4508
+     ],
+     [
+      0.1021,
+      0.4528
+     ],
+     [
+      0.1015,
+      0.4559
+     ],
+     [
+      0.101,
+      0.4582
+     ],
+     [
+      0.1005,
+      0.4604
+     ],
+     [
+      0.1156,
+      0.49
+     ],
+     [
+      0.1139,
+      0.4913
+     ],
+     [
+      0.1118,
+      0.493
+     ],
+     [
+      0.1093,
+      0.495
+     ],
+     [
+      0.1075,
+      0.4963
+     ],
+     [
+      0.1058,
+      0.4977
+     ],
+     [
+      0.1038,
+      0.4988
+     ],
+     [
+      0.1017,
+      0.4996
+     ],
+     [
+      0.0989,
+      0.5006
+     ],
+     [
+      0.0959,
+      0.5018
+     ],
+     [
+      0.0937,
+      0.5026
+     ],
+     [
+      0.0915,
+      0.5033
+     ],
+     [
+      0.0892,
+      0.5038
+     ],
+     [
+      0.087,
+      0.5038
+     ],
+     [
+      0.084,
+      0.5039
+     ],
+     [
+      0.0807,
+      0.5039
+     ],
+     [
+      0.0784,
+      0.5039
+     ],
+     [
+      0.0761,
+      0.5039
+     ],
+     [
+      0.0737,
+      0.5036
+     ],
+     [
+      0.0717,
+      0.5028
+     ],
+     [
+      0.0688,
+      0.5018
+     ],
+     [
+      0.0658,
+      0.5008
+     ],
+     [
+      0.0636,
+      0.5
+     ],
+     [
+      0.0614,
+      0.4992
+     ],
+     [
+      0.0593,
+      0.4981
+     ],
+     [
+      0.0576,
+      0.4967
+     ],
+     [
+      0.0553,
+      0.4948
+     ],
+     [
+      0.0528,
+      0.4927
+     ],
+     [
+      0.051,
+      0.4913
+     ],
+     [
+      0.0492,
+      0.4898
+     ],
+     [
+      0.0476,
+      0.488
+     ],
+     [
+      0.0465,
+      0.4861
+     ],
+     [
+      0.045,
+      0.4835
+     ],
+     [
+      0.0433,
+      0.4807
+     ],
+     [
+      0.0421,
+      0.4787
+     ],
+     [
+      0.041,
+      0.4767
+     ]
+    ]
+   },
+   "fps": 30.0,
+   "n_frames": 893,
+   "n_bodies": 253
+  }
+ ]
+}

@@ -9,7 +9,7 @@ import { CheckLine } from "@/components/ProgressRail";
 import { EvidencePanel, LogPanel, RecoveryCard, RunsPanel, SkillPanel, StressPanel } from "@/components/ReviewPanels";
 import { BackCard, Button, Card, Input, Logo, Menu, Note, StatusPill, Tabs } from "@/components/ui";
 import { api } from "@/lib/api";
-import { lastLearnedPath, moveNote, statusLine, title, type Move } from "@/lib/describe";
+import { isExample, lastLearnedPath, moveNote, statusLine, title, type Move } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
 
@@ -110,7 +110,7 @@ function Review() {
         {stageScene && <BenchView sceneId={stageScene} poses={player.poses} cinematic={cinematic} onMove={simId === null && !busy ? move : undefined} />}
 
         <div className="absolute top-4 left-4 max-w-[calc(100%-2rem)]">
-          <BackCard title={title(s.name)} detail={`Version ${s.version}`}>
+          <BackCard title={title(s.name)} detail={`Version ${s.version}`} example={isExample(s)}>
             {s.approved ? (
               <StatusPill tone="approved">Approved</StatusPill>
             ) : (
