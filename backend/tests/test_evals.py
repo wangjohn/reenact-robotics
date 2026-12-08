@@ -72,7 +72,7 @@ def test_identical_blocks_may_fill_the_tower_in_any_order():
 def test_the_hand_written_example_passes_its_phone_case(name):
     case = evals.load_case(name)
     skill, scene = example(name)
-    graded = evals.grade(skill, scene, case["goals"], case.get("interchangeable", False), case.get("one_push", False))
+    graded = evals.grade(skill, scene, case["goals"], case.get("interchangeable", False), case.get("one_push", False), case.get("anywhere", False))
     assert graded["ok"], graded
 
 
@@ -106,6 +106,19 @@ def test_a_flat_block_cannot_take_a_standing_place_in_the_tower():
             step["stand"] = True
     tall = import_files("---\nname: t\ndescription: T.\n---\nT.", upright["program"], case["goals"])
     assert not evals.grade(tall, scene, case["goals"], interchangeable=True)["ok"]
+
+
+def test_a_tower_built_elsewhere_passes_only_when_the_case_lets_it_move():
+    case = evals.load_case("block-tower")
+    scene = example("block-tower")[1]
+    moved = program_of("block-tower")
+    for step in moved["program"]["steps"]:
+        if step["op"] == "place" and step["on"] == "table":
+            step["offset"] = [step["offset"][0] - 0.05, step["offset"][1] - 0.05]
+    tower = import_files("---\nname: m\ndescription: M.\n---\nM.", moved["program"], case["goals"])
+    assert not evals.grade(tower, scene, case["goals"], interchangeable=True)["ok"]
+    graded = evals.grade(tower, scene, case["goals"], interchangeable=True, anywhere=True)
+    assert graded["ok"], graded
 
 
 def test_a_case_is_taught_answered_graded_and_scored(client, claude, monkeypatch, tmp_path):

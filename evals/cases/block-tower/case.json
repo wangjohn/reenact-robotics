@@ -6,6 +6,7 @@
   "scene": "Block tower",
   "must_ask": false,
   "interchangeable": true,
+  "anywhere": true,
   "goals": [
     {"object": "block_1", "on": "table", "offset": [0.145, 0.5], "stand": true},
     {"object": "block_2", "on": "table", "offset": [0.095, 0.5], "stand": true},
