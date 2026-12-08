@@ -1,0 +1,20 @@
+{
+  "kind": "phone",
+  "steps": 10,
+  "prompt": "Stand the blocks up like dominoes and push the first one. They must all fall from that one push.",
+  "video": "../../../examples/videos/dominoes.mp4",
+  "scene": "Dominoes",
+  "must_ask": false,
+  "goals": [
+    {"object": "domino_1", "fallen": true},
+    {"object": "domino_2", "fallen": true},
+    {"object": "domino_3", "fallen": true},
+    {"object": "domino_4", "fallen": true},
+    {"object": "domino_5", "fallen": true},
+    {"object": "domino_6", "fallen": true},
+    {"object": "domino_7", "fallen": true},
+    {"object": "domino_8", "fallen": true},
+    {"object": "domino_9", "fallen": true}
+  ],
+  "one_push": true
+}
