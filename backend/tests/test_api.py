@@ -186,7 +186,7 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
     assert "check" not in first_build and second_build["detail"] == "2 things"
     assert second_build["check"].items() >= {"moment": "start", "matches": False, "differences": "plate is further left"}.items()
     credits_run, run = tools[-2:]
-    assert "check" not in credits_run  # not a fail: there was nothing to judge
+    assert credits_run["check"].items() >= {"moment": "end", "unclear": True, "differences": "Credits on a black screen"}.items()  # not a fail
     assert 2.9 <= run["check"]["t"] <= 3.2  # the moment Claude chose, not the last frame
     assert run["detail"] == "1 of 1 goals met" and run["passed"] and run["check"]["matches"]
     assert client.get(f"/api/simulations/{run['simulation_id']}").json()["kind"] == "verification"

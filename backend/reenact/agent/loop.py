@@ -209,9 +209,11 @@ class AgentSession:
         if not check.pop("shows_table"):
             tool = "build_scene" if moment == "start" else "run_simulation"
             when = "before the task starts" if moment == "start" else "once the task is done"
+            # Not a fail, but the page says the check could not be made, and why.
+            unclear = {"moment": moment, "unclear": True, "matches": False, "differences": check["differences"], "t": round(t, 1), "frame": self.save_image(frame)}
             return [_text(f"The video at {t:.1f} s and {t_start:.1f} s, which a separate check used:"), _image(frame), *([] if moment == "start" else [_image(first)]),
                     _text(f"It could not compare them with the simulation: {check['differences']}\nNo check was made. Look at the overview of the video and "
-                          f"call {tool} again with video_time_s set to a moment that clearly shows the table {when}.")], {}
+                          f"call {tool} again with video_time_s set to a moment that clearly shows the table {when}.")], {"check": unclear}
         self.video_checks[moment] = check
         if moment == "start":
             verdict = "matches the video before the task" if check["matches"] else f"does not match the video before the task:\n{check['differences']}"

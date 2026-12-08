@@ -194,8 +194,10 @@ function Action({ icon: Icon, label, pressed, onClick }: { icon: typeof Play; la
 }
 
 const CHECK_WORDS: Record<"start" | "end", Record<CheckState, string>> = {
-  start: { matches: "matches the start of your video", differs: "does not match the start of your video yet", checking: "checking the start of your video", waiting: "checked when the scene is built" },
-  end: { matches: "matches the change in your video", differs: "does not match the change in your video yet", checking: "checked when this run ends", waiting: "checked after a test run" },
+  start: { matches: "matches the start of your video", differs: "does not match the start of your video yet", unclear: "could not be checked: your video does not show the table there",
+           checking: "checking the start of your video", waiting: "checked when the scene is built" },
+  end: { matches: "matches the change in your video", differs: "does not match the change in your video yet", unclear: "could not be checked: your video does not show the table there",
+         checking: "checked when this run ends", waiting: "checked after a test run" },
 };
 
 /** Whether the simulation matches the video at its start or its end, in one line. */
@@ -206,7 +208,7 @@ export function CheckLine({ moment, state }: { moment: "start" | "end"; state: C
         {state === "matches" && <Check className="size-4 text-primary" />}
         {state === "differs" && <X className="size-4 text-fail" />}
         {state === "checking" && <Loader2 className="size-4 animate-spin text-second" />}
-        {state === "waiting" && <span className="m-0.5 block size-3 rounded-full border-2 border-line" />}
+        {(state === "waiting" || state === "unclear") && <span className="m-0.5 block size-3 rounded-full border-2 border-line" />}
       </span>
       <span>
         <span className="font-semibold">{moment === "start" ? "Start" : "End"}</span> <span className="text-muted">{CHECK_WORDS[moment][state]}</span>

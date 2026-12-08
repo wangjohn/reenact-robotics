@@ -68,6 +68,11 @@ describe("progress", () => {
     expect([testing.headline, testing.live, testing.run, testing.runIsLive]).toEqual(["Testing the skill", "Run 1.", 11, true]);
     expect(testing.checks).toEqual({ start: "matches", end: "checking" });
     expect(testing.stages[3].lines).toEqual([{ id: "9", mark: "running", label: "Run 1", run: 11 }]);
+    // The video ended on credits: the run is not marked failed, and the page says the check could not be made.
+    const credits = { moment: "end" as const, unclear: true, matches: false, differences: "Credits on a black screen.", frame: "c.jpg", t: 9.8 };
+    const unclear = progress(session([...WHOLE.slice(0, 8), tool(9, 53, "run_simulation", { detail: "3 of 3 goals met", passed: true, simulation_id: 11, check: credits })]));
+    expect(unclear.checks.end).toBe("unclear");
+    expect(unclear.stages[3].lines[0]).toMatchObject({ mark: "ok", detail: "3 of 3 goals met. Could not check against your video: Credits on a black screen." });
 
     expect(progress(session(WHOLE.slice(0, 4))).live).toBe("Thinking about the next step.");
     const asked = progress(session(WHOLE.slice(0, 4), { question: { question: "Does the order matter?", suggestions: [] } }));

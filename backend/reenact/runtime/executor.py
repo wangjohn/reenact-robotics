@@ -313,13 +313,15 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
                 walk(s.else_ or [])
 
     walk(skill.program.steps)
-    objects = {g.object for g in skill.goals}
+    objects = [g.object for g in skill.goals]
     for g in skill.goals:
         if scene.thing(g.object) is None or not place_ok(g.on):
             problems.append(f'goal: "{g.object}" on "{g.on}" names something that is not in the scene')
         for name in g.after or []:
             if name not in objects or name == g.object:
                 problems.append(f'goal: "{g.object}" is after "{name}", which is not the object of another goal')
+            elif objects.count(name) > 1:
+                problems.append(f'goal: "{g.object}" is after "{name}", which is the object of more than one goal, so it is unclear which')
     return problems
 
 

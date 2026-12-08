@@ -220,6 +220,8 @@ def test_a_goal_with_after_fails_a_run_that_meets_it_too_soon():
     assert score(wrong) == {"met": 1, "total": 2}
     assert wrong.goals[1] == {"object": "dice", "on": "tray", "after": ["cube"], "met": False, "out_of_order": ["cube"]}
     assert validate_skill(skill(cube, dice, after=["lid"]), scene) == ['goal: "dice" is after "lid", which is not the object of another goal']
+    twice = skill(cube, dice).model_copy(update={"goals": [*skill(cube, dice).goals, skill(cube, dice).goals[0].model_copy(update={"on": "tray"})]})
+    assert validate_skill(twice, scene) == ['goal: "dice" is after "cube", which is the object of more than one goal, so it is unclear which']
 
 
 def test_a_thing_can_start_on_another_and_stays_with_it_when_shuffled():

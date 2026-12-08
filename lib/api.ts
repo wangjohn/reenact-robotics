@@ -74,7 +74,11 @@ export type Simulation = {
 };
 
 /** Whether the simulation matched the video's first ("start") or last ("end") frame. `frame` is the video frame's picture. */
-export type VideoCheck = { moment: "start" | "end"; matches: boolean; differences: string; frame: string; /** Seconds into the video. */ t?: number };
+export type VideoCheck = {
+  moment: "start" | "end"; matches: boolean; differences: string; frame: string; /** Seconds into the video. */ t?: number;
+  /** The video there did not show the table (credits, a title), so nothing was judged: not a fail. `differences` says what it showed. */
+  unclear?: boolean;
+};
 
 export type LogEntry = {
   id: number;

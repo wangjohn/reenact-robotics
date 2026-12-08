@@ -48,7 +48,7 @@ export type StageView = {
   lines: Line[];
 };
 
-export type CheckState = "matches" | "differs" | "checking" | "waiting";
+export type CheckState = "matches" | "differs" | "unclear" | "checking" | "waiting";
 
 export type Progress = {
   headline: string;
@@ -123,6 +123,10 @@ export function progress(session: TeachingSession): Progress {
     const check = entry.check;
     if (!check) return [line];
     const fixed = later(entry, (e) => e.check?.moment === check.moment && e.check.matches);
+    if (check.unclear) {
+      const words = `Could not check against your video: ${check.differences}`;
+      return [{ ...line, detail: [line.detail && `${line.detail}.`, words].filter(Boolean).join(" ") }];
+    }
     const words = check.matches ? CHECKED[check.moment].matches : `${CHECKED[check.moment].differs} ${check.differences}`;
     return [{ ...line, mark: check.matches ? line.mark : "failed", fixed: line.fixed || (!check.matches && fixed),
               detail: [line.detail && `${line.detail}.`, words].filter(Boolean).join(" "), compare: { ...check, image: entry.image } }];
@@ -136,7 +140,7 @@ export function progress(session: TeachingSession): Progress {
   // After ten minutes without an answer Reenact carries on with its best guess, so the question no longer holds it up.
   const waiting = !!session.question && !session.question.assumed;
   const checkState = (entry: LogEntry | undefined, tool: string): CheckState =>
-    working && log.some((e) => isTool(e, tool, "running")) ? "checking" : entry?.check ? (entry.check.matches ? "matches" : "differs") : "waiting";
+    working && log.some((e) => isTool(e, tool, "running")) ? "checking" : entry?.check ? (entry.check.unclear ? "unclear" : entry.check.matches ? "matches" : "differs") : "waiting";
   const checks = { start: checkState(lastBuild, "build_scene"), end: checkState(stale ? undefined : lastRun, "run_simulation") };
 
   const summaries = [
