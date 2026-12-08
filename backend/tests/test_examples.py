@@ -56,14 +56,12 @@ def test_a_finished_session_can_be_recorded_and_another_organization_gets_it(cli
     with db.SessionLocal() as s:
         copied = s.get(db.Session, theirs["session_id"])
         assert [e["text"] for e in copied.log] == [e["text"] for e in mine["log"]] and copied.org == "org-recorded"
+    with db.SessionLocal() as s:  # held by this server, so the session keeper does not run it
+        going = db.Session(prompt="Stack them.", worker=loop.WORKER, heartbeat_at=db._now())
+        s.add(going)
+        s.commit()
     with pytest.raises(SystemExit):  # one that is still going cannot be recorded
-        with db.SessionLocal() as s:  # held by this server, so no other picks it up and runs it
-            going = db.Session(prompt="Stack them.", worker=loop.WORKER, heartbeat_at=db._now())
-            s.add(going)
-            s.commit()
-        try:
-            examples.record(going.id, "x", "x")
-        finally:
-            with db.SessionLocal() as s:
-                s.delete(s.get(db.Session, going.id))
-                s.commit()
+        examples.record(going.id, "x", "x")
+    with db.SessionLocal() as s:  # gone before its heartbeat goes stale and the keeper takes it over
+        s.delete(s.get(db.Session, going.id))
+        s.commit()
