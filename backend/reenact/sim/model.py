@@ -37,17 +37,17 @@ def _add_thing(spec: mujoco.MjSpec, t: Thing, base: float) -> None:
     half_yaw = math.radians(t.yaw) / 2
     # A thing resting on another starts a hair above it and settles, rather than starting inside it.
     body = spec.worldbody.add_body(name=t.name, pos=[*t.pos, base + sz / 2 + (0.001 if base else 0)], quat=[math.cos(half_yaw), 0, 0, math.sin(half_yaw)])
-    # Collision bits: 1 the arm's links and things, 2 the gripper, 4 a held thing (see World.hold). Fixed things stop
-    # the gripper; movable things do not. A held thing meets the table and other things but not the arm holding it.
-    common = {"rgba": [*COLORS[t.color], 1], "group": THING_GROUP, "conaffinity": 7 if t.fixed else 5,
-              "friction": [1.0, 0.01, 0.001], "density": 400, "solref": CONTACT_SOLREF}
+    # Collision bits: 1 the arm's links and things, 2 the gripper, 4 a held thing (see World.hold). Things meet the
+    # arm, the gripper and each other. A held thing meets the table and other things but not the arm holding it.
+    common = {"rgba": [*COLORS[t.color], 1], "group": THING_GROUP, "conaffinity": 7,
+              "friction": [1.0, 0.01, 0.002], "density": 400, "solref": CONTACT_SOLREF}
 
     if t.shape in ("box", "sheet"):
         body.add_geom(name=t.name, type=BOX, size=[sx / 2, sy / 2, sz / 2], **common)
     elif t.shape == "cylinder":
-        body.add_geom(name=t.name, type=CYLINDER, size=[sx / 2, sz / 2], **common)
+        body.add_geom(name=t.name, type=CYLINDER, size=[sx / 2, sz / 2], **common, **ROLLING)
     elif t.shape == "rod":
-        body.add_geom(name=t.name, type=CYLINDER, size=[sz / 2, sx / 2], quat=[1, 0, 1, 0], **common)
+        body.add_geom(name=t.name, type=CYLINDER, size=[sz / 2, sx / 2], quat=[1, 0, 1, 0], **common, **ROLLING)
     elif t.shape == "bin":
         body.add_geom(name=t.name, type=BOX, size=[sx / 2, sy / 2, WALL / 2], pos=[0, 0, -sz / 2 + WALL / 2], **common)
         for i, (x, y, hx, hy) in enumerate([(sx / 2, 0, WALL / 2, sy / 2), (-sx / 2, 0, WALL / 2, sy / 2),
@@ -66,6 +66,11 @@ def _add_thing(spec: mujoco.MjSpec, t: Thing, base: float) -> None:
         weld = spec.add_equality(name=t.name, type=mujoco.mjtEq.mjEQ_WELD, objtype=mujoco.mjtObj.mjOBJ_BODY,
                                  name1="robot/gripper", name2=t.name, active=False)
         weld.solref = [0.004, 1]  # stiff, so a held thing does not lag behind the gripper
+
+
+# Round things resist rolling, as real ones do (a pencil has flats, a can a rim); without it a nudge sends them
+# rolling across the table. Rolling friction needs all six contact dimensions.
+ROLLING = {"condim": 6}
 
 
 def build_model(scene: SceneSpec) -> mujoco.MjModel:
@@ -89,7 +94,7 @@ def _compile(scene_json: str) -> mujoco.MjModel:
     world.add_geom(name="table/top", type=BOX, size=[0.65, 0.5, 0.01], pos=[0, 0.35, -0.01], rgba=[1, 1, 1, 1],
                    conaffinity=7, group=THING_GROUP, friction=[1.0, 0.01, 0.001], solref=CONTACT_SOLREF)
 
-    # A simple parallel gripper on the UR5e's tool flange. Its geoms (contype 2) only meet the table and fixed things.
+    # A simple parallel gripper on the UR5e's tool flange. Its geoms (contype 2) meet the table and things.
     flange = spec.body("wrist_3_link")
     gripper = flange.add_body(name="gripper", pos=[0, 0.1, 0], quat=[-1, 1, 0, 0])
     gray = [0.32, 0.32, 0.36, 1]

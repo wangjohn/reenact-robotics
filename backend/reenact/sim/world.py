@@ -14,6 +14,8 @@ import numpy as np
 from .model import FINGER_OPEN, THING_GROUP, build_model
 from .scene import SceneSpec, Thing
 
+FINGER_CLEARANCE = 0.012  # meters each side: fingers open this far past what they are about to grasp or let go of
+
 HOME = np.array([0.0, 0.4, 0.35])
 FPS = 30
 PLACE_TOLERANCE = 0.01  # a placed thing must end up this close to where it was meant to go
@@ -92,6 +94,10 @@ class World:
 
     def standing(self, name: str) -> bool:
         return self.tilt(name) < STANDING_TILT
+
+    def top(self, name: str) -> float:
+        """The height of its highest point (a bin's rim)."""
+        return float(self.position(name)[2] + self.half_height(name))
 
     def half_height(self, name: str) -> float:
         """Half the thing's vertical extent as it lies now."""
@@ -180,13 +186,15 @@ class World:
         body = m.body(name).id
         geoms = np.flatnonzero(m.geom_bodyid == body)
         m.geom_contype[geoms] = m.body_contype[body] = 4 if held else 1
-        m.geom_conaffinity[geoms] = m.body_conaffinity[body] = 4 if held else 5
+        m.geom_conaffinity[geoms] = m.body_conaffinity[body] = 4 if held else 7
 
     def let_go(self) -> None:
+        """Open the fingers just clear of what was held, not all the way: things beside it stay untouched."""
         if self.held:
+            self.grip = min(FINGER_OPEN, min(self.thing(self.held).size[:2]) / 2 + FINGER_CLEARANCE)
             self._collide_as(self.held, held=False)
             self.data.eq_active[self.model.equality(self.held).id] = 0
-        self.held, self.grip = None, FINGER_OPEN
+        self.held = None
 
     # --- time ---------------------------------------------------------------------
 

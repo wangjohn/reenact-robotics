@@ -14,7 +14,7 @@ import mujoco
 import numpy as np
 
 from .model import FINGER_OPEN
-from .world import FPS, HOME, World
+from .world import FINGER_CLEARANCE, FPS, HOME, World
 
 REFERENCE = {
     "device": "simulated-ur5e",
@@ -34,6 +34,10 @@ TRAVEL_HEIGHT = 0.3
 GRASP_TOLERANCE = 0.015
 MIN_GRASP_HEIGHT = 0.012  # keeps the fingertips off the surface under a flat thing
 RELEASE_GAP = 0.003  # a placed thing is let go this far above the surface
+APPROACH = 0.04  # meters: the last stretch down to a target, taken slowly
+APPROACH_SPEED = 0.12  # meters a second
+MAX_DROP = 0.02  # or up to this much higher, if the fingers cannot go lower
+MAX_BIN_DROP = 0.08  # or this much, over a bin with things sticking up from it
 CLEARANCE = 0.06  # travel at least this far above where the move ends
 INK_GAP = 0.0025  # a marker's tip this close to a sheet leaves ink
 STAND_TILT = -90.0  # tilted this way, the UR5e's wrist sits above the tool, not between it and the table
@@ -74,8 +78,6 @@ class Driver:
         self._rest = self._q.copy()  # the arm's pose at the start: elbow up, out of the way
         self.yaw = 0.0  # gripper rotation about the vertical, degrees
         self.tilt = 0.0  # gripper tilt about its finger axis, degrees; 0 points straight down
-        fingers = [world.model.geom(f"gripper/{f}").id for f in ("finger_left", "finger_right")]
-        self._fingers = (fingers, world.model.geom_bodyid[fingers])
 
     @property
     def position(self) -> np.ndarray:
@@ -171,7 +173,7 @@ class Driver:
                 return option
         return options[0]
 
-    def plan(self, moves) -> list[tuple[np.ndarray, list]]:
+    def plan(self, moves, swing: bool = True) -> list[tuple[np.ndarray, list]]:
         """Work out a series of moves on the arm alone, without moving anything, and check them against everything
         where it is now. Each move is (target, yaw, tilt), None keeping the yaw or tilt, and an optional speed: a
         straight line of the tool point. Where a straight line cannot be made (out of reach, or the arm or what it
@@ -187,7 +189,7 @@ class Driver:
         try:
             # What it touches already (a thing just let go of, the one beside what it just picked) it may move away from.
             touching = self._touching(self._q, robot)
-            budget = [PLAN_BUDGET]
+            budget = [PLAN_BUDGET if swing else 0]
             return self._plan(list(moves), 0, (self.position, self.yaw, self.tilt, self._q), robot, touching, budget)
         finally:
             m.geom_margin[:] = margins
@@ -209,14 +211,16 @@ class Driver:
             straight, problem = [], str(error)
         options = iter([straight]) if not problem else iter(())
         end_yaw = straight[-1][0] if straight else (yaw if want_yaw is None else want_yaw)
-        options = itertools.chain(options, self._swings(q, yaw, tilt, target, end_yaw, want_tilt, robot, allowed))
+        if budget[0] > 0:
+            # A swing may not pass through what the arm starts against, only a straight line out from it.
+            options = itertools.chain(options, self._swings(q, yaw, tilt, target, end_yaw, want_tilt, robot, set()))
         for frames in options:
             budget[0] -= 1
             try:
                 return [(target, frames), *self._plan(moves, i + 1, (target, *frames[-1]), robot, touching, budget)]
             except DriverError as error:
                 problem = problem or str(error)
-            if budget[0] <= 0:
+            if budget[0] < 0:
                 break
         raise DriverError("unreachable", problem or "No clear way for the arm was found")
 
@@ -319,24 +323,30 @@ class Driver:
         for _ in range(max(1, round(seconds * FPS))):
             self.world.advance(self._q, 1 / FPS)
 
+    def open_to(self, width: float) -> None:
+        """Open (or close) the empty fingers to a width between their tips, in meters, at most as wide as they go."""
+        w = self.world
+        if w.held:
+            raise DriverError("already_holding", f"The gripper is holding {w.held}; open it to let go first")
+        w.grip = float(np.clip(width / 2, 0.0, FINGER_OPEN))
+        self.wait(0.2)
+
     def grip(self, close: bool) -> str | None:
         """Close the fingers: a movable thing between them is held rigidly, and with nothing between them the closed
         fingers can push things. Open them: let go. Returns what is held."""
         w = self.world
-        fingers, bodies = self._fingers
         if not close:
             w.let_go()
-            w.model.geom_conaffinity[fingers] = w.model.body_conaffinity[bodies] = 0
             self.wait(0.2)
             return None
         if w.held:
             return w.held
         between = w.between_fingers()
         if between:
+            self._fits(between)
             w.hold(between)
         else:
             w.grip = 0.0
-            w.model.geom_conaffinity[fingers] = w.model.body_conaffinity[bodies] = 1  # closed fingers meet movable things
         self.wait(0.2)
         return between
 
@@ -362,7 +372,16 @@ class Driver:
                 return float(np.linalg.norm(self.position - start))
         raise DriverError("no_contact", f"Touched nothing within {max_distance} m")
 
-    def travel_to(self, target, yaw: float | None = None, tilt: float | None = 0.0) -> None:
+    def go(self, target, yaw: float | None = None, tilt: float | None = None, *, straight: bool = False,
+           speed: float | None = None) -> None:
+        """The low-level move a program makes: straight there (which may push things on the way, as when sliding
+        or pushing something), or up, over and down without touching anything (see travel_to)."""
+        if straight:
+            self.move_to(target, yaw, speed=speed, tilt=tilt)
+        else:
+            self.travel_to(target, yaw, tilt, speed=speed)
+
+    def travel_to(self, target, yaw: float | None = None, tilt: float | None = 0.0, speed: float | None = None) -> None:
         """Lift, travel at a safe height, turn and tilt over the target, then descend: planned and checked first
         (see plan), so the arm swings to another pose if it must rather than hitting something on the way."""
         target = np.asarray(target, dtype=float)
@@ -372,10 +391,18 @@ class Driver:
         if np.linalg.norm(here[:2] - target[:2]) > 1e-4:
             moves = [([here[0], here[1], height], None, None), ([target[0], target[1], height], None, None)]
         # Turn and tilt high over the spot: a long move while tilting can swing the elbow into the wrist.
-        moves += [([target[0], target[1], max(height, here[2])], yaw, tilt), (target, None, None)]
+        # Come down fast, then slowly for the last few centimeters, where the arm must not overshoot or lag.
+        near = [target[0], target[1], min(max(height, here[2]), target[2] + APPROACH)]
+        moves += [([target[0], target[1], max(height, here[2])], yaw, tilt), (near, None, None),
+                  (target, None, None, APPROACH_SPEED if speed is None else speed)]
         self.follow(self.plan(moves))
 
     # --- routines built from the motions above ------------------------------------
+
+    def _fits(self, name: str) -> None:
+        width = min(self.world.thing(name).size[:2])
+        if width > 2 * FINGER_OPEN:
+            raise DriverError("too_wide", f"{name} is {width * 100:.0f} cm across, wider than the gripper opens ({2 * FINGER_OPEN * 100:.0f} cm)")
 
     def pick(self, name: str, along: float = 0.0) -> None:
         """Grasp a thing from above, fingers across its narrow side, `along` meters from its center along its length."""
@@ -385,6 +412,8 @@ class Driver:
             raise DriverError("fixed", f"{name} is fixed and cannot be picked up")
         if w.held:
             raise DriverError("already_holding", f"The gripper is already holding {w.held}")
+        self._fits(name)
+        self.open_to(min(thing.size[:2]) + 2 * FINGER_CLEARANCE)  # no wider than it needs: its neighbors stay put
         p = w.position(name) + w.length_axis(name) * along
         grasp = np.array([p[0], p[1], max(p[2], w.surface_height(p[:2], ignore=name) + MIN_GRASP_HEIGHT)])
         self.travel_to(grasp, w.yaw(name) + (0 if thing.size[0] <= thing.size[1] else 90))
@@ -485,7 +514,18 @@ class Driver:
         surface = self._surface_under(name, xy) if drop_from is None else drop_from
         aim = [xy[0] + center_to_tcp[0], xy[1] + center_to_tcp[1]]
         self.move_to([*aim, height])
-        self.move_to([*aim, surface + RELEASE_GAP + bottom_to_tcp])
+        # Where a finger would hit something beside the spot (a block laid tight against another), let go a little
+        # higher, where the fingertips clear it, and let it drop the rest of the way.
+        low = surface + RELEASE_GAP + bottom_to_tcp
+        problem = None
+        for drop in np.arange(0.0, (MAX_DROP if drop_from is None else MAX_BIN_DROP) + 1e-9, 0.004):
+            try:
+                self.follow(self.plan([([*aim, low + drop], None, None)], swing=False))
+                break
+            except DriverError as error:
+                problem = problem or str(error)
+        else:
+            raise DriverError("blocked", f"Cannot set {name} down there: {problem[0].lower()}{problem[1:]}")
         w.let_go()
         self.wait(0.5)
 

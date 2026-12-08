@@ -13,9 +13,10 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ..sim.driver import Driver, DriverError
+from ..sim.model import FINGER_OPEN
 from ..sim.scene import SceneSpec
 from ..sim.world import FALLEN_TILT, World
-from .skill import RECOVERIES, Branch, Each, Goal, Program, SkillInput
+from .skill import RECOVERIES, Branch, Call, Each, Goal, Program, SkillInput
 
 # The learned-policy stand-in. No neural network runs: a step marked "learned" is the normal
 # placement with this much random error (at noise = 1) added to where it lets go. Its success
@@ -23,6 +24,9 @@ from .skill import RECOVERIES, Branch, Each, Goal, Program, SkillInput
 LEARNED_SIGMA_M = 0.006
 # A forced slip lets go this far from the aim: off center, but still resting on what it was put on.
 SLIP_M = 0.015
+
+
+MAX_CALL_DEPTH = 8  # routines calling routines
 
 
 class StepFailure(Exception):
@@ -110,11 +114,14 @@ class _Run:
         self.carrying: str | None = None  # the thing last picked
         self.picked_from = np.zeros(2)
         self.met_at: dict[str, int] = {}  # goal (by object) -> when it last became true, as a count of events
+        self.calls: list[tuple[str, dict[str, str]]] = []  # the call steps being run (path, parameters), outermost first
 
     def emit(self, type_: str, **data) -> None:
         frame = len(self.world.recording.frames) if self.world.recording else 0
         event = {"type": type_, "t": round(self.world.data.time, 3), "frame": frame, **data}
-        if type_ == "step_ok" and data.get("op") in ("place", "push", "draw"):
+        if self.calls and "path" in data:
+            event["within"] = [path for path, _ in self.calls]  # the call steps this one runs inside
+        if type_ == "step_ok" and data.get("op") in ("place", "push", "draw", "grip", "move"):
             self.note_goals()
         self.result.events.append(event)
         if self.on_event:
@@ -122,7 +129,7 @@ class _Run:
 
     def note_goals(self) -> None:
         """Remembers when each goal became true, so that a goal with "after" can be checked for its order. Goals only
-        become true when the robot places, pushes or draws, so it is enough to look after each of those."""
+        become true when the robot moves something, so it is enough to look after each step that can."""
         if not any(g.after for g in self.skill.goals):
             return
         for g in known_goals(self.skill, self.world):
@@ -170,12 +177,46 @@ class _Run:
             here = f"{path}.{i}"
             if isinstance(step, Each):
                 self.each(step.in_, step.steps, f"{here}.steps")
+            elif isinstance(step, Call):
+                self.call(step, here)
             elif isinstance(step, Branch):
-                taken = evaluate(step.if_, self.world.scene, self.item)
+                taken = evaluate(self.bound_condition(step.if_), self.world.scene, self.item)
                 self.emit("step_ok", path=here, op="branch", detail=f"{step.if_} is {str(taken).lower()}")
                 self.run_steps(step.then if taken else (step.else_ or []), f"{here}.{'then' if taken else 'else'}")
             else:
                 self.run_step(step, here)
+
+    def call(self, step: Call, path: str) -> None:
+        routine = (self.skill.program.routines or {}).get(step.routine)
+        if routine is None:
+            raise _Stop(f'There is no routine "{step.routine}"')
+        if len(self.calls) >= MAX_CALL_DEPTH:
+            raise _Stop(f'Routines call each other more than {MAX_CALL_DEPTH} deep')
+        bound = {param: self.thing_name(step.with_.get(param, param)) for param in routine.params}
+        self.emit("step_ok", path=path, op="call", detail=step.routine)
+        self.calls.append((path, bound))
+        try:
+            self.run_steps(routine.steps, f"routines.{step.routine}.steps")
+        finally:
+            self.calls.pop()
+
+    def thing_name(self, ref: str) -> str:
+        """A name in a step as the world knows it: "item" is the thing the loop is on, and inside a routine a
+        parameter is the thing the call set it to. A spot keeps its suffix ("tray.spot_2")."""
+        name, dot, spot = ref.partition(".")
+        if self.calls and name in self.calls[-1][1]:
+            name = self.calls[-1][1][name]
+        elif name == "item":
+            if self.item is None:
+                raise StepFailure('"item" only means something inside a for_each or an each')
+            name = self.item
+        return name + dot + spot
+
+    def bound_condition(self, condition: str) -> str:
+        match = re.match(r"\s*(\w+)\.", condition)
+        if match and self.calls and match.group(1) in self.calls[-1][1]:
+            return condition.replace(match.group(1), self.calls[-1][1][match.group(1)], 1)
+        return condition
 
     def run_step(self, step, path: str) -> None:
         attempts = 1 + ((step.retries or 0) if self.checks else 0)
@@ -197,10 +238,10 @@ class _Run:
     def attempt(self, step, again: bool = False, slip: bool = False) -> str | None:
         """One try at a step. Raises when it does not succeed."""
         w, d = self.world, self.driver
+        if step.op in ("move", "grip", "wait"):
+            return self.primitive(step)
         if step.op in ("pick", "push"):
-            name = self.item if step.object == "item" else step.object
-            if name is None:
-                raise StepFailure('"item" only means something inside a for_each')
+            name = self.thing_name(step.object)
             if step.op == "push":
                 d.push(name, step.direction)
                 return f"{name} pushed"
@@ -209,17 +250,19 @@ class _Run:
             self.carrying, self.picked_from = name, where
             return name
         if step.op == "draw":
+            sheet = self.thing_name(step.on)
             before = len(w.ink)
-            d.draw(step.on, [[w.point(step.on, p) for p in stroke] for stroke in step.strokes])
+            d.draw(sheet, [[w.point(sheet, p) for p in stroke] for stroke in step.strokes])
             if self.checks and len(w.ink) == before:
-                raise StepFailure(f"The pen left no mark on {step.on}")
-            return f"drew {len(step.strokes)} strokes on {step.on}"
+                raise StepFailure(f"The pen left no mark on {sheet}")
+            return f"drew {len(step.strokes)} strokes on {sheet}"
 
         name = self.carrying
         if again and name and w.held != name:  # the last try left it somewhere; fetch it
             d.pick(name)
-        target = None if step.on == "table" else w.thing(step.on.partition(".")[0])
-        aim = w.point(step.on, step.offset or (0.0, 0.0))
+        on = self.thing_name(step.on)
+        target = None if on == "table" else w.thing(on.partition(".")[0])
+        aim = w.point(on, step.offset or (0.0, 0.0))
         sigma = self.noise * LEARNED_SIGMA_M if step.learned else 0.0
         let_go_at = aim + np.array([self.rng.gauss(0, sigma), self.rng.gauss(0, sigma)])
         if slip:
@@ -227,12 +270,46 @@ class _Run:
             let_go_at = aim + SLIP_M * np.array([np.cos(angle), np.sin(angle)])
         into = target is not None and target.shape in ("bin", "cup")
         d.place(let_go_at, step.yaw, drop_from=w.position(target.name)[2] + w.half_height(target.name) if into else None, stand=bool(step.stand))
-        if self.checks and name and not w.is_on(name, step.on, step.offset or (0.0, 0.0)):
-            raise StepFailure(f"{name} did not end up on {step.on}")
+        if self.checks and name and not w.is_on(name, on, step.offset or (0.0, 0.0)):
+            raise StepFailure(f"{name} did not end up on {on}")
         if self.checks and name and step.stand and not w.standing(name):
             raise StepFailure(f"{name} did not stay standing")
         self.carrying = None  # it is where it belongs; a later recovery must not touch it
-        return f"{name} on {step.on}"
+        return f"{name} on {on}"
+
+    def primitive(self, step) -> str:
+        """One low-level step: move the tool, open or close the fingers, or wait."""
+        w, d = self.world, self.driver
+        if step.op == "wait":
+            d.wait(step.seconds)
+            return f"waited {step.seconds:g} s"
+        if step.op == "grip":
+            if not step.close:
+                d.grip(close=False)
+                d.open_to(FINGER_OPEN * 2 if step.width is None else step.width)
+                self.carrying = None
+                return "opened" if step.width is None else f"opened to {step.width * 100:g} cm"
+            held = d.grip(close=True)
+            if held:
+                self.carrying, self.picked_from = held, w.position(held)[:2]
+            return f"holding {held}" if held else "closed"
+        speed = step.speed
+        if step.by is not None:
+            target = d.position + np.asarray(step.by, dtype=float)
+            yaw = step.yaw
+            if step.until_touch:
+                gone = d.move_until(step.by, float(np.linalg.norm(step.by)), speed=speed or 0.05)
+                return f"touched after {gone * 100:.1f} cm"
+            d.go(target, yaw, step.tilt, straight=True, speed=speed)
+            return "moved"
+        to = self.thing_name(step.to)
+        name = to.partition(".")[0]
+        xy = w.point(to, step.offset or (0.0, 0.0))
+        top = 0.0 if name == "table" else w.top(name)
+        frame = 0.0 if name == "table" else w.yaw(name)
+        yaw = None if step.yaw is None else frame + step.yaw
+        d.go([xy[0], xy[1], top + step.height], yaw, step.tilt, straight=bool(step.straight), speed=speed)
+        return f"at {to}"
 
     def escalate(self, step, path, reason) -> None:
         if step.on_fail == "stop":
@@ -311,38 +388,78 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
         except ValueError as error:
             problems.append(str(error))
 
-    def place_ok(ref: str) -> bool:
+    routines = skill.program.routines or {}
+
+    def place_ok(ref: str, params=()) -> bool:
         if ref == "table":
             return True
         name, _, spot = ref.partition(".")
+        if name in params:
+            return True
         thing = scene.thing(name)
         return thing is not None and (not spot or spot in thing.spots)
 
-    def walk(steps, item, looping: bool) -> None:
+    def walk(steps, item, looping: bool, params=()) -> None:
         for s in steps:
             if s.op in ("pick", "push"):
                 if s.object == "item" and not looping:
                     problems.append(f'{s.op} "item" needs a for_each or an each')
-                elif s.object != "item" and (scene.thing(s.object) is None or scene.thing(s.object).fixed):
+                elif s.object != "item" and s.object not in params and (scene.thing(s.object) is None or scene.thing(s.object).fixed):
                     problems.append(f'{s.op}: "{s.object}" is not a movable thing in the scene')
-            elif s.op == "place" and not place_ok(s.on):
+            elif s.op == "place" and not place_ok(s.on, params) and not (looping and s.on == "item"):
                 problems.append(f'place: "{s.on}" is not a thing or spot in the scene')
             elif s.op == "place" and s.on == "table" and s.offset is None:
                 problems.append('place: "table" needs an offset, the point on the table')
-            elif s.op == "draw" and (scene.thing(s.on) is None or scene.thing(s.on).shape != "sheet"):
+            elif s.op == "draw" and s.on not in params and (scene.thing(s.on) is None or scene.thing(s.on).shape != "sheet"):
                 problems.append(f'draw: "{s.on}" is not a sheet in the scene')
+            elif s.op == "move" and s.to is not None:
+                if s.to.partition(".")[0] == "item" and not looping:
+                    problems.append('move to "item" needs a for_each or an each')
+                elif s.to.partition(".")[0] != "item" and not place_ok(s.to, params):
+                    problems.append(f'move: "{s.to}" is not a thing or spot in the scene')
+                elif s.to == "table" and s.offset is None:
+                    problems.append('move: "table" needs an offset, the point on the table')
+            elif s.op == "call":
+                routine = routines.get(s.routine)
+                if routine is None:
+                    problems.append(f'call: there is no routine "{s.routine}"')
+                    continue
+                for param in routine.params:
+                    value = s.with_.get(param)
+                    if value is None:
+                        problems.append(f'call {s.routine}: "{param}" is not set')
+                    elif not (value in params or (value == "item" and looping) or place_ok(value)):
+                        problems.append(f'call {s.routine}: "{param}" is set to "{value}", which is not a thing in the scene')
+                for extra in set(s.with_) - set(routine.params):
+                    problems.append(f'call {s.routine}: it has no parameter "{extra}"')
             elif s.op == "each":
                 group = scene.group(s.in_)
                 if not group:
                     problems.append(f'each: no thing in the scene has group "{s.in_}"')
-                walk(s.steps, group[0].name if group else None, True)
+                walk(s.steps, group[0].name if group else None, True, params)
             elif s.op == "branch":
                 try:
-                    evaluate(s.if_, scene, item)
+                    if not params or s.if_.partition(".")[0].strip() not in params:
+                        evaluate(s.if_, scene, item)
                 except (ValueError, TypeError) as error:
                     problems.append(str(error))
-                walk(s.then, item, looping)
-                walk(s.else_ or [], item, looping)
+                walk(s.then, item, looping, params)
+                walk(s.else_ or [], item, looping, params)
+
+    def calls(steps):
+        for s in steps:
+            if s.op == "call":
+                yield s.routine
+            for inner in (getattr(s, "steps", None) or [], getattr(s, "then", None) or [], getattr(s, "else_", None) or []):
+                yield from calls(inner)
+
+    def loops(name, seen) -> bool:
+        return name in seen or any(loops(c, seen | {name}) for c in calls(routines[name].steps) if c in routines)
+
+    for name, routine in routines.items():
+        walk(routine.steps, item, True, tuple(routine.params))
+        if loops(name, frozenset()):
+            problems.append(f'routine "{name}" calls itself, directly or through another routine')
 
     walk(skill.program.steps, item, bool(skill.program.for_each))
     objects = [g.object for g in skill.goals]
