@@ -19,14 +19,24 @@ spec.loader.exec_module(evals)
 CASE_NAMES = sorted(p.name for p in (EVALS / "cases").iterdir())
 
 
+def video_named(case: dict) -> Path | None:
+    return case["folder"] / case["video"] if "video" in case else None
+
+
+def program_of(name: str) -> dict:
+    return example(name)[0].model_dump(by_alias=True, exclude_none=True)
+
+
 @pytest.mark.parametrize("name", CASE_NAMES)
 def test_every_case_is_well_formed(name):
     case = evals.load_case(name)
     assert case["kind"] in ("rendered", "phone", "correction", "decline")
     if "goals" in case:  # reference goals name things in the scene the case gives
-        scene = example(case.get("render", {}).get("example") or "sort-blocks")[1]
-        names = {t.name for t in scene.things}
-        assert all(g["object"] in names and g["on"].partition(".")[0] in names for g in case["goals"])
+        scene_name = case.get("scene") or case["correct"]["scene"]
+        scene = example(scene_name.lower().replace(" ", "-"))[1]
+        names = {t.name for t in scene.things} | {"table"}
+        assert all(g["object"] in names and g.get("on", "table").partition(".")[0] in names for g in case["goals"])
+    assert video_named(case) is None or video_named(case).exists()
     if case["kind"] in ("phone", "decline"):
         assert (case["folder"] / "expected.md").exists()  # what to film, and what a person grades the run against
     for file in (case.get("protocol"), case.get("rule_check"), case.get("render", {}).get("program")):
@@ -56,6 +66,46 @@ def test_identical_blocks_may_fill_the_tower_in_any_order():
     swapped = [{**g, "object": f"block_{10 - int(g['object'].split('_')[1])}"} for g in case["goals"]]
     assert not evals.grade(skill, scene, swapped)["ok"]
     assert evals.grade(skill, scene, swapped, interchangeable=True)["ok"]
+
+
+@pytest.mark.parametrize("name", ["block-tower", "pink-then-blue", "dominoes"])
+def test_the_hand_written_example_passes_its_phone_case(name):
+    case = evals.load_case(name)
+    skill, scene = example(name)
+    graded = evals.grade(skill, scene, case["goals"], case.get("interchangeable", False), case.get("one_push", False))
+    assert graded["ok"], graded
+
+
+def test_blue_before_pink_breaks_the_order():
+    case = evals.load_case("pink-then-blue")
+    scene = example("pink-then-blue")[1]
+    blue_first = program_of("pink-then-blue")
+    blue_first["program"]["steps"].reverse()
+    graded = evals.grade(import_files("---\nname: b\ndescription: B.\n---\nB.", blue_first["program"], case["goals"]), scene,
+                         case["goals"])
+    assert graded["met"] == len(case["goals"]) - 2 and not graded["ok"] and "blue_1 before pink_1, pink_2" in graded["why"]
+
+
+def test_dominoes_laid_down_by_hand_are_not_knocked_over_by_a_push():
+    case = evals.load_case("dominoes")
+    scene = example("dominoes")[1]
+    flat = program_of("dominoes")
+    for step in flat["program"]["steps"]:
+        step.pop("stand", None)
+    graded = evals.grade(import_files("---\nname: f\ndescription: F.\n---\nF.", flat["program"], case["goals"]), scene,
+                         case["goals"], one_push=True)
+    assert graded["met"] == len(case["goals"]) and not graded["ok"] and "push once" in graded["why"]
+
+
+def test_a_flat_block_cannot_take_a_standing_place_in_the_tower():
+    case = evals.load_case("block-tower")
+    scene = example("block-tower")[1]
+    upright = program_of("block-tower")
+    for step in upright["program"]["steps"]:
+        if step["op"] == "place":
+            step["stand"] = True
+    tall = import_files("---\nname: t\ndescription: T.\n---\nT.", upright["program"], case["goals"])
+    assert not evals.grade(tall, scene, case["goals"], interchangeable=True)["ok"]
 
 
 def test_a_case_is_taught_answered_graded_and_scored(client, claude, monkeypatch, tmp_path):

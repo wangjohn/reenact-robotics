@@ -39,16 +39,22 @@ One folder per case in `cases/`, with `case.json`:
 - `kind`: `rendered`, `phone`, `correction` or `decline`. `steps`: how many pick-and-places.
 - `prompt`, and `answer`: what the teacher says to any question.
 - `must_ask`: true or false when it matters whether Reenact asks.
-- `goals`: the reference goals, for cases graded by code. `interchangeable: true` when identical things may
-  swap places (the Jenga blocks). `rule_check`: a file with a second scene and its goals.
+- `goals`: the reference goals, for cases graded by code, in the skill goal format; `"stand": false` means the
+  thing must lie flat. `interchangeable: true` when identical things may swap places (the Jenga blocks).
+  A goal's `after` checks order (all pink in before any blue). `one_push: true`:
+  the things fell from one push while standing, not laid down by hand. `rule_check`: a file with a second
+  scene and its goals.
+- `video`: the clip, relative to the case folder, when it lives elsewhere (John's clips are in
+  `examples/videos/`). Default `video.mp4` in the folder.
 - `render`: an example to film as the video (see below), optionally with a `program` that shows only part
   of the task. `scene`: an example scene the teacher picked, so names match the reference.
 - `correct`: reopen an example scene's skill with a correction from review.
 - `expect: "declined"` for videos Reenact should turn down. `protocol`: a written protocol to upload.
 
 Phone and decline cases have `expected.md`, which says what to film and what passes. They are skipped
-until `video.mp4` is in the folder. A decline case passes when the session ends declined. A person grades
-phone cases: put `{"CASE#REPEAT": true}` in the run's `hand-grades.json` and run `report`.
+until their video exists. A decline case passes when the session ends declined. A phone case with an
+example `scene` and `goals` is graded by code; any other phone case is graded by a person from its final
+picture: put `{"CASE#REPEAT": true}` in the run's `hand-grades.json` and run `report`.
 
 `render.py` films an example running in the simulator, from a camera Reenact never sees, so the video's
 first frame is not the same picture as Reenact's own view of the scene. Videos are cached in `.cache/`.
