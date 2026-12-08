@@ -79,7 +79,8 @@ function describeMove(step: Step): string {
   }
   const target = step.to === "table" ? `the table at ${step.offset ? at(step.offset) : "a point"}` : thing(step.to);
   const way = step.straight ? "Slide" : "Move";
-  return `${way} ${cm(step.height ?? 0.05)} above ${target}${tail}`;
+  const height = step.height ?? 0.05;
+  return `${way} ${height ? `${cm(height)} above` : "to"} ${target}${tail}`;
 }
 
 /** A push direction in words: 0° is the robot's right, 90° away from it. */

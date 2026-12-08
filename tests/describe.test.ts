@@ -132,7 +132,7 @@ test("a recovery is told from the slip to how it ended", () => {
 
 test("low-level steps and routine calls read as sentences", () => {
   expect(describeStep({ op: "move", to: "basket", height: 0.08 })).toBe("Move 8 cm above the basket");
-  expect(describeStep({ op: "move", to: "item", height: 0, yaw: 90, tilt: -30 })).toBe("Move 0 cm above it, turned to 90°, tilted -30°");
+  expect(describeStep({ op: "move", to: "item", height: 0, yaw: 90, tilt: -30 })).toBe("Move to it, turned to 90°, tilted -30°");
   expect(describeStep({ op: "move", to: "table", offset: [0.1, 0.5], straight: true })).toBe("Slide 5 cm above the table at x 0.10 m, y 0.50 m");
   expect(describeStep({ op: "move", by: [0.02, -0.03, 0] })).toBe("Move 2 cm right, 3 cm nearer");
   expect(describeStep({ op: "move", by: [0, 0.01, -0.1], until_touch: true })).toBe("Move 1 cm away, 10 cm down until it touches something");
