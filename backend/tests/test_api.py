@@ -37,8 +37,21 @@ def test_each_scene_serves_its_own_geometry(client):
     geometry = client.get(f"/api/scenes/{scenes[0]['id']}/geometry").json()
     assert "pen" in geometry["bodies"] and any(g["type"] == "mesh" for g in geometry["geoms"])
     meshes = client.get(f"/api/scenes/{scenes[0]['id']}/meshes").content
-    assert len(meshes) == geometry["n_verts"] * 12 + geometry["n_faces"] * 12
+    n = geometry["n_verts"]
+    assert len(meshes) == n * 12 + -(-n * 3 // 4) * 4 + geometry["n_faces"] * 12  # positions, normals, faces
+    normals = np.frombuffer(meshes, np.int8, n * 3, n * 12).reshape(-1, 3) / 127
+    assert np.allclose(np.linalg.norm(normals, axis=1), 1, atol=0.02)  # drawn as given: the browser works none out
     assert len(client.get(f"/api/scenes/{scenes[0]['id']}/pose").content) == geometry["n_bodies"] * 28
+
+
+def test_scenes_share_one_mesh_file_a_browser_keeps(client):
+    scenes = client.get("/api/scenes").json()
+    names = {client.get(f"/api/scenes/{s['id']}/geometry").json()["mesh_file"] for s in scenes[:3]}
+    assert len(names) == 1  # same arm and props everywhere, so one download serves every scene
+    response = client.get(f"/api/meshes/{names.pop()}")
+    assert response.content == client.get(f"/api/scenes/{scenes[0]['id']}/meshes").content
+    assert "immutable" in response.headers["cache-control"]
+    assert client.get("/api/meshes/nothing-by-this-name").status_code == 404
 
 
 def test_a_run_is_saved_and_can_be_replayed_and_rerun(client):
@@ -129,6 +142,7 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
         Reply(content=[Block(type="tool_use", id="4", name="build_scene", input=scene)]),
         Reply(content=[Block(type="tool_use", id="5", name="write_skill", input=skill)]),
         Reply(content=[Block(type="tool_use", id="6", name="run_simulation")]),
+        Reply(content=[Block(type="tool_use", id="7", name="run_simulation", input={"video_time_s": 3.0})]),
         Reply(content=[Block(type="text", text="It works.")], stop_reason="end_turn"),
     ]
     seen = []
@@ -139,13 +153,14 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
 
     checks = []
 
-    def parse(**request):  # the separate check against the video: unreachable at first, then the scene is off, then the end state is right
-        checks.append(request)
+    def parse(**request):  # the separate check against the video: unreachable at first, then the scene is off,
+        checks.append(request)  # then the video ends on credits, then the run made the change the video shows
         if len(checks) == 1:
             raise ConnectionError
-        start = "first frame" in str(request["messages"])
-        return SimpleNamespace(parsed_output=loop._Match(matches=not start, differences="plate is further left" if start else "None"),
-                               model="scripted", usage=Block(type="usage"))
+        start, credits = request["system"] == loop.MATCH_SYSTEM, len(checks) == 3
+        match = loop._Match(shows_table=not credits, matches=not start and not credits,
+                            differences="plate is further left" if start else "Credits on a black screen" if credits else "None")
+        return SimpleNamespace(parsed_output=match, model="scripted", usage=Block(type="usage"))
 
     monkeypatch.setattr(loop, "client", lambda: SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create)),
                                                                 messages=SimpleNamespace(parse=parse)))
@@ -163,7 +178,19 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
     evidence = client.get(f"/api/skills/{state['skill_id']}").json()["evidence"]
     assert state["scene_id"] and evidence["verdict"] == "It works."
     assert evidence["video_checks"] == {"start": {"matches": False, "differences": "plate is further left"}, "end": {"matches": True, "differences": "None"}}
-    assert "first frame:\nplate is further left" in seen[4]["content"][0]["content"][-1]["text"]  # Claude is told, so it can fix the scene
+    assert "before the task:\nplate is further left" in seen[4]["content"][0]["content"][-1]["text"]  # Claude is told, so it can fix the scene
+    # The video ended on credits, so nothing was judged there: Claude is asked for a moment that shows the table.
+    told = seen[6]["content"][0]["content"][-1]["text"]
+    assert "Credits on a black screen\nNo check was made" in told and "video_time_s" in told
+    # After the run, the change is judged: the simulation before and after it beside the video before and after the task.
+    change = checks[-1]
+    things = json.loads(change["messages"][0]["content"][0]["text"])
+    cube = {when: next(t["position"] for t in things[f"things {when} the run"] if t["name"] == "cube") for when in ("before", "after")}
+    assert cube["before"][:2] == [0.1, 0.4] and abs(cube["after"][0] + 0.15) < 0.03
+    assert [b["text"] for b in change["messages"][0]["content"] if b["type"] == "text"][1:] == [
+        "The simulation before the run, from the front and from above:", "The video before the task:",
+        "The simulation after the run, from the front and from above:", "The video after the task:"]
+    assert sum(b["type"] == "image" for b in change["messages"][0]["content"]) == 6
     assert any("Note from the teacher: The plate is further left." in str(message) for message in seen)
     assert seen[2]["content"][0]["is_error"] and "ghost" in str(seen[2])  # the bad skill came back as an error to fix
     tools = [e for e in state["log"] if e["kind"] == "tool"]
@@ -171,7 +198,9 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
     # What the progress page draws from: the check beside each scene and run, the run to replay, and how long it all took.
     assert "check" not in first_build and second_build["detail"] == "2 things"
     assert second_build["check"].items() >= {"moment": "start", "matches": False, "differences": "plate is further left"}.items()
-    run = tools[-1]
+    credits_run, run = tools[-2:]
+    assert credits_run["check"].items() >= {"moment": "end", "unclear": True, "differences": "Credits on a black screen"}.items()  # not a fail
+    assert 2.9 <= run["check"]["t"] <= 3.2  # the moment Claude chose, not the last frame
     assert run["detail"] == "1 of 1 goals met" and run["passed"] and run["check"]["matches"]
     assert client.get(f"/api/simulations/{run['simulation_id']}").json()["kind"] == "verification"
     assert client.get(f"/api/sessions/{session['id']}/images/{run['check']['frame']}").status_code == 200

@@ -109,16 +109,31 @@ class _Run:
         self.item: str | None = None  # the thing the loop is on
         self.carrying: str | None = None  # the thing last picked
         self.picked_from = np.zeros(2)
+        self.met_at: dict[str, int] = {}  # goal (by object) -> when it last became true, as a count of events
 
     def emit(self, type_: str, **data) -> None:
         frame = len(self.world.recording.frames) if self.world.recording else 0
         event = {"type": type_, "t": round(self.world.data.time, 3), "frame": frame, **data}
+        if type_ == "step_ok" and data.get("op") in ("place", "push", "draw"):
+            self.note_goals()
         self.result.events.append(event)
         if self.on_event:
             self.on_event(event)
 
+    def note_goals(self) -> None:
+        """Remembers when each goal became true, so that a goal with "after" can be checked for its order. Goals only
+        become true when the robot places, pushes or draws, so it is enough to look after each of those."""
+        if not any(g.after for g in self.skill.goals):
+            return
+        for g in known_goals(self.skill, self.world):
+            if goal_met(g, self.world):
+                self.met_at.setdefault(g.object, len(self.result.events))
+            else:
+                self.met_at.pop(g.object, None)  # knocked off: it counts from when it is put back
+
     def execute(self) -> RunResult:
         program = self.skill.program
+        self.note_goals()  # a goal can be true from the start
         try:
             if program.for_each:
                 self.each(parse_for_each(program), program.steps, "steps")
@@ -130,7 +145,7 @@ class _Run:
         except _Stop as stop:
             self.result.status, self.result.reason = "stopped", str(stop)
             self.emit("stopped", reason=str(stop))
-        self.result.goals = check_goals(self.skill, self.world)
+        self.result.goals = check_goals(self.skill, self.world, self.met_at)
         return self.result
 
     def each(self, group: str, steps, path: str) -> None:
@@ -330,11 +345,17 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
                 walk(s.else_ or [], item, looping)
 
     walk(skill.program.steps, item, bool(skill.program.for_each))
+    objects = [g.object for g in skill.goals]
     for g in skill.goals:
         if scene.thing(g.object) is None or (g.on is not None and not place_ok(g.on)):
             problems.append(f'goal: "{g.object}"' + (f' on "{g.on}"' if g.on else '') + ' names something that is not in the scene')
         elif g.ink is not None and scene.thing(g.object).shape != "sheet":
             problems.append(f'goal: ink goes on a sheet, and "{g.object}" is not one')
+        for name in g.after or []:
+            if name not in objects or name == g.object:
+                problems.append(f'goal: "{g.object}" is after "{name}", which is not the object of another goal')
+            elif objects.count(name) > 1:
+                problems.append(f'goal: "{g.object}" is after "{name}", which is the object of more than one goal, so it is unclear which')
     return problems
 
 
@@ -361,7 +382,20 @@ def goal_met(goal: Goal, world: World) -> bool:
     return not met if goal.not_ else met
 
 
-def check_goals(skill: SkillInput, world: World) -> list[dict]:
-    """Which of the skill's goals hold in the world as it is now."""
-    known = [g for g in skill.goals if world.scene.thing(g.object) and (g.on in (None, "table") or world.scene.thing(g.on.partition(".")[0]))]
-    return [{**g.dump(), "met": goal_met(g, world)} for g in known]
+def known_goals(skill: SkillInput, world: World) -> list[Goal]:
+    return [g for g in skill.goals if world.scene.thing(g.object) and (g.on in (None, "table") or world.scene.thing(g.on.partition(".")[0]))]
+
+
+def check_goals(skill: SkillInput, world: World, met_at: dict[str, int] | None = None) -> list[dict]:
+    """Which of the skill's goals hold in the world as it is now. A goal with "after" holds only if each goal it names
+    became true no later than it did (met_at, from the run); those that did not are listed under "out_of_order"."""
+    results = []
+    for g in known_goals(skill, world):
+        result = {**g.dump(), "met": goal_met(g, world)}
+        if g.after and result["met"] and met_at is not None:
+            when = met_at.get(g.object, -1)
+            late = [name for name in g.after if met_at.get(name, when + 1) > when]
+            if late:
+                result |= {"met": False, "out_of_order": late}
+        results.append(result)
+    return results

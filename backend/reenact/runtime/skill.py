@@ -107,6 +107,7 @@ class Goal(BaseModel):
     not_: bool | None = Field(default=None, alias="not")
     fallen: bool | None = None
     ink: list[Stroke] | None = None
+    after: list[str] | None = None  # goals (by object) that must be met before this one, when the order matters
 
     @model_validator(mode="after")
     def _one_kind(self) -> Goal:

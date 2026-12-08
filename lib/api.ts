@@ -33,7 +33,7 @@ export type Skill = {
   scene_id: number;
   evidence: {
     video?: string | null; prompt?: string; keyframes?: number[]; verdict?: string | null; taught_by?: string; session_id?: number;
-    /** Whether the simulation matched the video's first frame (start) and last frame (end). */
+    /** Whether the scene matched the video before the task (start), and whether a run made the same change as the video (end). */
     video_checks?: Partial<Record<"start" | "end", { matches: boolean; differences: string }>>;
     /** Taught in a recorded session that ships with the app, not by this organization. */
     recorded?: boolean;
@@ -53,7 +53,11 @@ export type Goal = {
   fallen?: boolean;
   /** Ink on this sheet must trace these strokes. */
   ink?: [number, number][][];
+  /** Goals (by object) that must be met first. */
+  after?: string[];
   met?: boolean;
+  /** The goals in `after` that a run met too late. */
+  out_of_order?: string[];
 };
 export type Scene = { id: number; name: string; spec: { things: { name: string; on?: string | null }[] } };
 
@@ -93,7 +97,11 @@ export type Simulation = {
 };
 
 /** Whether the simulation matched the video's first ("start") or last ("end") frame. `frame` is the video frame's picture. */
-export type VideoCheck = { moment: "start" | "end"; matches: boolean; differences: string; frame: string };
+export type VideoCheck = {
+  moment: "start" | "end"; matches: boolean; differences: string; frame: string; /** Seconds into the video. */ t?: number;
+  /** The video there did not show the table (credits, a title), so nothing was judged: not a fail. `differences` says what it showed. */
+  unclear?: boolean;
+};
 
 export type LogEntry = {
   id: number;
@@ -148,6 +156,8 @@ export type SceneGeometry = {
   meshes: { vert_start: number; vert_count: number; face_start: number; face_count: number }[];
   n_verts: number;
   n_faces: number;
+  /** The name the meshes are fetched by. Scenes with the same meshes share it, so the browser downloads them once. */
+  mesh_file: string;
 };
 
 export type StressScore = Score & { perfect_runs: number };
@@ -191,6 +201,7 @@ export const api = {
   moveThing: (id: number, thing: string, pos: [number, number]) => post<Scene>(`/scenes/${id}/move`, { thing, pos }),
   geometry: (id: number) => json<SceneGeometry>(`/scenes/${id}/geometry`),
   meshes: (id: number) => request(`/scenes/${id}/meshes`).then((r) => r.arrayBuffer()),
+  meshFile: (name: string) => request(`/meshes/${name}`).then((r) => r.arrayBuffer()),
   scenePose: (id: number) => floats(`/scenes/${id}/pose`),
   skills: () => json<Skill[]>("/skills"),
   skill: (id: number) => json<Skill>(`/skills/${id}`),

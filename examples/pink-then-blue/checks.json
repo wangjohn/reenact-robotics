@@ -5,7 +5,11 @@
   },
   {
     "object": "blue_1",
-    "on": "basket"
+    "on": "basket",
+    "after": [
+      "pink_1",
+      "pink_2"
+    ]
   },
   {
     "object": "pink_2",
@@ -13,7 +17,11 @@
   },
   {
     "object": "blue_2",
-    "on": "basket"
+    "on": "basket",
+    "after": [
+      "pink_1",
+      "pink_2"
+    ]
   },
   {
     "object": "red",

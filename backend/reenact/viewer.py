@@ -5,6 +5,8 @@ A recording is body poses per frame, so the browser only has to move bodies.
 
 from __future__ import annotations
 
+import hashlib
+import math
 import threading
 
 import mujoco
@@ -39,18 +41,71 @@ def geometry(model: mujoco.MjModel) -> dict:
             "rgba": np.asarray(rgba).round(3).tolist(), "mesh": int(m.geom_dataid[g]) if kind == "mesh" else None,
             "material": m.material(mat).name if mat >= 0 else None,
         })
-    meshes = [
-        {"vert_start": int(m.mesh_vertadr[i]), "vert_count": int(m.mesh_vertnum[i]),
-         "face_start": int(m.mesh_faceadr[i]), "face_count": int(m.mesh_facenum[i])}
-        for i in range(m.nmesh)
-    ]
-    return {"n_bodies": int(m.nbody), "bodies": [m.body(b).name for b in range(m.nbody)], "geoms": geoms, "meshes": meshes,
-            "n_verts": int(m.nmeshvert), "n_faces": int(m.nmeshface)}
+    return {"n_bodies": int(m.nbody), "bodies": [m.body(b).name for b in range(m.nbody)], "geoms": geoms}
 
 
-def mesh_bytes(model: mujoco.MjModel) -> bytes:
-    """All mesh vertices (float32 xyz) followed by all faces (uint32 triples, indexed per mesh)."""
-    return model.mesh_vert.astype(np.float32).tobytes() + model.mesh_face.astype(np.uint32).tobytes()
+CREASE = math.cos(math.pi / 3.5)  # faces that turn less than this meet smoothly; sharper edges stay sharp
+_shaded: dict[bytes, tuple[dict, bytes]] = {}
+_shaded_lock = threading.Lock()
+
+
+def _crease(v: np.ndarray, f: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """One mesh as indexed triangles with a normal at each vertex: smooth along curves, sharp at real edges.
+
+    MuJoCo keeps a mesh's corners apart where its file did, so first the corners at one spot are joined.
+    Then each corner's normal is the sum of the normals of the faces around it that turn less than CREASE from its own,
+    and corners at one spot with the same normal become one vertex.
+    """
+    p = v[f]
+    normal = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    area = np.linalg.norm(normal, axis=1)
+    f, normal = f[area > 1e-12], normal[area > 1e-12] / area[area > 1e-12, None]  # a face with no area draws nothing and has no normal
+    _, first, weld = np.unique(np.round(v / 1e-6).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    corners = weld.ravel()[f].ravel()  # 3 per face, by joined vertex
+    face = np.repeat(normal, 3, axis=0)
+    # Every pair of corners at the same vertex, itself included.
+    order = np.argsort(corners, kind="stable")
+    at = corners[order]
+    starts = np.flatnonzero(np.r_[True, at[1:] != at[:-1]])
+    sizes = np.diff(np.r_[starts, len(at)])
+    k = np.repeat(sizes, sizes)
+    a = np.repeat(np.arange(len(at)), k)
+    b = np.repeat(np.repeat(starts, sizes), k) + np.arange(len(a)) - np.repeat(np.cumsum(k) - k, k)
+    a, b = order[a], order[b]
+    near = np.einsum("ij,ij->i", face[a], face[b]) >= CREASE
+    smooth = np.stack([np.bincount(a[near], face[b[near], axis], minlength=len(corners)) for axis in range(3)], axis=1)
+    smooth /= np.maximum(np.linalg.norm(smooth, axis=1, keepdims=True), 1e-20)
+    key = np.column_stack([corners, np.round(smooth * 1e4).astype(np.int64)])
+    _, keep, index = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    return v[first[corners[keep]]], smooth[keep], index.reshape(-1, 3)
+
+
+def shaded_meshes(model: mujoco.MjModel) -> tuple[dict, bytes]:
+    """Every mesh, ready to draw: where each one starts and how big it is, and the bytes.
+
+    The bytes are all positions (float32 xyz), then all normals (int8 xyz, 127 is 1, padded to a multiple of 4 bytes),
+    then all faces (uint32 triples, indexed per mesh). Normals that small look the same and download in a quarter of the bytes.
+    The browser does no geometry work. Worked out once per set of meshes, since every scene shares them.
+    """
+    m = model
+    name = hashlib.sha256(b"".join(a.tobytes() for a in (m.mesh_vert, m.mesh_face, m.mesh_vertadr, m.mesh_faceadr))).digest()
+    with _shaded_lock:
+        if name in _shaded:
+            return _shaded[name]
+    parts = [_crease(m.mesh_vert[m.mesh_vertadr[i]:m.mesh_vertadr[i] + m.mesh_vertnum[i]],
+                     m.mesh_face[m.mesh_faceadr[i]:m.mesh_faceadr[i] + m.mesh_facenum[i]]) for i in range(m.nmesh)]
+    layout, verts, faces = [], 0, 0
+    for position, _, face in parts:
+        layout.append({"vert_start": verts, "vert_count": len(position), "face_start": faces, "face_count": len(face)})
+        verts, faces = verts + len(position), faces + len(face)
+    normals = np.round(np.concatenate([part[1] for part in parts]) * 127).astype(np.int8).tobytes()
+    data = b"".join([np.concatenate([part[0] for part in parts]).astype(np.float32).tobytes(),
+                     normals + bytes(-len(normals) % 4),  # padded, so the faces start on a 4-byte boundary
+                     np.concatenate([part[2] for part in parts]).astype(np.uint32).tobytes()])
+    shaded = ({"meshes": layout, "n_verts": verts, "n_faces": faces}, data)
+    with _shaded_lock:
+        _shaded[name] = shaded
+    return shaded
 
 
 def pose_of(world: World) -> bytes:
