@@ -1,0 +1,8 @@
+{
+  "kind": "phone",
+  "steps": 3,
+  "prompt": "Draw a smiley face on the piece of paper.",
+  "video": "../../../examples/videos/smiley-face.mp4",
+  "scene": "Smiley face",
+  "must_ask": false
+}
