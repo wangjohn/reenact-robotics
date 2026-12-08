@@ -1,7 +1,7 @@
 /** The browser's view of the backend. Types mirror backend/reenact/api.py. */
 
 export type Step = {
-  op: "pick" | "place" | "branch" | "push" | "draw" | "each";
+  op: "pick" | "place" | "branch" | "push" | "draw" | "each" | "move" | "grip" | "wait" | "call";
   object?: string;
   on?: string;
   offset?: [number, number];
@@ -18,9 +18,26 @@ export type Step = {
   /** each: the group to loop over, and the steps run for every thing in it. */
   in?: string;
   steps?: Step[];
+  /** move: to a place by role (with offset and height above its top), or by a distance [x, y, z] from here. */
+  to?: string;
+  height?: number;
+  by?: [number, number, number];
+  tilt?: number;
+  straight?: boolean;
+  until_touch?: boolean;
+  speed?: number;
+  /** grip: close (hold) or open (let go), optionally to a width in meters. */
+  close?: boolean;
+  width?: number;
+  /** wait */
+  seconds?: number;
+  /** call: one of the program's routines, with its parameters set to things. */
+  routine?: string;
+  with?: Record<string, string>;
   [key: string]: unknown;
 };
-export type Program = { for_each?: string; steps: Step[] };
+export type Routine = { params?: string[]; steps: Step[] };
+export type Program = { for_each?: string; routines?: Record<string, Routine>; steps: Step[] };
 
 export type Skill = {
   id: number;
@@ -76,6 +93,7 @@ export type RunEvent = {
   recovery?: string;
   source?: "policy" | "claude";
   forced?: boolean; // a slip asked for when the run started
+  within?: string[]; // the call steps a routine's step runs inside, outermost first
 };
 
 export type Score = { met: number; total: number };

@@ -307,3 +307,69 @@ def test_blue_before_pink_fails_the_order_goals():
     skill.program.steps.reverse()  # every blue block first
     goals = run_skill(skill, World(PINK_BLUE_SCENE), verification=True).to_dict()["goals"]
     assert {g["object"] for g in goals if g.get("out_of_order")} == {"blue_1", "blue_2"}
+
+
+# --- low-level steps and routines ---------------------------------------------------
+
+
+def _with_program(skill: SkillInput, program: dict) -> SkillInput:
+    return SkillInput.model_validate({**skill.model_dump(by_alias=True, exclude_none=True), "program": program})
+
+
+CARRY = {"params": ["thing", "into"], "steps": [
+    {"op": "grip", "close": False, "width": 0.045},
+    {"op": "move", "to": "thing", "height": 0.0, "yaw": 90},
+    {"op": "grip", "close": True},
+    {"op": "move", "to": "into", "height": 0.08},
+    {"op": "grip", "close": False},
+]}
+
+
+def test_a_routine_of_low_level_steps_does_a_pick_and_place():
+    skill = _with_program(PINK_BLUE, {"routines": {"carry": CARRY}, "steps": [
+        {"op": "call", "routine": "carry", "with": {"thing": "pink_1", "into": "basket"}},
+        {"op": "call", "routine": "carry", "with": {"thing": "pink_2", "into": "basket"}},
+        {"op": "move", "by": [0, 0, -0.5], "until_touch": True},
+        {"op": "wait", "seconds": 0.5},
+    ]})
+    assert validate_skill(skill, PINK_BLUE_SCENE) == []
+    result = run_skill(skill, World(PINK_BLUE_SCENE), verification=True)
+    assert result.status == "completed"
+    assert all(g["met"] for g in result.to_dict()["goals"] if g["object"].startswith("pink"))
+    inner = [e for e in result.events if e["type"] == "step_ok" and e["path"].startswith("routines.carry")]
+    assert len(inner) == 10 and inner[0]["within"] == ["steps.0"] and inner[-1]["within"] == ["steps.1"]
+    touched = next(e for e in result.events if e["type"] == "step_ok" and e["path"] == "steps.2")
+    assert touched["detail"].startswith("touched after")  # it came down onto the basket's contents or the table
+
+
+def test_low_level_steps_are_checked_before_a_run():
+    bad = _with_program(PINK_BLUE, {"routines": {"loop": {"steps": [{"op": "call", "routine": "loop"}]}, "carry": CARRY}, "steps": [
+        {"op": "call", "routine": "carry", "with": {"thing": "pink_1"}},
+        {"op": "call", "routine": "nothing"},
+        {"op": "move", "to": "nowhere"},
+        {"op": "move", "to": "table"},
+    ]})
+    problems = validate_skill(bad, PINK_BLUE_SCENE)
+    assert 'call carry: "into" is not set' in problems
+    assert 'call: there is no routine "nothing"' in problems
+    assert 'move: "nowhere" is not a thing or spot in the scene' in problems
+    assert 'move: "table" needs an offset, the point on the table' in problems
+    assert 'routine "loop" calls itself, directly or through another routine' in problems
+    with pytest.raises(ValidationError):
+        Program.model_validate({"steps": [{"op": "move", "to": "basket", "by": [0, 0, 0.1]}]})
+    with pytest.raises(ValidationError):
+        Program.model_validate({"steps": [{"op": "move", "to": "basket", "until_touch": True}]})
+
+
+def test_the_fingers_bump_into_things_and_a_planned_move_goes_around_them():
+    scene = SceneSpec(things=[Thing(name="block", shape="box", size=[0.04, 0.04, 0.04], pos=[0.1, 0.45], color="red")])
+    world = World(scene)
+    driver = Driver(world)
+    driver.travel_to([0.1, 0.36, 0.03], 90)  # beside the block, low, fingers in line with the way it will go
+    with pytest.raises(DriverError, match="collide with block"):
+        driver.move_to([0.1, 0.54, 0.03])  # straight through it
+    world = World(scene)
+    driver = Driver(world)
+    driver.travel_to([0.1, 0.36, 0.03], 90)
+    driver.travel_to([0.1, 0.54, 0.03], 90)  # up, over and down
+    assert abs(world.position("block")[1] - 0.45) < 0.002

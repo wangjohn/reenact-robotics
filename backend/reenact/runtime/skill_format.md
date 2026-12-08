@@ -6,7 +6,7 @@ coordinates, so the runtime finds them when a run starts and the skill survives 
 ## program.json
 
 ```
-{"for_each"?: "item in <group>", "steps": Step[]}
+{"for_each"?: "item in <group>", "routines"?: {"<name>": {"params": ["<name>", ...], "steps": Step[]}}, "steps": Step[]}
 ```
 
 `for_each` runs the steps once for every thing in a group, with `item` standing for the current one. Omit it to
@@ -22,12 +22,33 @@ run the steps once.
   toward a direction (0 is the robot's right, 90 away from it): enough to tip over something standing on end.
 - `{"op": "draw", "on": "<sheet>", "strokes": [[[x, y], ...], ...]}` draws with the held pen, tip down. Each stroke
   is a line through its points, in meters from the sheet's center.
+Pick, place, push and draw are routines: each plans the arm's path, checks it against the table, the things on it
+and the arm itself, and checks its result. Use them wherever they fit. For what they do not cover, use the low-level
+steps they are built from:
+
+- `{"op": "move", "to": "<thing>" or "<thing>.<spot>" or "table" or "item", "offset"?: [x, y], "height"?: meters, "yaw"?: degrees, "tilt"?: degrees, "straight"?: true, "speed"?: m/s}`
+  moves the tool point (between the fingertips) to `height` above the top of the target (default 0.05; for
+  `"table"`, above the table at the point `offset`). `yaw` is the line the fingers close along, in the target's
+  frame. `tilt` leans the tool from pointing straight down, -90 to 90. It goes up, over and down without touching
+  anything, unless `straight`, which goes in a straight line and may push things on the way (sliding, wiping,
+  pushing).
+- `{"op": "move", "by": [x, y, z], "until_touch"?: true, "yaw"?: degrees, "tilt"?: degrees, "speed"?: m/s}` moves the
+  tool in a straight line by that much (x the robot's right, y away from it, z up). With `until_touch`, it stops as
+  soon as the gripper or what it holds touches something, and fails if nothing is touched.
+- `{"op": "grip", "close": true}` closes the fingers: what is between them is held; with nothing there, the closed
+  fingers make a pusher. `{"op": "grip", "close": false, "width"?: meters}` opens them (letting go), all the way or
+  to `width` between the fingertips, which keeps them clear of things beside it.
+- `{"op": "wait", "seconds": s}` waits, for things to settle or fall.
+- `{"op": "call", "routine": "<name>", "with": {"<param>": "<thing>" or "item"}}` runs one of the program's
+  `routines`, with each parameter standing for a thing. A routine names its parameters where steps name things, so
+  a sequence that repeats is written once.
+
 - `{"op": "each", "in": "<group>", "steps": Step[]}` runs the steps once for every thing in a group, with `item`
   standing for the current one.
 - `{"op": "branch", "if": "<thing or item>.<property> <op> <value>", "then": Step[], "else"?: Step[]}` chooses by
   what a thing is. Properties are color, shape, name, width, length and height; op is one of `== != >= <= > <`.
 
-Pick, place, push and draw may carry `"retries"` (extra attempts, 0 to 5) and `"on_fail"` (`"escalate"` or `"stop"`).
+Any of these steps may carry `"retries"` (extra attempts, 0 to 5) and `"on_fail"` (`"escalate"` or `"stop"`).
 
 ## checks.json
 

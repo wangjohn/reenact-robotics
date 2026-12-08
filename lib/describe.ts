@@ -5,7 +5,7 @@ export type StepKind = "motion" | "learned" | "sensing";
 
 export function stepKind(step: Step): StepKind {
   if (step.learned) return "learned";
-  return step.op === "branch" || step.op === "each" ? "sensing" : "motion";
+  return step.op === "branch" || step.op === "each" || step.op === "call" ? "sensing" : "motion";
 }
 
 export const words = (ref = "") => ref.replace(/[._-]/g, " ");
@@ -26,7 +26,9 @@ export function moveNote(m: Move, scene: Scene): string {
 }
 
 /** The word shown for each kind of step. */
-export const opLabel: Record<Step["op"], string> = { pick: "Pick", place: "Place", branch: "Check", push: "Push", draw: "Draw", each: "Repeat" };
+export const opLabel: Record<Step["op"], string> = {
+  pick: "Pick", place: "Place", branch: "Check", push: "Push", draw: "Draw", each: "Repeat", move: "Move", grip: "Grip", wait: "Wait", call: "Routine",
+};
 const thing = (name = "") => (name === "item" ? "it" : `the ${words(name)}`);
 
 export function describeStep(step: Step): string {
@@ -43,12 +45,42 @@ export function describeStep(step: Step): string {
       return `Draw ${step.strokes?.length ?? 0} ${step.strokes?.length === 1 ? "line" : "lines"} on the ${words(step.on)}`;
     case "each":
       return `For each of the ${words(step.in)}:`;
+    case "move":
+      return describeMove(step);
+    case "grip":
+      return step.close ? "Close the gripper" : `Open the gripper${step.width !== undefined ? ` to ${Math.round(step.width * 1000)} mm` : ""}`;
+    case "wait":
+      return `Wait ${step.seconds ?? 0} s`;
+    case "call": {
+      const args = Object.values(step.with ?? {}).map((name) => thing(name));
+      return `${title(step.routine ?? "")}${args.length ? `: ${args.join(", ")}` : ""}`;
+    }
     case "branch":
       return `If ${(step.if ?? "").replace("item.", "its ").replace("==", "is").replace("!=", "is not").replace(">=", "is at least").replace("<=", "is at most")}`;
   }
 }
 
-const progressive: Record<Step["op"], string> = { pick: "picking it up", place: "putting it down", branch: "deciding", push: "pushing", draw: "drawing", each: "repeating" };
+const progressive: Record<Step["op"], string> = {
+  pick: "picking it up", place: "putting it down", branch: "deciding", push: "pushing", draw: "drawing", each: "repeating",
+  move: "moving", grip: "gripping", wait: "waiting", call: "running a routine",
+};
+
+const cm = (meters: number) => `${Math.round(meters * 1000) / 10} cm`;
+
+/** A low-level move in words, e.g. "Move 5 cm above the basket, tilted 30°" or "Move down until it touches something". */
+function describeMove(step: Step): string {
+  const turned = [step.yaw !== undefined ? `turned to ${step.yaw}°` : "", step.tilt ? `tilted ${step.tilt}°` : ""].filter(Boolean).join(", ");
+  const tail = turned ? `, ${turned}` : "";
+  if (step.by) {
+    const [x, y, z] = step.by;
+    const parts = [x ? `${cm(Math.abs(x))} ${x > 0 ? "right" : "left"}` : "", y ? `${cm(Math.abs(y))} ${y > 0 ? "away" : "nearer"}` : "", z ? `${cm(Math.abs(z))} ${z > 0 ? "up" : "down"}` : ""];
+    const how = parts.filter(Boolean).join(", ") || "nowhere";
+    return step.until_touch ? `Move ${how} until it touches something${tail}` : `Move ${how}${tail}`;
+  }
+  const target = step.to === "table" ? `the table at ${step.offset ? at(step.offset) : "a point"}` : thing(step.to);
+  const way = step.straight ? "Slide" : "Move";
+  return `${way} ${cm(step.height ?? 0.05)} above ${target}${tail}`;
+}
 
 /** A push direction in words: 0° is the robot's right, 90° away from it. */
 function direction(degrees: number): string {

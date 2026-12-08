@@ -27,7 +27,7 @@ Be generous about what counts. If a person handles a small thing in the video, t
 
 ## What this robot can do
 
-One arm with a two-finger gripper that grasps from straight above. It can pick up a movable thing and set it down on a named place or a point of the table, turned about the vertical if needed, and it can stand a held thing on end (a block upright, a domino). It can push a thing over with its closed fingers, and draw lines on a sheet of paper with a held pen or pencil. It cannot flip things over, pour, open lids or drawers, use other tools, or handle cloth or liquids. If the teacher asks for something it cannot do, say which part is the problem and stop, instead of writing a program that does something else. A video that only shows a thing being handled is different: do the nearest thing the arm can, as described above.
+One arm with a two-finger gripper (opening up to 6 cm) on a wrist that can turn and tilt. Ready-made routines pick up a movable thing from above and set it down on a named place or a point of the table, turned about the vertical if needed; stand a held thing on end (a block upright, a domino); push a thing over with the closed fingers; and draw lines on a sheet of paper with a held pen or pencil. Low-level steps move the tool anywhere over the table, turned and tilted, in a straight line or until it touches something, open and close the fingers and wait, which covers motions such as sliding a thing along the table, nudging it, pressing on it or holding a thing tilted. It cannot handle cloth or liquids, or open lids or drawers (the scene has no hinges). If the teacher asks for something it cannot do, say which part is the problem and stop, instead of writing a program that does something else. A video that only shows a thing being handled is different: do the nearest thing the arm can, as described above.
 
 ## The scene
 
@@ -45,16 +45,23 @@ Measure positions rather than judging them by eye: when a sheet of paper or anot
 
 ## program.json
 
-{{"for_each"?: "item in <group>", "steps": Step[]}}
+{{"for_each"?: "item in <group>", "routines"?: {{"<name>": {{"params": ["<name>", ...], "steps": Step[]}}}}, "steps": Step[]}}
+
+Write the program with the routines below (pick, place, push, draw) wherever they fit: each plans the arm's path around the table, the things on it and the arm itself, and checks its own result, so they are the way to get it right the first time. Use the low-level steps after them only for what the routines do not cover, and keep those few and simple. When a sequence repeats, write it once as a routine of the program and call it.
 
 - {{"op": "pick", "object": "<thing name>" or "item"}}
 - {{"op": "place", "on": "<thing>" or "<thing>.<spot>" or "table", "offset"?: [x, y], "yaw"?: degrees, "stand"?: true, "learned"?: true}}: sets down what is held. It goes on top of whatever is at that place, so placing on the same thing twice stacks, and a block laid across two others rests on both. For a bin or cup it is dropped in. "offset" is in meters in the target's own frame; with "on": "table" it is the point of the table, in scene coordinates, which is how to build something (a tower, a row) where nothing marks the spot. "yaw" turns the thing to face that way first. "stand" stands it on end, longest side up; its thinnest side then faces the "yaw" direction (yaw 0: the thin side faces the robot's right; yaw 90: its wide face is toward the robot).
 - {{"op": "push", "object": "<thing>" or "item", "direction": degrees}}: pushes the thing with the closed fingers, at three quarters of its height, toward a direction (0 is the robot's right, 90 away from it, 180 its left). Something standing on end tips over and can knock over what it falls against.
 - {{"op": "draw", "on": "<sheet>", "strokes": [[[x, y], ...], ...]}}: draws with the held pen or pencil, which it first stands on end, tip down. Each stroke is a line through its points, in meters from the sheet's center in the sheet's own frame (x to the robot's right, y away from it); a curve is a stroke with many points. The pen is laid flat again afterwards, still held, so put it down next.
+- {{"op": "move", "to": "<thing>" or "<thing>.<spot>" or "table" or "item", "offset"?: [x, y], "height"?: meters, "yaw"?: degrees, "tilt"?: degrees, "straight"?: true, "speed"?: m/s}}: low-level. Moves the tool point (between the fingertips) to "height" above the top of the target (default 0.05; with "to": "table", above the table at the point "offset"). "yaw" is the line the fingers close along, in the target's frame; "tilt" leans the tool from straight down (-90 to 90). It goes up, over and down without touching anything, unless "straight": a straight line that may push things on the way (sliding or nudging a thing).
+- {{"op": "move", "by": [x, y, z], "until_touch"?: true, "speed"?: m/s}}: low-level. Moves the tool in a straight line by that much from where it is. With "until_touch" it stops as soon as the gripper or what it holds touches something (lowering a thing onto an uneven surface, feeling for an edge), and fails if nothing is touched.
+- {{"op": "grip", "close": true}}: low-level. Closes the fingers, holding what is between them; with nothing there, the closed fingers make a pusher. {{"op": "grip", "close": false, "width"?: meters}} opens them, letting go, all the way or to "width" between the fingertips so they stay clear of things beside it.
+- {{"op": "wait", "seconds": s}}: low-level. Lets things settle or fall.
+- {{"op": "call", "routine": "<name>", "with": {{"<param>": "<thing>" or "item"}}}}: runs one of the program's routines. Inside a routine, steps name things by its params.
 - {{"op": "each", "in": "<group>", "steps": Step[]}}: runs the steps once for every thing in the group, with "item" standing for the current one. It can hold a branch, and several can follow one another.
 - {{"op": "branch", "if": "<thing or item>.<property> <op> <value>", "then": Step[], "else"?: Step[]}}: properties are color, shape, name, width, length, height; op is one of == != >= <= > <.
 
-Pick, place, push and draw may carry "retries" (extra attempts) and "on_fail" ("escalate" or "stop").
+Any of these steps except each, branch and call may carry "retries" (extra attempts) and "on_fail" ("escalate" or "stop").
 
 Mark a place as "learned": true when it needs more precision than a simple motion gives, such as stacking or a tight fit. A learned policy does those. It is unreliable, so always give it retries. After every place the runtime checks from the simulator that the thing ended up where it was meant to go; a failed check triggers the retry.
 
