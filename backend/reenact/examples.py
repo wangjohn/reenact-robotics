@@ -18,7 +18,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from . import db
 from .runtime.reference import EXAMPLES_DIR
@@ -129,8 +129,30 @@ def _install(folder: Path) -> None:
         s.commit()
 
 
+def _remove_stale() -> None:
+    """Take out the current organization's copies of recordings that changed or no longer ship, with their skills and runs."""
+    current = {_key(folder.parent) for folder in RECORDINGS_DIR.glob("*/session.json")}
+    with db.SessionLocal() as s:
+        recorded = s.scalars(select(db.Session).where(db.Session.org == db.current_org.get(), db.Session.state["recording"].as_string().is_not(None)))
+        for row in [r for r in recorded if r.state["recording"] not in current]:
+            skills = s.scalars(select(db.Skill).where(db.Skill.session_id == row.id)).all()
+            runs = s.scalars(select(db.Simulation).where(db.Simulation.skill_id.in_([k.id for k in skills]))).all()
+            scenes = {k.scene_id for k in skills} | {r.scene_id for r in runs} | {row.scene_id}
+            for gone in [*runs, *skills, row]:
+                s.delete(gone)
+            s.flush()
+            for scene_id in scenes - {None}:  # unless something else uses it now
+                used = any(s.scalar(select(func.count()).select_from(table).where(table.scene_id == scene_id))
+                           for table in (db.Skill, db.Simulation, db.Session))
+                if not used:
+                    s.delete(s.get(db.Scene, scene_id))
+            shutil.rmtree(db.DATA_DIR / "sessions" / str(row.id), ignore_errors=True)
+        s.commit()
+
+
 def install_recordings() -> None:
-    """Give the current organization any recording it does not have yet."""
+    """Give the current organization the recordings it does not have yet, in place of any old copies."""
+    _remove_stale()
     for folder in sorted(RECORDINGS_DIR.glob("*/session.json")):
         with db.SessionLocal() as s:
             missing = _installed(s, _key(folder.parent)) is None

@@ -1,6 +1,9 @@
 """What ships with the app so anyone can see Reenact work without filming: example videos and recorded sessions."""
 
+import shutil
+
 import pytest
+from sqlalchemy import func, select
 from test_sessions import say, wait_until
 
 from reenact import db, examples
@@ -49,13 +52,19 @@ def test_a_finished_session_can_be_recorded_and_another_organization_gets_it(cli
     try:
         examples.install_recordings()
         (theirs,) = examples.recordings()
+        with db.SessionLocal() as s:
+            copied = s.get(db.Session, theirs["session_id"])
+            assert [e["text"] for e in copied.log] == [e["text"] for e in client.get(f"/api/sessions/{watched['session_id']}").json()["log"]]
+            skill = s.scalar(select(db.Skill).where(db.Skill.session_id == copied.id))
+        shutil.rmtree(folder)  # a recording that no longer ships is taken out, with its skill and runs
+        examples.install_recordings()
+        assert examples.recordings() == []
+        with db.SessionLocal() as s:
+            assert s.get(db.Session, copied.id) is None and s.get(db.Skill, skill.id) is None and s.get(db.Scene, skill.scene_id) is None
+            assert not s.scalar(select(func.count(db.Simulation.id)).where(db.Simulation.skill_id == skill.id))
     finally:
         db.current_org.reset(token)
-    assert theirs["title"] == "Again" and theirs["session_id"] != watched["session_id"]
-    mine = client.get(f"/api/sessions/{watched['session_id']}").json()
-    with db.SessionLocal() as s:
-        copied = s.get(db.Session, theirs["session_id"])
-        assert [e["text"] for e in copied.log] == [e["text"] for e in mine["log"]] and copied.org == "org-recorded"
+    assert theirs["title"] == "Again" and theirs["session_id"] != watched["session_id"] and copied.org == "org-recorded"
     with pytest.raises(SystemExit):  # one that is still going cannot be recorded
         with db.SessionLocal() as s:  # held by this server, so no other picks it up and runs it
             going = db.Session(prompt="Stack them.", worker=loop.WORKER, heartbeat_at=db._now())
