@@ -141,9 +141,9 @@ _mesh_lock = threading.Lock()
 @lru_cache(maxsize=256)
 def _scene_view(org: str | None, scene_id: int) -> tuple[dict, bytes, bytes]:  # org is in the key: another org's scene id is not found
     world = _world(scene_id)
-    meshes = viewer.mesh_bytes(world.model)
-    geometry = {**viewer.geometry(world.model), "things": [t.name for t in world.scene.things]}
-    name = hashlib.sha256(meshes + json.dumps(geometry["meshes"]).encode()).hexdigest()[:24]
+    layout, meshes = viewer.shaded_meshes(world.model)
+    geometry = {**viewer.geometry(world.model), **layout, "things": [t.name for t in world.scene.things]}
+    name = hashlib.sha256(meshes + json.dumps(layout).encode()).hexdigest()[:24]
     return {**geometry, "mesh_file": name}, viewer.pose_of(world), meshes
 
 

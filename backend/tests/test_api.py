@@ -37,7 +37,10 @@ def test_each_scene_serves_its_own_geometry(client):
     geometry = client.get(f"/api/scenes/{scenes[0]['id']}/geometry").json()
     assert "pen" in geometry["bodies"] and any(g["type"] == "mesh" for g in geometry["geoms"])
     meshes = client.get(f"/api/scenes/{scenes[0]['id']}/meshes").content
-    assert len(meshes) == geometry["n_verts"] * 12 + geometry["n_faces"] * 12
+    n = geometry["n_verts"]
+    assert len(meshes) == n * 12 + -(-n * 3 // 4) * 4 + geometry["n_faces"] * 12  # positions, normals, faces
+    normals = np.frombuffer(meshes, np.int8, n * 3, n * 12).reshape(-1, 3) / 127
+    assert np.allclose(np.linalg.norm(normals, axis=1), 1, atol=0.02)  # drawn as given: the browser works none out
     assert len(client.get(f"/api/scenes/{scenes[0]['id']}/pose").content) == geometry["n_bodies"] * 28
 
 
