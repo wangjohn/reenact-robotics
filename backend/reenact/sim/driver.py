@@ -37,8 +37,9 @@ RELEASE_GAP = 0.003  # a placed thing is let go this far above the surface
 CLEARANCE = 0.06  # travel at least this far above where the move ends
 INK_GAP = 0.0025  # a marker's tip this close to a sheet leaves ink
 STAND_TILT = -90.0  # tilted this way, the UR5e's wrist sits above the tool, not between it and the table
+PLAN_BUDGET = 40  # most straight lines and swings tried while planning one series of moves
 SWING_SPEED = 1.5  # radians a second: the fastest joint, swinging to another arm pose
-REHEARSE_MARGIN = 0.003  # meters: how near a rehearsed arm may come to something before it counts as touching
+REHEARSE_MARGIN = 0.001  # meters: how near a rehearsed arm may come to something before it counts as touching
 FINGER_REACH = 0.012  # half the width of a fingertip pad: how close to a thing's end a grasp can be
 
 
@@ -70,6 +71,7 @@ class Driver:
         self.world = world
         self._ik_data = mujoco.MjData(world.model)
         self._q = world.data.qpos[:6].copy()  # last commanded arm joints
+        self._rest = self._q.copy()  # the arm's pose at the start: elbow up, out of the way
         self.yaw = 0.0  # gripper rotation about the vertical, degrees
         self.tilt = 0.0  # gripper tilt about its finger axis, degrees; 0 points straight down
         fingers = [world.model.geom(f"gripper/{f}").id for f in ("finger_left", "finger_right")]
@@ -171,56 +173,67 @@ class Driver:
 
     def plan(self, moves) -> list[tuple[np.ndarray, list]]:
         """Work out a series of moves on the arm alone, without moving anything, and check them against everything
-        where it is now. Each move is (target, yaw, tilt), None keeping the yaw or tilt: a straight line of the tool
-        point, with an optional speed after. Where a straight line cannot be made (out of reach, or the arm would touch the table, a thing other
-        than the one held, or itself), the arm may instead swing its joints to another way of holding the tool
-        at the target, if that swing is clear. Returns each move's target and its frames, for follow(); raises
-        DriverError("unreachable") naming the first problem if a move cannot be made either way."""
+        where it is now. Each move is (target, yaw, tilt), None keeping the yaw or tilt, and an optional speed: a
+        straight line of the tool point. Where a straight line cannot be made (out of reach, or the arm or what it
+        holds would touch the table, another thing or the arm), or where it leaves the arm posed so that a later
+        move cannot be made, the arm may instead swing its joints to another pose holding the tool the same way
+        at that move's target. Returns each move's target and its frames, for follow(); raises
+        DriverError("unreachable") naming the first problem if no way through is found."""
         m = self.world.model
         robot = {b for b in range(m.nbody) if m.body(b).name.startswith("robot/") and m.body(b).name != "robot/base"}
         # The arm sags and lags a little behind its commands, so count a near miss as a touch.
         margins = m.geom_margin.copy()
         m.geom_margin[np.isin(m.geom_bodyid, list(robot))] = REHEARSE_MARGIN
         try:
-            return self._plan(moves, robot)
+            # What it touches already (a thing just let go of, the one beside what it just picked) it may move away from.
+            touching = self._touching(self._q, robot)
+            budget = [PLAN_BUDGET]
+            return self._plan(list(moves), 0, (self.position, self.yaw, self.tilt, self._q), robot, touching, budget)
         finally:
             m.geom_margin[:] = margins
 
-    def _plan(self, moves, robot) -> list[tuple[np.ndarray, list]]:
-        pos, yaw, tilt, q = self.position, self.yaw, self.tilt, self._q
-        segments = []
-        for target, want_yaw, want_tilt, *rest in moves:
-            speed = rest[0] if rest else REFERENCE["limits"]["max_speed_m_s"]
-            target = np.asarray(target, dtype=float)
-            want_tilt = tilt if want_tilt is None else float(want_tilt)
+    def _plan(self, moves, i, state, robot, touching, budget) -> list[tuple[np.ndarray, list]]:
+        if i == len(moves):
+            return []
+        pos, yaw, tilt, q = state
+        target, want_yaw, want_tilt, *rest = moves[i]
+        speed = rest[0] if rest else REFERENCE["limits"]["max_speed_m_s"]
+        target = np.asarray(target, dtype=float)
+        want_tilt = tilt if want_tilt is None else float(want_tilt)
+        allowed = touching if i == 0 else set()
+        problem = None
+        try:
+            straight = list(self._path(pos, yaw, tilt, q, target, want_yaw, want_tilt, speed))
+            problem = next(filter(None, (self._touches(f[2], robot, allowed) for f in straight)), None)
+        except DriverError as error:
+            straight, problem = [], str(error)
+        options = iter([straight]) if not problem else iter(())
+        end_yaw = straight[-1][0] if straight else (yaw if want_yaw is None else want_yaw)
+        options = itertools.chain(options, self._swings(q, yaw, tilt, target, end_yaw, want_tilt, robot, allowed))
+        for frames in options:
+            budget[0] -= 1
             try:
-                frames = list(self._path(pos, yaw, tilt, q, target, want_yaw, want_tilt, speed))
-                problem = next(filter(None, (self._touches(f[2], robot) for f in frames)), None)
+                return [(target, frames), *self._plan(moves, i + 1, (target, *frames[-1]), robot, touching, budget)]
             except DriverError as error:
-                frames, problem = [], str(error)[0].lower() + str(error)[1:]
-            if problem:
-                end_yaw = yaw if want_yaw is None else want_yaw
-                frames = self._swing(q, yaw, tilt, target, end_yaw, want_tilt, robot)
-                if frames is None:
-                    raise DriverError("unreachable", problem)
-            segments.append((target, frames))
-            pos, (yaw, tilt, q) = target, frames[-1] if frames else (yaw, tilt, q)
-        return segments
+                problem = problem or str(error)
+            if budget[0] <= 0:
+                break
+        raise DriverError("unreachable", problem or "No clear way for the arm was found")
 
-    def _swing(self, q, yaw, tilt, target, end_yaw, end_tilt, robot) -> list | None:
-        """Frames that swing the joints from q to another arm pose holding the tool at the target, turned and
-        tilted so, without touching anything on the way; None if no such pose is found. Other poses are found by
-        starting the solver from the wrist joints turned each other way they can be, and unwound."""
+    def _swings(self, q, yaw, tilt, target, end_yaw, end_tilt, robot, allowed):
+        """Frames that swing the joints from q to other arm poses holding the tool at the target, turned and tilted
+        so, without touching anything on the way, nearest first. Other poses are found by starting the solver from
+        the wrist joints turned each other way they can be, unwound, and from the arm's starting pose."""
         seeds = []
         unwound = q.copy()
         unwound[3:] = (unwound[3:] + math.pi) % (2 * math.pi) - math.pi
-        for base, d3, sign4, d5 in itertools.product((q, unwound), (0, math.pi, -math.pi), (1, -1), (0, math.pi, -math.pi)):
+        for base, d3, sign4, d5 in itertools.product((q, unwound, self._rest), (0, math.pi, -math.pi), (1, -1), (0, math.pi, -math.pi)):
             seed = base.copy()
             seed[3] += d3
             seed[4] *= sign4
             seed[5] += d5
             seeds.append(seed)
-        options = []
+        options = [q]  # the current pose is not a swing
         for seed in seeds:
             try:
                 end = self._solve(target, end_yaw, end_tilt, seed)
@@ -228,16 +241,28 @@ class Driver:
                 continue
             if not any(np.abs(end - other).max() < 0.05 for other in options):
                 options.append(end)
-        for end in sorted(options, key=lambda e: np.abs(e - q).max()):
+        for end in sorted(options[1:], key=lambda e: np.abs(e - q).max()):
             steps = max(1, math.ceil(np.abs(end - q).max() / (SWING_SPEED / FPS)))
             frames = [(yaw + (end_yaw - yaw) * i / steps, tilt + (end_tilt - tilt) * i / steps, q + (end - q) * i / steps)
                       for i in range(1, steps + 1)]
-            if not any(self._touches(f[2], robot) for f in frames):
-                return frames
-        return None
+            if not any(self._touches(f[2], robot, allowed) for f in frames):
+                yield frames
 
-    def _touches(self, q, robot) -> str | None:
-        """What the arm would touch with its joints at q, as a phrase, or None."""
+    def _touching(self, q, robot) -> set[str]:
+        """The things the arm or what it holds touches with its joints at q."""
+        found = set()
+        while (touch := self._touch(q, robot, found)) and touch[0] != "itself":
+            found.add(touch[0])
+        return found
+
+    def _touches(self, q, robot, allowed=frozenset()) -> str | None:
+        """What the arm or what it holds would touch with its joints at q, as a sentence, or None. Things named in
+        allowed (the table is "world") are left out."""
+        touch = self._touch(q, robot, allowed)
+        return touch and touch[1]
+
+    def _touch(self, q, robot, allowed) -> tuple[str, str] | None:
+        """The name of the first thing touched ("world" for the table, "itself" for the arm), and a sentence."""
         w = self.world
         m, d = w.model, self._ik_data
         d.qpos[:] = w.data.qpos
@@ -257,11 +282,11 @@ class Driver:
             if c.dist >= REHEARSE_MARGIN or not carrying or {a, b} <= robot | {held} and held in (a, b):
                 continue
             if a in robot and b in robot:
-                return "it would touch itself"
-            mover = "it" if carrying & robot else f"{w.held}"
+                return "itself", "The arm would touch itself"
+            mover = "The arm" if carrying & robot else w.held
             other = m.body(b if a in carrying else a).name
-            if other == "world" or w.scene.thing(other):
-                return f"{mover} would touch {'the table' if other == 'world' else other}"
+            if other not in allowed and (other == "world" or w.scene.thing(other)):
+                return other, f"{mover} would touch {'the table' if other == 'world' else other}"
         return None
 
     def follow(self, segments) -> None:
@@ -338,14 +363,17 @@ class Driver:
         raise DriverError("no_contact", f"Touched nothing within {max_distance} m")
 
     def travel_to(self, target, yaw: float | None = None, tilt: float | None = 0.0) -> None:
-        """Lift, travel at a safe height (turning and tilting on the way), then descend."""
+        """Lift, travel at a safe height, turn and tilt over the target, then descend: planned and checked first
+        (see plan), so the arm swings to another pose if it must rather than hitting something on the way."""
         target = np.asarray(target, dtype=float)
         here = self.position
+        height = max(TRAVEL_HEIGHT, target[2] + CLEARANCE)  # over a tall stack, travel higher
+        moves = []
         if np.linalg.norm(here[:2] - target[:2]) > 1e-4:
-            height = max(TRAVEL_HEIGHT, target[2] + CLEARANCE)  # over a tall stack, travel higher
-            self.move_to([here[0], here[1], height])
-            self.move_to([target[0], target[1], height], yaw, tilt=tilt)
-        self.move_to(target, yaw, tilt=tilt)
+            moves = [([here[0], here[1], height], None, None), ([target[0], target[1], height], None, None)]
+        # Turn and tilt high over the spot: a long move while tilting can swing the elbow into the wrist.
+        moves += [([target[0], target[1], max(height, here[2])], yaw, tilt), (target, None, None)]
+        self.follow(self.plan(moves))
 
     # --- routines built from the motions above ------------------------------------
 
@@ -415,7 +443,7 @@ class Driver:
                 return self.plan(moves(self.yaw + (yaw - self.yaw + 180) % 360 - 180))
             except DriverError as error:
                 problem = problem or str(error)
-        raise DriverError("unreachable", f"The arm cannot stand it up there: {problem}")
+        raise DriverError("unreachable", f"The arm cannot stand it up there. {problem}")
 
     def place(self, xy, yaw: float | None = None, *, drop_from: float | None = None, stand: bool = False) -> None:
         """Set the held thing down at a point, on whatever surface is there, optionally turned to face a direction
