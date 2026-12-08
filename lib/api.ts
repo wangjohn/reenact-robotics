@@ -128,6 +128,8 @@ export type SceneGeometry = {
   meshes: { vert_start: number; vert_count: number; face_start: number; face_count: number }[];
   n_verts: number;
   n_faces: number;
+  /** The name the meshes are fetched by. Scenes with the same meshes share it, so the browser downloads them once. */
+  mesh_file: string;
 };
 
 export type StressScore = Score & { perfect_runs: number };
@@ -171,6 +173,7 @@ export const api = {
   moveThing: (id: number, thing: string, pos: [number, number]) => post<Scene>(`/scenes/${id}/move`, { thing, pos }),
   geometry: (id: number) => json<SceneGeometry>(`/scenes/${id}/geometry`),
   meshes: (id: number) => request(`/scenes/${id}/meshes`).then((r) => r.arrayBuffer()),
+  meshFile: (name: string) => request(`/meshes/${name}`).then((r) => r.arrayBuffer()),
   scenePose: (id: number) => floats(`/scenes/${id}/pose`),
   skills: () => json<Skill[]>("/skills"),
   skill: (id: number) => json<Skill>(`/skills/${id}`),

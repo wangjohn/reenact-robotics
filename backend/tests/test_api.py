@@ -41,6 +41,16 @@ def test_each_scene_serves_its_own_geometry(client):
     assert len(client.get(f"/api/scenes/{scenes[0]['id']}/pose").content) == geometry["n_bodies"] * 28
 
 
+def test_scenes_share_one_mesh_file_a_browser_keeps(client):
+    scenes = client.get("/api/scenes").json()
+    names = {client.get(f"/api/scenes/{s['id']}/geometry").json()["mesh_file"] for s in scenes[:3]}
+    assert len(names) == 1  # same arm and props everywhere, so one download serves every scene
+    response = client.get(f"/api/meshes/{names.pop()}")
+    assert response.content == client.get(f"/api/scenes/{scenes[0]['id']}/meshes").content
+    assert "immutable" in response.headers["cache-control"]
+    assert client.get("/api/meshes/nothing-by-this-name").status_code == 404
+
+
 def test_a_run_is_saved_and_can_be_replayed_and_rerun(client):
     skill = skill_named(client, "stack-blocks")
     assert not skill["approved"]
