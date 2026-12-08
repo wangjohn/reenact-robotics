@@ -94,7 +94,7 @@ def test_dominoes_laid_down_by_hand_are_not_knocked_over_by_a_push():
         step.pop("stand", None)
     graded = evals.grade(import_files("---\nname: f\ndescription: F.\n---\nF.", flat["program"], case["goals"]), scene,
                          case["goals"], one_push=True)
-    assert graded["met"] == len(case["goals"]) and not graded["ok"] and "push once" in graded["why"]
+    assert graded["met"] == len(case["goals"]) and not graded["ok"] and "never all stood" in graded["why"]
 
 
 def test_a_flat_block_cannot_take_a_standing_place_in_the_tower():

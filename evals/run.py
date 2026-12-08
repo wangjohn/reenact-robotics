@@ -42,9 +42,9 @@ def grade(skill, scene, goals: list[dict], interchangeable: bool = False, one_pu
     ("after") included. Goals that name a thing the scene lacks count as missed (the executor's own check would
     skip them). `"stand": false` means the thing must lie down. With `interchangeable`, any of the things the
     goals name may fill each place, each at most once: identical blocks make one tower. With `anywhere` too, the
-    places on the table may all move together, for a layout whose spot nothing in the video marks. `one_push`: the skill
-    pushes once, with every goal's thing standing when it does, and picks nothing after, so the things fell
-    from that push and were not laid down."""
+    places on the table may all move together, for a layout whose spot nothing in the video marks. `one_push`:
+    every goal's thing stood at some point, and after that none was held again and there was at most one push
+    step, so they fell together and were not laid down by hand."""
     from reenact.runtime.executor import check_goals, goal_met, run_skill, validate_skill
     from reenact.runtime.skill import Goal
     from reenact.sim.world import World
@@ -57,13 +57,12 @@ def grade(skill, scene, goals: list[dict], interchangeable: bool = False, one_pu
         return {"ok": False, "own_ok": False, "met": 0, "total": len(goals), "why": "; ".join(problems)}
     world = World(scene)
     names = {thing.name for thing in scene.things}
-    picks, pushes = [0], []  # how many picks so far; for each push, the picks before it and whether all stood
+    things = {g["object"] for g in goals}
+    after = []  # after each finished step: whether every goal's thing stood, what was held, and the step's op
 
     def watch(event: dict) -> None:
-        if event["type"] == "step_ok" and event["op"] == "pick":
-            picks[0] += 1
-        if event["type"] == "step_start" and event["op"] == "push" and event["attempt"] == 1:
-            pushes.append((picks[0], all(n in names and world.standing(n) for n in {g["object"] for g in goals})))
+        if event["type"] == "step_ok":
+            after.append((all(n in names and world.standing(n) for n in things), world.held, event["op"]))
 
     result = run_skill(graded, world, verification=True, seed=SEED, on_event=watch)
     own = check_goals(skill, world)  # the skill's own goals at the end, for false passes (their order is not checked)
@@ -105,9 +104,13 @@ def grade(skill, scene, goals: list[dict], interchangeable: bool = False, one_pu
     else:
         met = sum(r["met"] and not lying_wrong(r, r["object"]) for r in result.goals)
     why = [result.reason or "", f"{met} of {len(goals)} reference goals met" if met < len(goals) else ""] + [f"{r['object']} before {', '.join(r['out_of_order'])}" for r in result.goals if "out_of_order" in r]
-    pushed_right = len(pushes) == 1 and pushes[0][1] and pushes[0][0] == picks[0]
+    # Low-level steps can push too, so this asks what happened, not which op did it: everything stood at some
+    # point, and after that none of them was held again and there was at most one push step.
+    stood = max((i for i, (all_up, _, _) in enumerate(after) if all_up), default=None)
+    later = after[stood + 1:] if stood is not None else []
+    pushed_right = stood is not None and not any(held in things for _, held, _ in later) and sum(op == "push" for *_, op in later) <= 1
     if one_push and not pushed_right:
-        why.append(f"{len(pushes)} pushes; it must push once, with everything standing, and pick nothing after")
+        why.append("they never all stood" if stood is None else "after they all stood, one was held again or pushed more than once")
     return {"ok": met == len(goals) and (pushed_right or not one_push), "own_ok": bool(own) and all(g["met"] for g in own),
             "met": met, "total": len(goals), "why": "; ".join(filter(None, why))}
 
