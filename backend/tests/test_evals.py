@@ -72,7 +72,7 @@ def test_identical_blocks_may_fill_the_tower_in_any_order():
 def test_the_hand_written_example_passes_its_phone_case(name):
     case = evals.load_case(name)
     skill, scene = example(name)
-    graded = evals.grade(skill, scene, case["goals"], case.get("interchangeable", False), case.get("order"), case.get("one_push", False))
+    graded = evals.grade(skill, scene, case["goals"], case.get("interchangeable", False), case.get("one_push", False))
     assert graded["ok"], graded
 
 
@@ -82,8 +82,8 @@ def test_blue_before_pink_breaks_the_order():
     blue_first = program_of("pink-then-blue")
     blue_first["program"]["steps"].reverse()
     graded = evals.grade(import_files("---\nname: b\ndescription: B.\n---\nB.", blue_first["program"], case["goals"]), scene,
-                         case["goals"], order=case["order"])
-    assert graded["met"] == len(case["goals"]) and not graded["ok"] and "out of order" in graded["why"]
+                         case["goals"])
+    assert graded["met"] == len(case["goals"]) - 2 and not graded["ok"] and "blue_1 before pink_1, pink_2" in graded["why"]
 
 
 def test_dominoes_laid_down_by_hand_are_not_knocked_over_by_a_push():

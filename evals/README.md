@@ -41,7 +41,7 @@ One folder per case in `cases/`, with `case.json`:
 - `must_ask`: true or false when it matters whether Reenact asks.
 - `goals`: the reference goals, for cases graded by code, in the skill goal format; `"stand": false` means the
   thing must lie flat. `interchangeable: true` when identical things may swap places (the Jenga blocks).
-  `order`: groups of things that must be picked group by group (all pink, then all blue). `one_push: true`:
+  A goal's `after` checks order (all pink in before any blue). `one_push: true`:
   the things fell from one push while standing, not laid down by hand. `rule_check`: a file with a second
   scene and its goals.
 - `video`: the clip, relative to the case folder, when it lives elsewhere (John's clips are in

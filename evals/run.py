@@ -37,42 +37,46 @@ def load_case(name: str) -> dict:
 # --- grading: plain code, no model ----------------------------------------------------
 
 
-def grade(skill, scene, goals: list[dict], interchangeable: bool = False, order: list[list[str]] | None = None,
-          one_push: bool = False) -> dict:
-    """Run a skill on a scene and check the reference goals afterwards, with the executor's own test for each
-    goal. Goals that name a thing the scene lacks count as missed (the executor's own check would skip them).
-    `"stand": false` means the thing must lie down. With `interchangeable`, any of the things the goals name
-    may fill each place, each at most once: identical blocks make one tower. `order` lists groups of things
-    that must be picked group by group. `one_push`: the skill pushes once, with every goal's thing standing
-    when it does, and picks nothing after, so the things fell from that push and were not laid down."""
-    from reenact.runtime.executor import goal_met, run_skill, validate_skill
+def grade(skill, scene, goals: list[dict], interchangeable: bool = False, one_push: bool = False) -> dict:
+    """Run a skill on a scene with the reference goals in place of its own, so the executor checks them, order
+    ("after") included. Goals that name a thing the scene lacks count as missed (the executor's own check would
+    skip them). `"stand": false` means the thing must lie down. With `interchangeable`, any of the things the
+    goals name may fill each place, each at most once: identical blocks make one tower. `one_push`: the skill
+    pushes once, with every goal's thing standing when it does, and picks nothing after, so the things fell
+    from that push and were not laid down."""
+    from reenact.runtime.executor import check_goals, goal_met, run_skill, validate_skill
     from reenact.runtime.skill import Goal
     from reenact.sim.world import World
 
-    # Check the program against the scene, with the reference goals in place of the skill's own: on a
-    # second table the skill's goals name things that are not there, and that alone is no failure.
-    problems = validate_skill(skill.model_copy(update={"goals": [Goal(**g) for g in goals]}), scene)
+    # Validate against the reference goals too: on a second table the skill's own goals name things that are
+    # not there, and that alone is no failure.
+    graded = skill.model_copy(update={"goals": [Goal(**g) for g in goals]})
+    problems = validate_skill(graded, scene)
     if problems:
         return {"ok": False, "own_ok": False, "met": 0, "total": len(goals), "why": "; ".join(problems)}
     world = World(scene)
     names = {thing.name for thing in scene.things}
-    picks, pushes = [], []  # what was picked, in order; for each push, whether every goal's thing stood as it began
+    picks, pushes = [0], []  # how many picks so far; for each push, the picks before it and whether all stood
 
     def watch(event: dict) -> None:
         if event["type"] == "step_ok" and event["op"] == "pick":
-            picks.append(event["detail"])
+            picks[0] += 1
         if event["type"] == "step_start" and event["op"] == "push" and event["attempt"] == 1:
-            pushes.append((len(picks), all(n in names and world.standing(n) for n in {g["object"] for g in goals})))
+            pushes.append((picks[0], all(n in names and world.standing(n) for n in {g["object"] for g in goals})))
 
-    result = run_skill(skill, world, verification=True, seed=SEED, on_event=watch)
-    own = result.goals  # the skill's own goals, checked by the executor
+    result = run_skill(graded, world, verification=True, seed=SEED, on_event=watch)
+    own = check_goals(skill, world)  # the skill's own goals at the end, for false passes (their order is not checked)
 
-    def holds(goal: dict, name: str) -> bool:
-        if name not in names or goal.get("on", "table").partition(".")[0] not in names | {"table"}:
-            return False
-        return goal_met(Goal(**{**goal, "object": name}), world) and not (goal.get("stand") is False and world.standing(name))
+    def lying_wrong(goal: dict, name: str) -> bool:
+        return goal.get("stand") is False and world.standing(name)
 
     if interchangeable:  # match goals to things one to one, so a thing that could fill two places fills the right one
+
+        def holds(goal: dict, name: str) -> bool:
+            if name not in names or goal.get("on", "table").partition(".")[0] not in names | {"table"}:
+                return False
+            return goal_met(Goal(**{**goal, "object": name}), world) and not lying_wrong(goal, name)
+
         options = [[name for name in dict.fromkeys(g["object"] for g in goals) if holds(goal, name)] for goal in goals]
         filled: dict[str, int] = {}
 
@@ -87,17 +91,13 @@ def grade(skill, scene, goals: list[dict], interchangeable: bool = False, order:
 
         met = sum(fill(i, set()) for i in range(len(goals)))
     else:
-        met = sum(holds(goal, goal["object"]) for goal in goals)
-    broken = []  # rules besides the goals that the run broke
-    if order:
-        rank = {name: i for i, group in enumerate(order) for name in group}
-        ranks = [rank[name] for name in picks if name in rank]
-        if ranks != sorted(ranks):
-            broken.append(f"picked out of order: {', '.join(n for n in picks if n in rank)}")
-    if one_push and not (len(pushes) == 1 and pushes[0][1] and pushes[0][0] == len(picks)):
-        broken.append(f"{len(pushes)} pushes; it must push once, with everything standing, and pick nothing after")
-    return {"ok": met == len(goals) and not broken, "own_ok": bool(own) and all(g["met"] for g in own), "met": met,
-            "total": len(goals), "why": "; ".join(filter(None, [result.reason, *broken]))}
+        met = sum(r["met"] and not lying_wrong(r, r["object"]) for r in result.goals)
+    why = [result.reason or ""] + [f"{r['object']} before {', '.join(r['out_of_order'])}" for r in result.goals if "out_of_order" in r]
+    pushed_right = len(pushes) == 1 and pushes[0][1] and pushes[0][0] == picks[0]
+    if one_push and not pushed_right:
+        why.append(f"{len(pushes)} pushes; it must push once, with everything standing, and pick nothing after")
+    return {"ok": met == len(goals) and (pushed_right or not one_push), "own_ok": bool(own) and all(g["met"] for g in own),
+            "met": met, "total": len(goals), "why": "; ".join(filter(None, why))}
 
 
 # --- one session ------------------------------------------------------------------------
@@ -189,7 +189,7 @@ def score(case: dict, run: dict) -> dict:
         with db.SessionLocal() as s:
             row = s.get(db.Skill, run["skill_id"])
             skill, scene = service.skill_input(row), service.scene_spec(row.scene_id)
-        result = grade(skill, scene, case["goals"], case.get("interchangeable", False), case.get("order"), case.get("one_push", False))
+        result = grade(skill, scene, case["goals"], case.get("interchangeable", False), case.get("one_push", False))
         graded.update(ok=result["ok"], false_pass=result["own_ok"] and not result["ok"], reference=result)
         if "rule_check" in case:  # the same skill on a second table with another count and mix of colors
             from reenact.sim.scene import SceneSpec
