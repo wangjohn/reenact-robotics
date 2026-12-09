@@ -41,21 +41,9 @@ and check their own result. Where those do not fit, it drops down to the steps t
 branches cover "every block" and "if it is pink".
 [skill_format.md](backend/reenact/runtime/skill_format.md) is the whole format.
 
-### What approving does
-
-Until a person approves a skill, it may only run as a test. Approval marks that version as reviewed, and
-any change makes a new version that needs approval again.
-
-An approved skill runs without a model: the executor walks the program, the driver moves the arm, and the
-goals are checked from the simulator. If a step fails and its retries run out, Reenact asks Claude to
-choose one of three recoveries, guided by the skill's "If something goes wrong" section:
-
-- pick it up again and retry
-- put it back and skip it
-- stop and call a person
-
-Claude cannot move the arm or change the program. If Claude cannot be reached, a fixed rule chooses
-instead, and it usually stops.
+An approved skill runs without a model. If a step fails and its retries run out, Reenact asks Claude to
+choose a recovery from a fixed list: retry, put it back and skip it, or stop and call a person. Claude
+cannot move the arm or change the program.
 
 ## Quick start
 
@@ -71,9 +59,9 @@ make dev                              # http://localhost:3000
 and starts the backend (port 8000) and the frontend together. Create an account on the sign-in page; the
 confirmation code is printed in the terminal.
 
-Without an API key you can still run, shuffle and stress-test the nine example skills, and play back four
-recorded teaching sessions made from real phone clips (a block tower, pink then blue into a bin, dominoes,
-a smiley face). With one, teach from those same clips or your own.
+Four examples come with it, each taught from a real phone clip: a block tower, pink then blue into a bin,
+dominoes, and a smiley face. Without an API key you can play back how each was taught, then run, shuffle
+and stress-test the skill. With one, teach from those same clips or your own.
 
 Run `make check` before a pull request. It runs the same lint, tests, type check and build as CI.
 [docs/development.md](docs/development.md) covers settings, migrations and recordings.

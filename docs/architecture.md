@@ -25,7 +25,7 @@ backend/tests/  backend tests
 app/, components/, lib/   Home, Skills and the three teaching screens; the 3D viewer; the API client
 tests/          frontend tests
 public/look/    room photo and textures (CC0, from Poly Haven)
-examples/<name>/          nine example skills, each with its scene.json. Loaded for each organization
+examples/<name>/          example skills, each with its scene.json. Loaded for each organization
                           on its first visit
 examples/videos/          example videos to teach from, listed in videos.json
 examples/recordings/      finished teaching sessions to play back
@@ -51,7 +51,7 @@ that token against the public keys at `/api/auth/jwks` on every route except `/a
 
 Every scene, skill, run and teaching session belongs to the organization that made it, and another
 organization gets "not found" for it (`db.current_org`, checked in `service.get`). Each organization
-gets its own copy of the nine examples on its first visit, and of each recorded session.
+gets its own copy of the examples on its first visit, and of each recorded session.
 
 ## Examples and recordings
 
