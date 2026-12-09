@@ -154,15 +154,24 @@ def teach(client, case: dict) -> dict:
     from reenact import db
     from reenact.agent.loop import TOOL_LABELS
 
-    scenes: dict[str, int] = {}
-    for scene in client.get("/api/scenes").json():  # oldest first: the examples, before any scene Reenact built and named the same
-        scenes.setdefault(scene["name"], scene["id"])
+    client.get("/api/scenes")  # the organization's first visit, before anything is added to it
+
+    def example_scene(title: str) -> int:
+        """A hand-written example's scene, with its skill, added for this case. The app itself only ships recorded sessions."""
+        from reenact import service
+        from reenact.runtime.reference import example
+
+        skill, scene = example(title.lower().replace(" ", "-"))
+        row = service.save_scene(scene, title)
+        service.save_skill(skill, row.id, evidence=service.HAND_WRITTEN)
+        return row.id
+
     form: dict = {"prompt": case.get("prompt", "")}
     if "scene" in case:  # the teacher picked an example scene instead of having one built from the video
-        form["scene_id"] = scenes[case["scene"]]
+        form["scene_id"] = example_scene(case["scene"])
     if "correct" in case:  # reopen an example's skill with a change from review
         with db.SessionLocal() as s:
-            form["skill_id"] = s.scalar(select(func.min(db.Skill.id)).where(db.Skill.scene_id == scenes[case["correct"]["scene"]]))
+            form["skill_id"] = s.scalar(select(func.min(db.Skill.id)).where(db.Skill.scene_id == example_scene(case["correct"]["scene"])))
         form["correction"] = case["correct"]["correction"]
     video = video_for(case)
     files = {"video": (video.name, video.read_bytes(), "video/mp4")} if video else {}
