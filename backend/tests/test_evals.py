@@ -72,7 +72,8 @@ def test_identical_blocks_may_fill_the_tower_in_any_order():
 def test_the_hand_written_example_passes_its_phone_case(name):
     case = evals.load_case(name)
     skill, scene = example(name)
-    graded = evals.grade(skill, scene, case["goals"], case.get("interchangeable", False), case.get("one_push", False), case.get("anywhere", False))
+    graded = evals.grade(skill, scene, case["goals"], case.get("interchangeable", False), case.get("one_push", False), case.get("anywhere", False),
+                         case.get("tolerance"))
     assert graded["ok"], graded
 
 
@@ -119,6 +120,24 @@ def test_a_tower_built_elsewhere_passes_only_when_the_case_lets_it_move():
     assert not evals.grade(tower, scene, case["goals"], interchangeable=True)["ok"]
     graded = evals.grade(tower, scene, case["goals"], interchangeable=True, anywhere=True)
     assert graded["ok"], graded
+
+
+def test_the_phone_tower_allows_a_few_cm_but_not_touching_legs():
+    case = evals.load_case("block-tower")
+    scene = example("block-tower")[1]
+
+    def spread_legs(by: float):
+        program = program_of("block-tower")
+        for step in program["program"]["steps"]:
+            if step["op"] == "place" and step["on"] == "table" and step["offset"][0] != 0.12:
+                step["offset"] = [0.12 + (by if step["offset"][0] > 0.12 else -by), step["offset"][1]]
+        return import_files("---\nname: s\ndescription: S.\n---\nS.", program["program"], case["goals"])
+
+    def grade(skill):
+        return evals.grade(skill, scene, case["goals"], True, False, True, case["tolerance"])
+
+    assert grade(spread_legs(0.03))["ok"]  # legs 6 cm apart where the clip shows 5
+    assert not grade(spread_legs(0.0))["ok"]  # legs on top of each other
 
 
 def test_a_case_is_taught_answered_graded_and_scored(client, claude, monkeypatch, tmp_path):

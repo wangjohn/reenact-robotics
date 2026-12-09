@@ -37,14 +37,19 @@ def load_case(name: str) -> dict:
 # --- grading: plain code, no model ----------------------------------------------------
 
 
-def grade(skill, scene, goals: list[dict], interchangeable: bool = False, one_push: bool = False, anywhere: bool = False) -> dict:
+def grade(skill, scene, goals: list[dict], interchangeable: bool = False, one_push: bool = False, anywhere: bool = False,
+          tolerance: float | None = None) -> dict:
     """Run a skill on a scene with the reference goals in place of its own, so the executor checks them, order
     ("after") included. Goals that name a thing the scene lacks count as missed (the executor's own check would
     skip them). `"stand": false` means the thing must lie down. With `interchangeable`, any of the things the
     goals name may fill each place, each at most once: identical blocks make one tower. With `anywhere` too, the
-    places on the table may all move together, for a layout whose spot nothing in the video marks. `one_push`:
+    places on the table may all move together, for a layout whose spot nothing in the video marks, and
+    `tolerance` (meters) replaces the executor's 1 cm for points of the table, since a phone video cannot show
+    spacing that closely. `one_push`:
     every goal's thing stood at some point, and after that none was held again and there was at most one push
     step, so they fell together and were not laid down by hand."""
+    import numpy as np
+
     from reenact.runtime.executor import check_goals, goal_met, run_skill, validate_skill
     from reenact.runtime.skill import Goal
     from reenact.sim.world import World
@@ -76,6 +81,9 @@ def grade(skill, scene, goals: list[dict], interchangeable: bool = False, one_pu
         def holds(goal: dict, name: str) -> bool:
             if name not in names or goal.get("on", "table").partition(".")[0] not in names | {"table"}:
                 return False
+            if tolerance and goal.get("on") == "table":  # a looser spot; standing or lying still exactly as asked
+                near = np.linalg.norm(world.position(name)[:2] - np.asarray(goal["offset"])) <= tolerance
+                return bool(near) and (not goal.get("stand") or world.standing(name)) and not lying_wrong(goal, name)
             return goal_met(Goal(**{**goal, "object": name}), world) and not lying_wrong(goal, name)
 
         def matched(goals: list[dict]) -> int:
@@ -204,7 +212,8 @@ def score(case: dict, run: dict) -> dict:
         with db.SessionLocal() as s:
             row = s.get(db.Skill, run["skill_id"])
             skill, scene = service.skill_input(row), service.scene_spec(row.scene_id)
-        result = grade(skill, scene, case["goals"], case.get("interchangeable", False), case.get("one_push", False), case.get("anywhere", False))
+        result = grade(skill, scene, case["goals"], case.get("interchangeable", False), case.get("one_push", False), case.get("anywhere", False),
+                       case.get("tolerance"))
         graded.update(ok=result["ok"], false_pass=result["own_ok"] and not result["ok"], reference=result)
         if "rule_check" in case:  # the same skill on a second table with another count and mix of colors
             from reenact.sim.scene import SceneSpec
