@@ -113,7 +113,8 @@ export type OnMove = (move: Move) => Promise<boolean>;
 
 /**
  * Moves each body to the pose in `poses` (7 floats per body: position, then quaternion w x y z).
- * With `onMove`, a thing can be dragged across the table, onto another thing or into a bin. It stays where it was dropped until the scene changes.
+ * With `onMove`, a thing can be dragged across the table, onto another thing or into a bin.
+ * It stays where it was dropped until new poses come in (the moved scene's rest pose, or a run), so it never jumps back while the page saves the move.
  */
 function Bodies({ loaded, poses, onMove }: { loaded: Loaded; poses: RefObject<Float32Array | null>; onMove?: OnMove }) {
   const groups = useRef<(THREE.Group | null)[]>([]);
@@ -124,13 +125,11 @@ function Bodies({ loaded, poses, onMove }: { loaded: Loaded; poses: RefObject<Fl
   }, [loaded]);
   const things = useMemo(() => new Set(loaded.scene.things ?? []), [loaded]);
   const moved = useRef(new Map<number, [number, number]>()); // body: where it was dropped, on the table
+  const dropped = useRef<Float32Array | null>(null); // the poses the drops were made over: new poses replace them
   const drag = useRef<{ body: number; i: number; plane: THREE.Plane; offset: THREE.Vector3; from: [number, number] } | null>(null);
   const controls = useThree((state) => state.controls) as unknown as { enabled: boolean } | null;
   const [hover, setHover] = useState(false);
 
-  // A run on the stage shows where things really are, so drops are forgotten when dragging stops being offered.
-  useEffect(() => void (onMove || moved.current.clear()), [onMove]);
-  useEffect(() => moved.current.clear(), [loaded]);
   useEffect(() => {
     document.body.style.cursor = drag.current ? "grabbing" : hover ? "grab" : "";
     return () => void (document.body.style.cursor = "");
@@ -139,6 +138,7 @@ function Bodies({ loaded, poses, onMove }: { loaded: Loaded; poses: RefObject<Fl
   useFrame(() => {
     const p = poses.current;
     if (!p) return;
+    if (p !== dropped.current) moved.current.clear(); // new poses show where things really are
     byBody.forEach(([body], i) => {
       const group = groups.current[i];
       const o = body * 7;
@@ -187,6 +187,7 @@ function Bodies({ loaded, poses, onMove }: { loaded: Loaded; poses: RefObject<Fl
         const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -middle.y);
         const hit = e.ray.intersectPlane(plane, new THREE.Vector3()) ?? middle;
         drag.current = { body, i, plane, offset: middle.sub(hit), from: [group.position.x, group.position.y] };
+        dropped.current = poses.current;
         document.body.style.cursor = "grabbing";
       },
       onPointerMove: (e: ThreeEvent<PointerEvent>) => {
@@ -272,7 +273,11 @@ export default function BenchScene(props: {
   const { sceneId, poses, interactive = true, onStill, stage } = props;
   const view = VIEWS[props.view ?? "bench"];
   const [state, setState] = useState<{ id: number; loaded: Loaded } | null>(null);
-  const loaded = state?.id === sceneId ? state.loaded : null; // never draw one scene with another's poses
+  const loaded = state?.id === sceneId ? state.loaded : null;
+  // While the next scene loads (say, the one a drag just saved), the last one stays on screen rather than the table going blank.
+  // It is drawn still, in the poses it had when the scene changed (the same array, so a dropped thing stays where it was dropped), and never takes the next scene's poses.
+  const stale = !!state && !loaded;
+  const held = useMemo(() => (stale ? { current: poses.current } : poses), [stale, poses]);
   const [error, setError] = useState<string | null>(null);
   const [own, setCinematic] = useState(false);
   // The safety net: a phone starts without the costly lens effects, and any device that drops frames gives them up.
@@ -320,9 +325,9 @@ export default function BenchScene(props: {
         <Lighting traced={cinematic} shadow={picture ? 2048 : 4096} />
         {/* The simulator is z-up; three.js is y-up. */}
         <group rotation={[-Math.PI / 2, 0, 0]}>
-          {loaded && <Bodies loaded={loaded} poses={poses} onMove={interactive && !cinematic ? props.onMove : undefined} />}
+          <Bodies loaded={state.loaded} poses={held} onMove={interactive && !cinematic && !stale ? props.onMove : undefined} />
         </group>
-        {cinematic ? <Cinematic poses={poses} /> : <Lens focus={view.target} lite={lite || picture} />}
+        {cinematic ? <Cinematic poses={held} /> : <Lens focus={view.target} lite={lite || picture} />}
         {!cinematic && !picture && watch}
         {onStill && loaded && <Still key={sceneId} poses={poses} onStill={onStill} />}
         {interactive && <OrbitControls makeDefault target={view.target} maxPolarAngle={Math.PI / 2.05} minDistance={0.5} maxDistance={2.5} />}
