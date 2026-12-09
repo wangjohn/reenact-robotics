@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from reenact import service
 from reenact.examples import RECORDINGS_DIR
-from reenact.runtime.reference import EXAMPLES, example
+from reenact.runtime.reference import example
 from reenact.runtime.skill import SkillInput, import_files
 from reenact.sim.scene import SceneSpec
 from reenact.sim.world import World
@@ -29,20 +29,25 @@ def wait_for(client, sim_id):
 
 
 def skill_named(client, name):
-    return next(s for s in client.get("/api/skills").json() if s["name"] == name)
+    """The hand-written example by this name, added to the organization the first time a test asks for it."""
+    found = next((s for s in client.get("/api/skills").json() if s["name"] == name), None)
+    if found is None:
+        skill, scene = example(name)
+        service.save_skill(skill, service.save_scene(scene, name.replace("-", " ").capitalize()).id, evidence=service.HAND_WRITTEN)
+        found = next(s for s in client.get("/api/skills").json() if s["name"] == name)
+    return found
 
 
 def test_each_scene_serves_its_own_geometry(client):
-    scenes = client.get("/api/scenes").json()
-    assert [s["name"] for s in scenes][:2] == ["Pen to tray", "Sort blocks"]
-    geometry = client.get(f"/api/scenes/{scenes[0]['id']}/geometry").json()
+    scene = skill_named(client, "pen-to-tray")["scene_id"]
+    geometry = client.get(f"/api/scenes/{scene}/geometry").json()
     assert "pen" in geometry["bodies"] and any(g["type"] == "mesh" for g in geometry["geoms"])
-    meshes = client.get(f"/api/scenes/{scenes[0]['id']}/meshes").content
+    meshes = client.get(f"/api/scenes/{scene}/meshes").content
     n = geometry["n_verts"]
     assert len(meshes) == n * 12 + -(-n * 3 // 4) * 4 + geometry["n_faces"] * 12  # positions, normals, faces
     normals = np.frombuffer(meshes, np.int8, n * 3, n * 12).reshape(-1, 3) / 127
     assert np.allclose(np.linalg.norm(normals, axis=1), 1, atol=0.02)  # drawn as given: the browser works none out
-    assert len(client.get(f"/api/scenes/{scenes[0]['id']}/pose").content) == geometry["n_bodies"] * 28
+    assert len(client.get(f"/api/scenes/{scene}/pose").content) == geometry["n_bodies"] * 28
 
 
 def test_scenes_share_one_mesh_file_a_browser_keeps(client):
@@ -259,9 +264,9 @@ def test_every_call_needs_a_member_and_organizations_share_nothing(client, monke
     assert client.get("/api/skills", headers=token(org="org-1", exp=time.time() - 60)).status_code == 401
     assert client.get("/api/skills", headers=token()).status_code == 403
 
-    # Each organization gets its own copy of the examples (the hand-written ones, and one per recorded session), and cannot see the other's.
+    # Each organization gets its own copy of the examples (one per recorded session), and cannot see the other's.
     mine, theirs = client.get("/api/skills", headers=one).json(), client.get("/api/skills", headers=two).json()
-    assert len(mine) == len(theirs) == len(EXAMPLES) + len(list(RECORDINGS_DIR.glob("*/session.json"))) and not {s["id"] for s in mine} & {s["id"] for s in theirs}
+    assert len(mine) == len(theirs) == len(list(RECORDINGS_DIR.glob("*/session.json"))) and not {s["id"] for s in mine} & {s["id"] for s in theirs}
     skill = mine[0]
     run = client.post("/api/simulations", json={"skill_id": skill["id"], "use_claude_recovery": False}, headers=one).json()
     session = client.post("/api/sessions", data={"prompt": "Stack the blocks."}, headers=one).json()
@@ -360,16 +365,11 @@ def test_a_thing_dropped_on_another_rests_on_it_and_moves_with_it(client):
     assert near.status_code == 422 and "overlap" in near.json()["detail"]
 
 
-def test_an_organization_gets_an_example_that_changed_since_its_first_visit(client):
-    old = skill_named(client, "stack-blocks")
-    stop = {"steps": [{**step, "on_fail": "stop"} for step in old["program"]["steps"]]}
-    before = SkillInput.model_validate({k: old[k] for k in ("name", "description", "intent", "goals")} | {"program": stop})
-    service.save_skill(before, old["scene_id"], evidence=service.HAND_WRITTEN, version_of=old["id"])  # the copy an organization got before the change
+def test_hand_written_examples_from_an_earlier_visit_are_taken_out_unless_changed(client):
+    kept = skill_named(client, "stack-blocks")
+    service.save_skill(example("stack-blocks")[0], kept["scene_id"], session_id=None, version_of=kept["id"], evidence={"taught_by": "Edited."})
+    gone = skill_named(client, "sort-blocks")  # what an organization got on its first visit before only recorded skills shipped
     service._seeded.clear()
-    client.get("/api/skills")
-    latest = skill_named(client, "stack-blocks")
-    assert latest["program"] == example("stack-blocks")[0].program.to_json() and latest["version"] == old["version"] + 2
-
-    service._seeded.clear()  # unchanged since: nothing new
-    client.get("/api/skills")
-    assert skill_named(client, "stack-blocks")["version"] == latest["version"]
+    names = {s["name"] for s in client.get("/api/skills").json()}
+    assert "stack-blocks" in names and "sort-blocks" not in names
+    assert gone["scene_id"] not in {s["id"] for s in client.get("/api/scenes").json()}  # its scene went with it

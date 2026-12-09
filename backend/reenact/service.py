@@ -15,7 +15,6 @@ from sqlalchemy import func, select, update
 
 from . import db, examples
 from .runtime.executor import Recover, RunResult, policy_recover, run_skill, validate_skill
-from .runtime.reference import EXAMPLES, example
 from .runtime.skill import SkillInput, export_files, export_zip
 from .sim.scene import WALL, SceneSpec
 from .sim.world import World
@@ -45,19 +44,12 @@ _seeding = threading.Lock()
 
 
 def ensure_examples() -> None:
-    """An organization's first visit gives it its own copy of the example scenes, each with its hand-written skill,
-    and of the recorded sessions (see examples.py)."""
+    """An organization's first visit gives it its own copy of the recorded sessions (see examples.py): skills taught from real videos."""
     org = db.current_org.get()
     if org in _seeded:
         return
-    with _seeding, db.SessionLocal() as s:
-        if s.scalar(select(func.count(db.Scene.id)).where(db.Scene.org == org)) == 0:
-            for name in EXAMPLES:
-                skill, scene = example(name)
-                row = save_scene(scene, name.replace("-", " ").capitalize())
-                save_skill(skill, row.id, evidence=HAND_WRITTEN)
-        else:
-            _update_examples(s)
+    with _seeding:
+        _remove_hand_written()
         examples.install_recordings()
         _seeded.add(org)
 
@@ -65,18 +57,20 @@ def ensure_examples() -> None:
 HAND_WRITTEN = {"taught_by": "Written by hand."}
 
 
-def _update_examples(s) -> None:
-    """When an example's folder has changed since an organization got its copy, add the new version,
-    unless the organization has made its own version since."""
-    for name in EXAMPLES:
-        skill, _ = example(name)
-        # The organization's copy is the first skill by that name written outside a teaching session; a skill it
-        # taught that happens to share the name is a different skill.
-        first = s.scalars(select(db.Skill).where(db.Skill.name == name, db.Skill.version == 1, db.Skill.session_id.is_(None),
-                                                 db.Skill.org == db.current_org.get()).order_by(db.Skill.id)).first()
-        latest = first and s.scalars(select(db.Skill).where(db.Skill.root_id == first.root_id).order_by(db.Skill.version.desc())).first()
-        if latest and latest.evidence == HAND_WRITTEN and skill_input(latest) != skill:
-            save_skill(skill, latest.scene_id, evidence=HAND_WRITTEN, version_of=latest.id)
+def _remove_hand_written() -> None:
+    """Organizations used to get the hand-written examples in examples/ too. Only skills taught from a real video ship now, so take
+    those copies out, unless the organization has made a version of its own or started teaching from one."""
+    with db.SessionLocal() as s:
+        mine = s.scalars(select(db.Skill).where(db.Skill.org == db.current_org.get())).all()
+        families: dict[int, list[db.Skill]] = {}
+        for row in mine:
+            families.setdefault(row.root_id, []).append(row)
+        taught_from = set(s.scalars(select(db.Session.skill_id).where(db.Session.org == db.current_org.get())))
+        gone = [row for family in families.values() if all(k.evidence == HAND_WRITTEN and k.session_id is None and k.id not in taught_from for k in family)
+                for row in family]
+        if gone:
+            examples.delete_skills(s, gone)
+            s.commit()
 
 
 def close_open_runs() -> None:

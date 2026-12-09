@@ -1,5 +1,6 @@
 """The hand-written example skills, read from examples/ at the repo root. Each folder
-holds the skill's files and the scene it was written for."""
+holds the skill's files and the scene it was written for. Tests and evals use them; the app does not
+show them, because it only shows skills taught from a real video (examples/recordings/)."""
 
 import json
 from pathlib import Path
