@@ -25,7 +25,9 @@ INK_DOTS = 240  # marks a pen can leave, when the scene has a sheet to draw on
 INK_COLOR = [0.2, 0.36, 0.72, 1]
 INK_PARKED = -0.01  # unused marks wait inside the table top, out of sight
 CONTACT_SOLREF = [0.005, 1]  # stiffer than MuJoCo's default, so a tall stack of slender blocks does not sway and topple
-TCP_OFFSET = 0.14  # flange to the point between the fingertips
+TCP_OFFSET = 0.14  # flange to the tool point, between the finger pads
+FINGER_BASE, FINGER_LENGTH = 0.024, 0.124
+TIPS_BELOW_TCP = FINGER_BASE + FINGER_LENGTH - TCP_OFFSET  # the fingertips reach this far past the tool point
 FINGER_OPEN = 0.03
 THING_GROUP = 1  # geom group of the table and things; rays that look for a surface only see this group
 
@@ -101,9 +103,9 @@ def _compile(scene_json: str) -> mujoco.MjModel:
     gray = [0.32, 0.32, 0.36, 1]
     gripper.add_geom(name="gripper/palm", type=BOX, size=[0.045, 0.02, 0.012], pos=[0, 0, 0.012], rgba=gray, contype=2, conaffinity=0, group=2)
     for name, sign in (("finger_left", 1), ("finger_right", -1)):
-        finger = gripper.add_body(name=name, pos=[0, 0, 0.024])
+        finger = gripper.add_body(name=name, pos=[0, 0, FINGER_BASE])
         finger.add_joint(name=name, type=mujoco.mjtJoint.mjJNT_SLIDE, axis=[sign, 0, 0], range=[0, 0.04])
-        finger.add_geom(name=f"gripper/{name}", type=BOX, size=[0.004, 0.012, 0.062], pos=[0, 0, 0.062], rgba=gray, contype=2, conaffinity=0, group=2)
+        finger.add_geom(name=f"gripper/{name}", type=BOX, size=[0.004, 0.012, FINGER_LENGTH / 2], pos=[0, 0, FINGER_LENGTH / 2], rgba=gray, contype=2, conaffinity=0, group=2)
         act = spec.add_actuator(name=name, target=name, trntype=mujoco.mjtTrn.mjTRN_JOINT)
         act.set_to_position(kp=200, kv=20)
     gripper.add_site(name="tcp", pos=[0, 0, TCP_OFFSET])

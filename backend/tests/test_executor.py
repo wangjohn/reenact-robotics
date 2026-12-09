@@ -373,3 +373,22 @@ def test_the_fingers_bump_into_things_and_a_planned_move_goes_around_them():
     driver.travel_to([0.1, 0.36, 0.03], 90)
     driver.travel_to([0.1, 0.54, 0.03], 90)  # up, over and down
     assert abs(world.position("block")[1] - 0.45) < 0.002
+
+
+def test_planned_moves_keep_to_the_published_limits():
+    driver = Driver(World(STACK_SCENE))
+    with pytest.raises(DriverError, match="outside the workspace"):
+        driver.travel_to([0.1, 0.45, 0.7])  # above the workspace's ceiling
+    with pytest.raises(DriverError, match="beyond the limit"):
+        driver.travel_to([0.1, 0.45, 0.1], tilt=120)
+
+
+def test_fingertips_must_reach_down_a_things_sides_to_hold_it():
+    world = World(STACK_SCENE)
+    driver = Driver(world)
+    top = world.top("block_a")
+    x, y = world.position("block_a")[:2]
+    driver.travel_to([x, y, top + 0.006])  # the fingertips only just past its top edge
+    assert world.between_fingers() is None
+    driver.travel_to([x, y, top - 0.004])
+    assert world.between_fingers() == "block_a"

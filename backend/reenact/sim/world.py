@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 import mujoco
 import numpy as np
 
-from .model import FINGER_OPEN, THING_GROUP, build_model
+from .model import FINGER_OPEN, THING_GROUP, TIPS_BELOW_TCP, build_model
 from .scene import SceneSpec, Thing
 
 GRIP_DEPTH = 0.008  # meters: how far below a thing's top the fingertips must reach to hold it
@@ -213,13 +213,18 @@ class World:
 
     def between_fingers(self) -> str | None:
         """The movable thing the fingertips are around, if any: the point between them inside it, and far enough
-        below its top that the finger pads reach down its sides, not just its top edge."""
+        below its top that the fingertips reach down its sides, not just over its top edge."""
         for t in self.scene.things:
             if t.fixed:
                 continue
             body = self.model.body(t.name).id
-            local = self.data.xmat[body].reshape(3, 3).T @ (self.tcp - self.data.xpos[body])
-            if np.all(np.abs(local) <= np.array(t.size) / 2 + 0.002) and self.top(t.name) - self.tcp[2] >= min(GRIP_DEPTH, self.half_height(t.name)):
+            top, tips = self.top(t.name), self.tcp[2] - TIPS_BELOW_TCP
+            if top - tips < min(GRIP_DEPTH, self.half_height(t.name)) - 0.001:
+                continue  # the fingertips do not reach far enough down its sides
+            # The middle of the stretch the finger pads cover must be inside it.
+            middle = np.array([*self.tcp[:2], (top + max(tips, self.bottom(t.name))) / 2])
+            local = self.data.xmat[body].reshape(3, 3).T @ (middle - self.data.xpos[body])
+            if np.all(np.abs(local) <= np.array(t.size) / 2 + 0.002):
                 return t.name
         return None
 

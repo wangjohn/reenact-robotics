@@ -100,9 +100,11 @@ class Wait(_Step):
     seconds: float = Field(gt=0, le=10)
 
 
-class Call(_Step):
-    """Run one of the program's routines, with its parameters set to things (or "item")."""
+class Call(BaseModel):
+    """Run one of the program's routines, with its parameters set to things (or "item"). Retries belong on the
+    routine's own steps."""
 
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
     op: Literal["call"]
     routine: str
     with_: dict[str, str] = Field(default_factory=dict, alias="with")

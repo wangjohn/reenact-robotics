@@ -13,7 +13,7 @@ import math
 import mujoco
 import numpy as np
 
-from .model import FINGER_OPEN
+from .model import FINGER_OPEN, TIPS_BELOW_TCP
 from .world import FINGER_CLEARANCE, FPS, HOME, World
 
 REFERENCE = {
@@ -31,8 +31,7 @@ REFERENCE = {
 }
 
 TRAVEL_HEIGHT = 0.3
-GRASP_TOLERANCE = 0.015
-MIN_GRASP_HEIGHT = 0.012  # keeps the fingertips off the surface under a flat thing
+MIN_GRASP_HEIGHT = TIPS_BELOW_TCP + 0.002  # the tool point no lower: fingertips just off the surface under a flat thing
 RELEASE_GAP = 0.003  # a placed thing is let go this far above the surface
 APPROACH = 0.04  # meters: the last stretch down to a target, taken slowly
 APPROACH_SPEED = 0.12  # meters a second
@@ -67,6 +66,18 @@ def tool_frame(yaw: float, tilt: float = 0.0) -> np.ndarray:
     return down @ np.array([[1, 0, 0], [0, ct, -st], [0, st, ct]])
 
 
+def _check_limits(target: np.ndarray, speed: float, tilt: float) -> None:
+    """Every motion, planned or not, stays inside the limits the reference publishes."""
+    limits = REFERENCE["limits"]
+    if speed <= 0 or speed > limits["max_speed_m_s"] + 1e-9:
+        raise DriverError("over_speed", f"Speed {speed} m/s exceeds the limit of {limits['max_speed_m_s']} m/s")
+    lo, hi = np.array(limits["workspace"]["min"]), np.array(limits["workspace"]["max"])
+    if np.any(target < lo - 1e-9) or np.any(target > hi + 1e-9):
+        raise DriverError("outside_workspace", f"Target {np.round(target, 3).tolist()} is outside the workspace")
+    if abs(tilt) > limits["max_tilt_deg"] + 1e-9:
+        raise DriverError("over_tilt", f"Tilt {tilt} degrees is beyond the limit of {limits['max_tilt_deg']}")
+
+
 class Driver:
     """Moves the arm. Low-level motions (move_to, grip, move_until, wait) are all a program needs; pick, place,
     push and draw are routines built from them, kept here because every skill uses them."""
@@ -76,6 +87,11 @@ class Driver:
         self._ik_data = mujoco.MjData(world.model)
         self._q = world.data.qpos[:6].copy()  # last commanded arm joints
         self._rest = self._q.copy()  # the arm's pose at the start: elbow up, out of the way
+        m = world.model
+        self._robot = frozenset(b for b in range(m.nbody) if m.body(b).name.startswith("robot/") and m.body(b).name != "robot/base")
+        # By body id: its name, and whether planning must keep clear of it (the table and every thing)
+        self._names = [m.body(b).name for b in range(m.nbody)]
+        self._solid = [n == "world" or world.scene.thing(n) is not None for n in self._names]
         self._leaving: str | None = None  # a thing just let go of, that the fingers may brush while backing off it
         self.yaw = 0.0  # gripper rotation about the vertical, degrees
         self.tilt = 0.0  # gripper tilt about its finger axis, degrees; 0 points straight down
@@ -117,18 +133,10 @@ class Driver:
 
     def move_to(self, target, yaw: float | None = None, speed: float | None = None, tilt: float | None = None) -> None:
         """Move the tool point in a straight line to a target, turning and tilting the tool on the way."""
-        limits = REFERENCE["limits"]
-        speed = limits["max_speed_m_s"] if speed is None else speed
+        speed = REFERENCE["limits"]["max_speed_m_s"] if speed is None else speed
         target = np.asarray(target, dtype=float)
-        if speed <= 0 or speed > limits["max_speed_m_s"] + 1e-9:
-            raise DriverError("over_speed", f"Speed {speed} m/s exceeds the limit of {limits['max_speed_m_s']} m/s")
-        lo, hi = np.array(limits["workspace"]["min"]), np.array(limits["workspace"]["max"])
-        if np.any(target < lo - 1e-9) or np.any(target > hi + 1e-9):
-            raise DriverError("outside_workspace", f"Target {np.round(target, 3).tolist()} is outside the workspace")
         end_tilt = self.tilt if tilt is None else float(tilt)
-        if abs(end_tilt) > limits["max_tilt_deg"] + 1e-9:
-            raise DriverError("over_tilt", f"Tilt {end_tilt} degrees is beyond the limit of {limits['max_tilt_deg']}")
-
+        _check_limits(target, speed, end_tilt)
         try:
             frames = list(self._path(self.position, self.yaw, self.tilt, self._q, target, yaw, end_tilt, speed))
         except DriverError:  # no straight line (a wrist joint at its end, say): swing to another arm pose if clear
@@ -183,7 +191,7 @@ class Driver:
         at that move's target. Returns each move's target and its frames, for follow(); raises
         DriverError("unreachable") naming the first problem if no way through is found."""
         m = self.world.model
-        robot = {b for b in range(m.nbody) if m.body(b).name.startswith("robot/") and m.body(b).name != "robot/base"}
+        robot = self._robot
         # The arm sags and lags a little behind its commands, so count a near miss as a touch.
         margins = m.geom_margin.copy()
         m.geom_margin[np.isin(m.geom_bodyid, list(robot))] = REHEARSE_MARGIN
@@ -191,12 +199,13 @@ class Driver:
             # What it touches already (a thing just let go of, the one beside what it just picked) it may move away from.
             touching = self._touching(self._q, robot) | set(allowed)
             budget = [PLAN_BUDGET if swing else 0]
-            self._always = set(allowed)  # what the moves are meant to touch throughout (the paper being drawn on)
-            return self._plan(list(moves), 0, (self.position, self.yaw, self.tilt, self._q), robot, touching, budget)
+            return self._plan(list(moves), 0, (self.position, self.yaw, self.tilt, self._q), robot, (touching, set(allowed)), budget)
         finally:
             m.geom_margin[:] = margins
 
-    def _plan(self, moves, i, state, robot, touching, budget) -> list[tuple[np.ndarray, list]]:
+    def _plan(self, moves, i, state, robot, touches, budget) -> list[tuple[np.ndarray, list]]:
+        """touches: what the arm may touch on its first move (what it starts against), and on every move (the paper
+        it draws on)."""
         if i == len(moves):
             return []
         pos, yaw, tilt, q = state
@@ -204,7 +213,8 @@ class Driver:
         speed = rest[0] if rest else REFERENCE["limits"]["max_speed_m_s"]
         target = np.asarray(target, dtype=float)
         want_tilt = tilt if want_tilt is None else float(want_tilt)
-        allowed = touching if i == 0 else touching & self._always
+        _check_limits(target, speed, want_tilt)
+        allowed = touches[0] if i == 0 else touches[1]
         problem = None
         try:
             straight = list(self._path(pos, yaw, tilt, q, target, want_yaw, want_tilt, speed))
@@ -215,11 +225,11 @@ class Driver:
         end_yaw = straight[-1][0] if straight else (yaw if want_yaw is None else want_yaw)
         if budget[0] > 0:
             # A swing may not pass through what the arm starts against, only a straight line out from it.
-            options = itertools.chain(options, self._swings(q, yaw, tilt, target, end_yaw, want_tilt, robot, set(self._always)))
+            options = itertools.chain(options, self._swings(q, yaw, tilt, target, end_yaw, want_tilt, robot, touches[1]))
         for frames in options:
             budget[0] -= 1
             try:
-                return [(target, frames), *self._plan(moves, i + 1, (target, *frames[-1]), robot, touching, budget)]
+                return [(target, frames), *self._plan(moves, i + 1, (target, *frames[-1]), robot, touches, budget)]
             except DriverError as error:
                 problem = problem or str(error)
             if budget[0] < 0:
@@ -282,17 +292,22 @@ class Driver:
             d.qpos[adr:adr + 3] = d.site_xpos[site] + turn @ (w.data.xpos[held] - w.data.site_xpos[site])
             mujoco.mju_mat2Quat(d.qpos[adr + 3:adr + 7], (turn @ w.data.xmat[held].reshape(3, 3)).reshape(9))
         mujoco.mj_forward(m, d)
-        for c in d.contact[: d.ncon]:
-            a, b = (int(m.geom_bodyid[g]) for g in (c.geom1, c.geom2))
+        if not d.ncon:
+            return None
+        bodies = m.geom_bodyid[np.array([[c.geom1, c.geom2] for c in d.contact[: d.ncon]])]
+        near = np.array([c.dist < REHEARSE_MARGIN for c in d.contact[: d.ncon]])
+        for (a, b), close in zip(bodies.tolist(), near):
+            if not close:
+                continue
             carrying = {a, b} & (robot | {held})
-            if c.dist >= REHEARSE_MARGIN or not carrying or {a, b} <= robot | {held} and held in (a, b):
+            if not carrying or ({a, b} <= robot | {held} and held in (a, b)):
                 continue
             if a in robot and b in robot:
                 return "itself", "The arm would touch itself"
-            mover = "The arm" if carrying & robot else w.held
-            other = m.body(b if a in carrying else a).name
-            if other not in allowed and (other == "world" or w.scene.thing(other)):
-                return other, f"{mover} would touch {'the table' if other == 'world' else other}"
+            other = b if a in carrying else a
+            name = self._names[other]
+            if self._solid[other] and name not in allowed:
+                return name, f"{'The arm' if carrying & robot else w.held} would touch {'the table' if name == 'world' else name}"
         return None
 
     def follow(self, segments) -> None:
@@ -320,7 +335,7 @@ class Driver:
         w = self.world
         tip = w.ends(name)[0]
         for sheet in w.scene.things:
-            if sheet.shape == "sheet" and sheet.covers(tip[:2]) and tip[2] - sheet.size[2] < INK_GAP:
+            if sheet.shape == "sheet" and sheet.covers(tip[:2]) and tip[2] - w.top(sheet.name) < INK_GAP:
                 w.mark(tip[:2])
                 return
 
@@ -422,8 +437,8 @@ class Driver:
         p = w.position(name) + w.length_axis(name) * along
         grasp = np.array([p[0], p[1], max(p[2], w.surface_height(p[:2], ignore=name) + MIN_GRASP_HEIGHT)])
         self.travel_to(grasp, w.yaw(name) + (0 if thing.size[0] <= thing.size[1] else 90))
-        if np.linalg.norm(w.position(name) - self.position) > GRASP_TOLERANCE + w.half_height(name) + abs(along):
-            raise DriverError("nothing_to_grasp", f"{name} is not within reach of the gripper")
+        if w.between_fingers() != name:  # the same test a program's own grip step makes
+            raise DriverError("nothing_to_grasp", f"{name} is not between the fingers")
         w.hold(name)
         self.wait(0.2)
 
@@ -515,14 +530,15 @@ class Driver:
             return
         tool_yaw = None if yaw is None else self.yaw + _half_turn(yaw - w.yaw(name))
         here = self.position
-        self.move_to([here[0], here[1], height])
-        self.move_to([xy[0], xy[1], height], tool_yaw)
-        # Now turned as it will be set down: aim its center, then lower its bottom onto the surface.
+        # Lift and turn it as it will be set down (the wrist may take the turn either way round, which moves the
+        # held thing differently), then aim its center from where it really is, and lower its bottom onto the surface.
+        self.follow(self.plan([([here[0], here[1], height], None, 0.0), ([here[0], here[1], height], tool_yaw, 0.0)]))
+        self.wait(0.3)  # a long thing swung round lags a little in the hand: let it settle before measuring
         center_to_tcp = self.position - w.position(name)
         bottom_to_tcp = self.position[2] - w.bottom(name)
         surface = self._surface_under(name, xy) if drop_from is None else drop_from
         aim = [xy[0] + center_to_tcp[0], xy[1] + center_to_tcp[1]]
-        self.move_to([*aim, height])
+        self.follow(self.plan([([*aim, height], None, None)]))
         # Where a finger would hit something beside the spot (a block laid tight against another), let go a little
         # higher, where the fingertips clear it, and let it drop the rest of the way.
         low = surface + RELEASE_GAP + bottom_to_tcp
@@ -582,7 +598,7 @@ class Driver:
             raise DriverError("not_paper", f"{sheet} is not a sheet to draw on")
         held_end = self._hold_near_end()
         here = self.position
-        touch = w.thing(sheet).size[2] + 0.0002  # just on the paper
+        touch = w.top(sheet) + 0.0002  # just on the paper
 
         def moves(tool_yaw):
             tip = min((self._carried(end, tool_yaw, STAND_TILT) for end in w.ends(name)), key=lambda v: v[2])
