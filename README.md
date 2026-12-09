@@ -19,7 +19,7 @@ plain code. A model is called only when a step keeps failing, and then only to c
 2. **Reenact works.** Claude samples frames, measures where things sit, builds a matching scene, asks a
    question if the video is ambiguous, writes the skill, and runs it in simulation until it passes. Each
    move of a test run is compared with the video frame that shows it. Every step is visible as it happens.
-3. **Review.** Watch the run, shuffle the table, stress-test it, make a step slip to see the recovery,
+3. **Review.** Watch the run, shuffle the table, stress-test it, make a step fail to see the recovery,
    drag a thing to correct the scene, or say what to change. Approve it, or download it as an
    [Agent Skills](https://agentskills.io) folder.
 
