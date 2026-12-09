@@ -129,24 +129,28 @@ def _install(folder: Path) -> None:
         s.commit()
 
 
+def delete_skills(s, skills: list[db.Skill], sessions: list[db.Session] = ()) -> None:
+    """Delete these skills with their runs (and these sessions), then each of their scenes that nothing else uses."""
+    runs = s.scalars(select(db.Simulation).where(db.Simulation.skill_id.in_([k.id for k in skills]))).all()
+    scenes = {k.scene_id for k in skills} | {r.scene_id for r in runs} | {row.scene_id for row in sessions}
+    for group in (runs, skills, sessions):  # one flush each, so a row goes before the rows it points at (Postgres checks)
+        for gone in group:
+            s.delete(gone)
+        s.flush()
+    for scene_id in scenes - {None}:  # unless something else uses it now
+        used = any(s.scalar(select(func.count()).select_from(table).where(table.scene_id == scene_id))
+                   for table in (db.Skill, db.Simulation, db.Session))
+        if not used:
+            s.delete(s.get(db.Scene, scene_id))
+
+
 def _remove_stale() -> None:
     """Take out the current organization's copies of recordings that changed or no longer ship, with their skills and runs."""
     current = {_key(folder.parent) for folder in RECORDINGS_DIR.glob("*/session.json")}
     with db.SessionLocal() as s:
         recorded = s.scalars(select(db.Session).where(db.Session.org == db.current_org.get(), db.Session.state["recording"].as_string().is_not(None)))
         for row in [r for r in recorded if r.state["recording"] not in current]:
-            skills = s.scalars(select(db.Skill).where(db.Skill.session_id == row.id)).all()
-            runs = s.scalars(select(db.Simulation).where(db.Simulation.skill_id.in_([k.id for k in skills]))).all()
-            scenes = {k.scene_id for k in skills} | {r.scene_id for r in runs} | {row.scene_id}
-            for group in (runs, skills, [row]):  # one flush each, so a row goes before the rows it points at (Postgres checks)
-                for gone in group:
-                    s.delete(gone)
-                s.flush()
-            for scene_id in scenes - {None}:  # unless something else uses it now
-                used = any(s.scalar(select(func.count()).select_from(table).where(table.scene_id == scene_id))
-                           for table in (db.Skill, db.Simulation, db.Session))
-                if not used:
-                    s.delete(s.get(db.Scene, scene_id))
+            delete_skills(s, s.scalars(select(db.Skill).where(db.Skill.session_id == row.id)).all(), [row])
             shutil.rmtree(db.DATA_DIR / "sessions" / str(row.id), ignore_errors=True)
         s.commit()
 

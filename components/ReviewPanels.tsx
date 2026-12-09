@@ -3,9 +3,10 @@
 import { Check, LifeBuoy, Loader2, Play, RotateCcw, Square, X } from "lucide-react";
 import { useState } from "react";
 import { StepRows } from "@/components/StepRows";
-import { Button, Card, CodeBlock, Note, Tag } from "@/components/ui";
+import { Prose, sections } from "@/components/Prose";
+import { Button, Card, CodeBlock, Disclosure, Note, Row, Section, Tag } from "@/components/ui";
 import { api, type Goal, type RunEvent, type Simulation, type Skill, type StressResult } from "@/lib/api";
-import { describeEvent, describeGoal, recoveryStory, words } from "@/lib/describe";
+import { describeEvent, describeGoal, goalDetail, recoveryStory, words } from "@/lib/describe";
 import { useAction } from "@/lib/hooks";
 
 /** The side panels of the Review screen. Each one shows a different view of the same skill. */
@@ -13,44 +14,48 @@ import { useAction } from "@/lib/hooks";
 export function SkillPanel({ skill, runningPath, within, lastGoals }: { skill: Skill; runningPath: string | null; within?: string[]; lastGoals?: Goal[] }) {
   const [code, setCode] = useState(false);
   return (
-    <div className="flex flex-col gap-5 text-sm">
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold text-muted">Steps</h3>
-          <Button variant="ghost" size="sm" className="-my-2 -mr-3" aria-pressed={code} onClick={() => setCode(!code)}>
+    <div className="flex flex-col gap-6">
+      <Section
+        label="Steps"
+        action={
+          <Button variant="ghost" size="sm" className="-mr-3" aria-pressed={code} onClick={() => setCode(!code)}>
             {code ? "Show the steps" : "Show the code"}
           </Button>
-        </div>
+        }
+      >
         {code ? <CodeBlock>{JSON.stringify(skill.program, null, 2)}</CodeBlock> : <StepRows program={skill.program} runningPath={runningPath} within={within} />}
-      </section>
-      <section className="flex flex-col gap-2">
-        <h3 className="text-xs font-semibold text-muted">Goals</h3>
-        <ul className="flex flex-col gap-1.5" data-testid="goals">
+      </Section>
+      <Section label="Goals">
+        <ul data-testid="goals">
           {(lastGoals ?? skill.goals).map((goal, i) => (
-            <li key={i} className="flex items-center gap-2">
-              {goal.met === undefined ? (
-                <span className="m-0.5 block size-3 rounded-full border-2 border-line" />
-              ) : goal.met ? (
-                <Check className="size-4 text-primary" />
-              ) : (
-                <X className="size-4 text-fail" />
-              )}
-              <span>
+            <li key={i}>
+              <Row
+                lead={<Mark state={goal.met} />}
+                detail={
+                  <>
+                    {goalDetail(goal)}
+                    {goal.out_of_order?.length ? <span className="block text-fail">Done too soon, before the {goal.out_of_order.map((name) => words(name)).join(" and the ")}</span> : null}
+                  </>
+                }
+              >
                 {describeGoal(goal)}
-                {goal.after?.length ? <span className="text-muted">, after the {goal.after.map((name) => words(name)).join(" and the ")}</span> : null}
-                {goal.out_of_order?.length ? <span className="block text-fail">Done too soon, before the {goal.out_of_order.map((name) => words(name)).join(" and the ")}</span> : null}
-              </span>
+              </Row>
             </li>
           ))}
         </ul>
-        <p className="text-muted">Each goal is checked in the simulator when a run ends. After every place, the same check decides whether to retry.</p>
-      </section>
-      <section className="flex flex-col gap-1">
-        <h3 className="text-xs font-semibold text-muted">If retries run out</h3>
-        <p className="text-muted">Reenact may only pick it up again and retry, put it back where it was and skip it, or stop and call a person.</p>
-      </section>
+        <p className="text-sm text-muted">Checked in the simulator when a run ends, and after every place to decide whether to retry.</p>
+      </Section>
+      <Section label="If retries run out">
+        <p className="text-sm text-muted">Reenact may only pick it up again and retry, put it back where it was and skip it, or stop and call a person.</p>
+      </Section>
     </div>
   );
+}
+
+/** Met, not met, or not checked yet. */
+function Mark({ state }: { state?: boolean }) {
+  if (state === undefined) return <span className="m-0.5 block size-3 rounded-full border-2 border-line" />;
+  return state ? <Check className="size-4 text-primary" aria-label="Met" /> : <X className="size-4 text-fail" aria-label="Not met" />;
 }
 
 /** On the stage while a run plays: a step ran out of retries, and which approved recovery was carried out. */
@@ -73,51 +78,79 @@ export function RecoveryCard({ events }: { events: RunEvent[] }) {
   );
 }
 
+const CHECKS = {
+  start: ["The starting scene matches the start of the video", "The starting scene differs from the start of the video"],
+  end: ["The run changed what the video changed", "The run did not change what the video changed"],
+} as const;
+
+/** Where the skill came from, in the order a reviewer asks: what was it shown, does it match, what does Reenact say, what did it understand. */
 export function EvidencePanel({ skill }: { skill: Skill }) {
   const e = skill.evidence;
+  const [all, setAll] = useState(false);
+  const checks = (["start", "end"] as const).flatMap((moment) => (e.video_checks?.[moment] ? [{ moment, ...e.video_checks[moment] }] : []));
+  const frames = e.keyframes?.length;
+  const source = [e.video ? "A video" : "", e.prompt ? "this instruction" : ""].filter(Boolean).join(" and ");
+  const verdict = (e.verdict ?? "").split(/\n\s*\n/);
+  const understood = sections(skill.intent ?? "");
   return (
-    <div className="flex flex-col gap-4 text-sm">
-      <section>
-        <h3 className="font-medium">What it was taught from</h3>
-        <ul className="mt-1 list-disc pl-5 text-muted">
-          <li>{e.video ? `Video: ${e.video}` : "No video"}</li>
-          {e.prompt && <li>Prompt: {e.prompt}</li>}
-          {e.taught_by && <li>{e.taught_by}</li>}
-          {!!e.keyframes?.length && <li>{e.keyframes.length} frames from the video</li>}
-        </ul>
-      </section>
-      {e.video_checks && Object.keys(e.video_checks).length > 0 && (
-        <section>
-          <h3 className="font-medium">Checked against the video</h3>
-          <ul className="mt-1 flex flex-col gap-1">
-            {(["start", "end"] as const).map((moment) => {
-              const check = e.video_checks?.[moment];
-              return (
-                check && (
-                  <li key={moment} className="flex items-baseline gap-2">
-                    <Tag kind={check.matches ? "motion" : "fail"}>{check.matches ? "Pass" : "Fail"}</Tag>
-                    <span>
-                      {moment === "start" ? "Starting scene and the start of your video" : "What the run changed and what your video changed"}
-                      {!check.matches && <span className="block whitespace-pre-wrap text-muted">{check.differences}</span>}
-                    </span>
-                  </li>
-                )
-              );
-            })}
+    <div className="flex flex-col gap-6">
+      <Section label="Taught from">
+        {e.prompt && <p className="text-sm">“{e.prompt}”</p>}
+        <p className="text-sm text-muted">{[source && `${source}.`, frames && `Reenact looked at ${frames} frames of the video.`, e.taught_by].filter(Boolean).join(" ") || "No video."}</p>
+      </Section>
+      {checks.length > 0 && (
+        <Section label="Checked against the video">
+          <ul>
+            {checks.map((check) => (
+              <li key={check.moment}>
+                <Row
+                  lead={check.matches ? <Check className="size-4 text-primary" aria-label="Pass" /> : <X className="size-4 text-fail" aria-label="Fail" />}
+                  detail={
+                    !check.matches &&
+                    check.differences && (
+                      <details>
+                        <summary className="cursor-pointer underline-offset-2 hover:underline">What differs</summary>
+                        <div className="pt-1">
+                          <Prose>{check.differences}</Prose>
+                        </div>
+                      </details>
+                    )
+                  }
+                >
+                  {CHECKS[check.moment][check.matches ? 0 : 1]}
+                </Row>
+              </li>
+            ))}
           </ul>
-        </section>
+        </Section>
       )}
-      {skill.intent && (
-        <section>
-          <h3 className="font-medium">What Reenact understood</h3>
-          <p className="mt-1 leading-relaxed whitespace-pre-wrap text-muted">{skill.intent}</p>
-        </section>
+      <Section
+        label="Reenact's summary"
+        action={
+          verdict.length > 1 && (
+            <Button variant="ghost" size="sm" className="-mr-3" aria-pressed={all} onClick={() => setAll(!all)}>
+              {all ? "Show less" : "Show all"}
+            </Button>
+          )
+        }
+      >
+        {e.verdict ? <Prose>{all ? e.verdict : verdict[0]}</Prose> : <p className="text-sm text-muted">None. A person wrote this version.</p>}
+      </Section>
+      {understood.length > 0 && (
+        <Section label="What Reenact understood">
+          {understood.length === 1 ? (
+            <Prose>{understood[0].body}</Prose>
+          ) : (
+            <div className="border-t border-line">
+              {understood.map((part, i) => (
+                <Disclosure key={i} label={part.title || "Overview"} open={i === 0}>
+                  <Prose>{part.body}</Prose>
+                </Disclosure>
+              ))}
+            </div>
+          )}
+        </Section>
       )}
-      <section>
-        <h3 className="font-medium">Summary and verdict</h3>
-        <p className="mt-1 whitespace-pre-wrap text-muted">{e.verdict ?? "None. A person wrote this version."}</p>
-      </section>
-      <p className="text-xs text-muted">Every run of this skill, including Reenact&apos;s own test runs, is saved under Runs and can be replayed.</p>
     </div>
   );
 }
