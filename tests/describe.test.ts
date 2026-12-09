@@ -1,7 +1,7 @@
 /** The plain words shown for program steps and run events. */
 import { expect, test } from "vitest";
 import type { RunEvent, Skill } from "@/lib/api";
-import { describeEvent, describeGoal, describeStep, isExample, goalDetail, lastLearnedPath, moveNote, recoveryStory, statusLine, stepDetail, title } from "@/lib/describe";
+import { describeEvent, describeGoal, describeStep, isExample, goalDetail, lastLearnedPath, moveNote, recoveryStory, skillGroups, statusLine, stepDetail, title } from "@/lib/describe";
 
 const event = (type: RunEvent["type"], more: Partial<RunEvent> = {}): RunEvent => ({ type, frame: 0, ...more });
 
@@ -148,4 +148,13 @@ test("low-level steps and routine calls read as sentences", () => {
 
 test("a status line names a low-level step while it runs", () => {
   expect(statusLine([{ type: "step_start", frame: 0, op: "move", path: "routines.carry.steps.1", within: ["steps.0"] }])).toBe("Moving");
+});
+
+test("the Skills page groups skills by where they stand, and an approved example counts as approved", () => {
+  const skill = (id: number, approved: boolean, session_id: number | null) => ({ id, approved, session_id, evidence: {} }) as unknown as Skill;
+  const groups = skillGroups([skill(1, false, null), skill(2, true, null), skill(3, false, 7), skill(4, true, 8), skill(5, false, 9)]);
+  const ids = (list: Skill[]) => list.map((s) => s.id);
+  expect(ids(groups.review)).toEqual([5, 3]);
+  expect(ids(groups.approved)).toEqual([4, 2]);
+  expect(ids(groups.examples)).toEqual([1]);
 });

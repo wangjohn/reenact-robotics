@@ -159,6 +159,16 @@ export function describeEvent(e: RunEvent): string | null {
 /** An example ships with the app (written by hand, or a recorded session); every other skill was taught here. */
 export const isExample = (skill: Skill) => skill.session_id === null || !!skill.evidence.recorded;
 
+/** The Skills page in groups, newest first: everything approved, yours still to review, and examples nobody has approved. */
+export function skillGroups(skills: Skill[]) {
+  const newest = [...skills].reverse();
+  return {
+    review: newest.filter((skill) => !skill.approved && !isExample(skill)),
+    approved: newest.filter((skill) => skill.approved),
+    examples: skills.filter((skill) => !skill.approved && isExample(skill)),
+  };
+}
+
 /** The only recoveries a run may carry out. The backend holds the same list. */
 export const RECOVERY_LABELS: Record<string, string> = {
   retry: "Pick it up again and retry",
