@@ -11,7 +11,7 @@ import yaml  # comes with uvicorn[standard]
 from conftest import Block, Reply
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from reenact import service
+from reenact import db, service
 from reenact.examples import RECORDINGS_DIR
 from reenact.runtime.reference import example
 from reenact.runtime.skill import SkillInput, import_files
@@ -369,7 +369,11 @@ def test_hand_written_examples_from_an_earlier_visit_are_taken_out_unless_change
     kept = skill_named(client, "stack-blocks")
     service.save_skill(example("stack-blocks")[0], kept["scene_id"], session_id=None, version_of=kept["id"], evidence={"taught_by": "Edited."})
     gone = skill_named(client, "sort-blocks")  # what an organization got on its first visit before only recorded skills shipped
+    shuffled = client.post(f"/api/scenes/{gone['scene_id']}/shuffle").json()  # with a run on its own scene and one on another: both go first
+    with db.SessionLocal() as s:
+        s.add_all(db.Simulation(skill_id=gone["id"], scene_id=scene, initial_state={}, options={}, status="completed") for scene in (gone["scene_id"], shuffled["id"]))
+        s.commit()
     service._seeded.clear()
     names = {s["name"] for s in client.get("/api/skills").json()}
     assert "stack-blocks" in names and "sort-blocks" not in names
-    assert gone["scene_id"] not in {s["id"] for s in client.get("/api/scenes").json()}  # its scene went with it
+    assert not {gone["scene_id"], shuffled["id"]} & {s["id"] for s in client.get("/api/scenes").json()}  # its scenes went with it
