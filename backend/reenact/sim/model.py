@@ -3,7 +3,7 @@ and the scene's things.
 
 Movable things are free bodies with real contact physics. Each has a weld to the
 gripper that is switched on while it is held: grasping is an attachment, not friction.
-The gripper passes through movable things and collides with the table and fixed things.
+The gripper and arm collide with the table and with every thing; a held thing collides with everything but the arm.
 """
 
 from __future__ import annotations
@@ -25,7 +25,9 @@ INK_DOTS = 240  # marks a pen can leave, when the scene has a sheet to draw on
 INK_COLOR = [0.2, 0.36, 0.72, 1]
 INK_PARKED = -0.01  # unused marks wait inside the table top, out of sight
 CONTACT_SOLREF = [0.005, 1]  # stiffer than MuJoCo's default, so a tall stack of slender blocks does not sway and topple
-TCP_OFFSET = 0.14  # flange to the point between the fingertips
+TCP_OFFSET = 0.14  # flange to the tool point, between the finger pads
+FINGER_BASE, FINGER_LENGTH = 0.024, 0.124
+TIPS_BELOW_TCP = FINGER_BASE + FINGER_LENGTH - TCP_OFFSET  # the fingertips reach this far past the tool point
 FINGER_OPEN = 0.03
 THING_GROUP = 1  # geom group of the table and things; rays that look for a surface only see this group
 
@@ -37,16 +39,18 @@ def _add_thing(spec: mujoco.MjSpec, t: Thing, base: float) -> None:
     half_yaw = math.radians(t.yaw) / 2
     # A thing resting on another starts a hair above it and settles, rather than starting inside it.
     body = spec.worldbody.add_body(name=t.name, pos=[*t.pos, base + sz / 2 + (0.001 if base else 0)], quat=[math.cos(half_yaw), 0, 0, math.sin(half_yaw)])
-    # Fixed things also stop the gripper (conaffinity 3). Movable things do not (conaffinity 1).
-    common = {"rgba": [*COLORS[t.color], 1], "group": THING_GROUP, "conaffinity": 3 if t.fixed else 1,
-              "friction": [1.0, 0.01, 0.001], "density": 400, "solref": CONTACT_SOLREF}
+    # Collision bits: 1 the arm's links and things, 2 the gripper, 4 a held thing (see World.hold). Things meet the
+    # arm, the gripper and each other. A held thing meets the table and other things but not the arm holding it.
+    # Friction 0.5: wood on wood is about 0.3 to 0.5, so towers are no steadier than real ones.
+    common = {"rgba": [*COLORS[t.color], 1], "group": THING_GROUP, "conaffinity": 7,
+              "friction": [0.5, 0.01, 0.002], "density": 400, "solref": CONTACT_SOLREF}
 
     if t.shape in ("box", "sheet"):
         body.add_geom(name=t.name, type=BOX, size=[sx / 2, sy / 2, sz / 2], **common)
     elif t.shape == "cylinder":
-        body.add_geom(name=t.name, type=CYLINDER, size=[sx / 2, sz / 2], **common)
+        body.add_geom(name=t.name, type=CYLINDER, size=[sx / 2, sz / 2], **common, **ROLLING)
     elif t.shape == "rod":
-        body.add_geom(name=t.name, type=CYLINDER, size=[sz / 2, sx / 2], quat=[1, 0, 1, 0], **common)
+        body.add_geom(name=t.name, type=CYLINDER, size=[sz / 2, sx / 2], quat=[1, 0, 1, 0], **common, **ROLLING)
     elif t.shape == "bin":
         body.add_geom(name=t.name, type=BOX, size=[sx / 2, sy / 2, WALL / 2], pos=[0, 0, -sz / 2 + WALL / 2], **common)
         for i, (x, y, hx, hy) in enumerate([(sx / 2, 0, WALL / 2, sy / 2), (-sx / 2, 0, WALL / 2, sy / 2),
@@ -65,6 +69,11 @@ def _add_thing(spec: mujoco.MjSpec, t: Thing, base: float) -> None:
         weld = spec.add_equality(name=t.name, type=mujoco.mjtEq.mjEQ_WELD, objtype=mujoco.mjtObj.mjOBJ_BODY,
                                  name1="robot/gripper", name2=t.name, active=False)
         weld.solref = [0.004, 1]  # stiff, so a held thing does not lag behind the gripper
+
+
+# Round things resist rolling, as real ones do (a pencil has flats, a can a rim); without it a nudge sends them
+# rolling across the table. Rolling friction needs all six contact dimensions.
+ROLLING = {"condim": 6}
 
 
 def build_model(scene: SceneSpec) -> mujoco.MjModel:
@@ -86,17 +95,17 @@ def _compile(scene_json: str) -> mujoco.MjModel:
     world.add_light(pos=[0.4, -0.4, 1.6], dir=[-0.2, 0.5, -1], diffuse=[0.7, 0.7, 0.68])
     world.add_light(pos=[-0.6, 1.2, 1.2], dir=[0.4, -0.6, -1], diffuse=[0.3, 0.3, 0.32], castshadow=False)
     world.add_geom(name="table/top", type=BOX, size=[0.65, 0.5, 0.01], pos=[0, 0.35, -0.01], rgba=[1, 1, 1, 1],
-                   conaffinity=3, group=THING_GROUP, friction=[1.0, 0.01, 0.001], solref=CONTACT_SOLREF)
+                   conaffinity=7, group=THING_GROUP, friction=[0.5, 0.01, 0.001], solref=CONTACT_SOLREF)
 
-    # A simple parallel gripper on the UR5e's tool flange. Its geoms (contype 2) only meet conaffinity 3.
+    # A simple parallel gripper on the UR5e's tool flange. Its geoms (contype 2) meet the table and things.
     flange = spec.body("wrist_3_link")
     gripper = flange.add_body(name="gripper", pos=[0, 0.1, 0], quat=[-1, 1, 0, 0])
     gray = [0.32, 0.32, 0.36, 1]
     gripper.add_geom(name="gripper/palm", type=BOX, size=[0.045, 0.02, 0.012], pos=[0, 0, 0.012], rgba=gray, contype=2, conaffinity=0, group=2)
     for name, sign in (("finger_left", 1), ("finger_right", -1)):
-        finger = gripper.add_body(name=name, pos=[0, 0, 0.024])
+        finger = gripper.add_body(name=name, pos=[0, 0, FINGER_BASE])
         finger.add_joint(name=name, type=mujoco.mjtJoint.mjJNT_SLIDE, axis=[sign, 0, 0], range=[0, 0.04])
-        finger.add_geom(name=f"gripper/{name}", type=BOX, size=[0.004, 0.012, 0.062], pos=[0, 0, 0.062], rgba=gray, contype=2, conaffinity=0, group=2)
+        finger.add_geom(name=f"gripper/{name}", type=BOX, size=[0.004, 0.012, FINGER_LENGTH / 2], pos=[0, 0, FINGER_LENGTH / 2], rgba=gray, contype=2, conaffinity=0, group=2)
         act = spec.add_actuator(name=name, target=name, trntype=mujoco.mjtTrn.mjTRN_JOINT)
         act.set_to_position(kp=200, kv=20)
     gripper.add_site(name="tcp", pos=[0, 0, TCP_OFFSET])

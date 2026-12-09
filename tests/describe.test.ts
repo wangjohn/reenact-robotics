@@ -129,3 +129,24 @@ test("a recovery is told from the slip to how it ended", () => {
   const once = [event("step_failed", { path: "steps.0", attempt: 1 }), event("escalate", { path: "steps.0", reason: "x" }), event("recovery", { recovery: "odd" })];
   expect(recoveryStory(once)).toMatchObject({ failed: "X after 1 try.", forced: false, chosen: "The fixed policy chose: odd" });
 });
+
+test("low-level steps and routine calls read as sentences", () => {
+  expect(describeStep({ op: "move", to: "basket", height: 0.08 })).toBe("Move 8 cm above the basket");
+  expect(describeStep({ op: "move", to: "item", height: 0, yaw: 90, tilt: -30 })).toBe("Move to it, turned to 90°, tilted -30°");
+  expect(describeStep({ op: "move", to: "table", offset: [0.1, 0.5], straight: true })).toBe("Slide 5 cm above the table at x 0.10 m, y 0.50 m");
+  expect(describeStep({ op: "move", by: [0.02, -0.03, 0] })).toBe("Move 2 cm right, 3 cm nearer");
+  expect(describeStep({ op: "move", by: [0, 0.01, -0.1], until_touch: true })).toBe("Move 1 cm away, 10 cm down until it touches something");
+  expect(describeStep({ op: "move", by: [0, 0, 0] })).toBe("Move nowhere");
+  expect(describeStep({ op: "grip", close: true })).toBe("Close the gripper");
+  expect(describeStep({ op: "grip", close: false })).toBe("Open the gripper");
+  expect(describeStep({ op: "grip", close: false, width: 0.045 })).toBe("Open the gripper to 45 mm");
+  expect(describeStep({ op: "wait", seconds: 1.5 })).toBe("Wait 1.5 s");
+  expect(describeStep({ op: "call", routine: "carry_to", with: { thing: "pink_1", into: "item" } })).toBe("Carry to: the pink 1, it");
+  expect(describeStep({ op: "call", routine: "tidy" })).toBe("Tidy");
+  expect(stepKind({ op: "call", routine: "tidy" })).toBe("sensing");
+  expect(stepKind({ op: "move", by: [0, 0, 1] })).toBe("motion");
+});
+
+test("a status line names a low-level step while it runs", () => {
+  expect(statusLine([{ type: "step_start", frame: 0, op: "move", path: "routines.carry.steps.1", within: ["steps.0"] }])).toBe("Moving");
+});

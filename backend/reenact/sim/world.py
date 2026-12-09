@@ -11,8 +11,11 @@ from dataclasses import dataclass, field
 import mujoco
 import numpy as np
 
-from .model import FINGER_OPEN, THING_GROUP, build_model
+from .model import FINGER_OPEN, THING_GROUP, TIPS_BELOW_TCP, build_model
 from .scene import SceneSpec, Thing
+
+GRIP_DEPTH = 0.008  # meters: how far below a thing's top the fingertips must reach to hold it
+FINGER_CLEARANCE = 0.012  # meters each side: fingers open this far past what they are about to grasp or let go of
 
 HOME = np.array([0.0, 0.4, 0.35])
 FPS = 30
@@ -72,6 +75,19 @@ class World:
         axis = 2 if abs(m[2, 0]) > 0.7 else 0
         return math.degrees(math.atan2(m[1, axis], m[0, axis]))
 
+    def length_axis(self, name: str) -> np.ndarray:
+        """Unit vector along its longest side, in the world."""
+        return self.data.xmat[self.model.body(name).id].reshape(3, 3)[:, int(np.argmax(self.thing(name).size))].copy()
+
+    def ends(self, name: str) -> tuple[np.ndarray, np.ndarray]:
+        """The middles of its two ends along its longest side, lower one first: a pen's tip when it points down."""
+        half = self.length_axis(name) * max(self.thing(name).size) / 2
+        a, b = self.position(name) - half, self.position(name) + half
+        return (a, b) if a[2] <= b[2] else (b, a)
+
+    def bottom(self, name: str) -> float:
+        return float(self.position(name)[2] - self.half_height(name))
+
     def tilt(self, name: str) -> float:
         """How far its longest axis leans from upright, in degrees: 0 when it stands on end, 90 when it lies down."""
         m = self.data.xmat[self.model.body(name).id].reshape(3, 3)
@@ -79,6 +95,10 @@ class World:
 
     def standing(self, name: str) -> bool:
         return self.tilt(name) < STANDING_TILT
+
+    def top(self, name: str) -> float:
+        """The height of its highest point (a bin's rim)."""
+        return float(self.position(name)[2] + self.half_height(name))
 
     def half_height(self, name: str) -> float:
         """Half the thing's vertical extent as it lies now."""
@@ -157,13 +177,25 @@ class World:
         m.eq_data[weld, 3:6] = d.xmat[g].reshape(3, 3).T @ (d.xpos[b] - d.xpos[g])
         m.eq_data[weld, 6:10] = relquat
         d.eq_active[weld] = 1
+        self._collide_as(name, held=True)
         self.held = name
         self.grip = min(FINGER_OPEN, min(self.thing(name).size[:2]) / 2)
 
+    def _collide_as(self, name: str, held: bool) -> None:
+        """A held thing still meets the table and other things, but not the arm holding it (see model.py)."""
+        m = self.model
+        body = m.body(name).id
+        geoms = np.flatnonzero(m.geom_bodyid == body)
+        m.geom_contype[geoms] = m.body_contype[body] = 4 if held else 1
+        m.geom_conaffinity[geoms] = m.body_conaffinity[body] = 4 if held else 7
+
     def let_go(self) -> None:
+        """Open the fingers just clear of what was held, not all the way: things beside it stay untouched."""
         if self.held:
+            self.grip = min(FINGER_OPEN, min(self.thing(self.held).size[:2]) / 2 + FINGER_CLEARANCE)
+            self._collide_as(self.held, held=False)
             self.data.eq_active[self.model.equality(self.held).id] = 0
-        self.held, self.grip = None, FINGER_OPEN
+        self.held = None
 
     # --- time ---------------------------------------------------------------------
 
@@ -178,6 +210,47 @@ class World:
     def record(self) -> None:
         if self.recording is not None:
             self.recording.frames.append(np.hstack([self.data.xpos, self.data.xquat]).astype(np.float32))
+
+    def between_fingers(self) -> str | None:
+        """The movable thing the fingertips are around, if any: the point between them inside it, and far enough
+        below its top that the fingertips reach down its sides, not just over its top edge."""
+        for t in self.scene.things:
+            if t.fixed:
+                continue
+            body = self.model.body(t.name).id
+            top, tips = self.top(t.name), self.tcp[2] - TIPS_BELOW_TCP
+            if top - tips < min(GRIP_DEPTH, self.half_height(t.name)) - 0.001:
+                continue  # the fingertips do not reach far enough down its sides
+            # The middle of the stretch the finger pads cover must be inside it.
+            middle = np.array([*self.tcp[:2], (top + max(tips, self.bottom(t.name))) / 2])
+            local = self.data.xmat[body].reshape(3, 3).T @ (middle - self.data.xpos[body])
+            if np.all(np.abs(local) <= np.array(t.size) / 2 + 0.002):
+                return t.name
+        return None
+
+    def pressed_into(self, depth: float = 0.002) -> str | None:
+        """What the held thing is pressed into, more than `depth` meters deep ("table" for the table), if anything."""
+        m, d = self.model, self.data
+        held = m.body(self.held).id
+        for c in d.contact[: d.ncon]:
+            bodies = int(m.geom_bodyid[c.geom1]), int(m.geom_bodyid[c.geom2])
+            if held in bodies and c.dist < -depth:
+                other = m.body(bodies[1] if bodies[0] == held else bodies[0]).name
+                if not other.startswith("robot/"):
+                    return "table" if other == "world" else other
+        return None
+
+    def touching(self) -> bool:
+        """Whether the gripper, or what it holds, touches anything else."""
+        m, d = self.model, self.data
+        mine = {b for b in range(m.nbody) if m.body(b).name.startswith("robot/") and m.body(b).name != "robot/base"}
+        if self.held:
+            mine.add(m.body(self.held).id)
+        for c in d.contact[: d.ncon]:
+            sides = {int(m.geom_bodyid[c.geom1]) in mine, int(m.geom_bodyid[c.geom2]) in mine}
+            if c.dist < 0.0005 and sides == {True, False}:
+                return True
+        return False
 
     def arm_contacts(self) -> list[str]:
         """Names of the table or fixed things the arm or gripper is touching. Any touch counts:

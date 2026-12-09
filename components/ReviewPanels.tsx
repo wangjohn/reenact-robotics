@@ -10,7 +10,7 @@ import { useAction } from "@/lib/hooks";
 
 /** The side panels of the Review screen. Each one shows a different view of the same skill. */
 
-export function SkillPanel({ skill, runningPath, lastGoals }: { skill: Skill; runningPath: string | null; lastGoals?: Goal[] }) {
+export function SkillPanel({ skill, runningPath, within, lastGoals }: { skill: Skill; runningPath: string | null; within?: string[]; lastGoals?: Goal[] }) {
   const [code, setCode] = useState(false);
   return (
     <div className="flex flex-col gap-5 text-sm">
@@ -21,7 +21,7 @@ export function SkillPanel({ skill, runningPath, lastGoals }: { skill: Skill; ru
             {code ? "Show the steps" : "Show the code"}
           </Button>
         </div>
-        {code ? <CodeBlock>{JSON.stringify(skill.program, null, 2)}</CodeBlock> : <StepRows program={skill.program} runningPath={runningPath} />}
+        {code ? <CodeBlock>{JSON.stringify(skill.program, null, 2)}</CodeBlock> : <StepRows program={skill.program} runningPath={runningPath} within={within} />}
       </section>
       <section className="flex flex-col gap-2">
         <h3 className="text-xs font-semibold text-muted">Goals</h3>

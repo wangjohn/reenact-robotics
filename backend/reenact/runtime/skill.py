@@ -63,6 +63,53 @@ class Draw(_Step):
     strokes: list[Stroke] = Field(min_length=1)
 
 
+class Move(_Step):
+    """Move the tool point (between the fingertips) to a point named by role, or by a distance from where it is.
+    The low-level move: for what pick, place, push and draw do not cover."""
+
+    op: Literal["move"]
+    to: str | None = None  # a thing, a spot ("tray.spot_2"), "table" or "item"; omit with "by"
+    offset: tuple[float, float] | None = None  # meters, in the target's own frame (on the table: the point)
+    height: float = 0.05  # meters above the target's top (the table's surface for "table")
+    by: tuple[float, float, float] | None = None  # meters from where the tool is now, on the robot's x, y and up
+    yaw: float | None = None  # degrees: the line the fingers close along, in the target's frame (robot's for "by")
+    tilt: float | None = Field(default=None, ge=-90, le=90)  # degrees the tool leans from pointing straight down
+    speed: float | None = Field(default=None, gt=0, le=0.5)  # meters a second
+    straight: bool | None = None  # a straight line from here (as when sliding or pushing), not up, over and down
+    until_touch: bool | None = None  # with "by": stop as soon as the gripper or what it holds touches something
+
+    @model_validator(mode="after")
+    def _where(self) -> Move:
+        if (self.to is None) == (self.by is None):
+            raise ValueError('A move gives either "to" (a place by role) or "by" (a distance from here)')
+        if self.until_touch and (self.by is None or self.yaw is not None or self.tilt is not None):
+            raise ValueError('"until_touch" goes with "by", and turns or tilts nothing: turn or tilt in a move before it')
+        return self
+
+
+class Grip(_Step):
+    """Close the fingers (holding whatever is between them, or making a closed pusher) or open them (letting go)."""
+
+    op: Literal["grip"]
+    close: bool
+    width: float | None = Field(default=None, gt=0, le=0.06)  # opening: meters between the fingertips; omit for all the way
+
+
+class Wait(_Step):
+    op: Literal["wait"]
+    seconds: float = Field(gt=0, le=10)
+
+
+class Call(BaseModel):
+    """Run one of the program's routines, with its parameters set to things (or "item"). Retries belong on the
+    routine's own steps."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    op: Literal["call"]
+    routine: str
+    with_: dict[str, str] = Field(default_factory=dict, alias="with")
+
+
 class Branch(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
     op: Literal["branch"]
@@ -80,14 +127,24 @@ class Each(BaseModel):
     steps: list[Step] = Field(min_length=1)
 
 
-Step = Annotated[Pick | Place | Push | Draw | Branch | Each, Field(discriminator="op")]
+Step = Annotated[Pick | Place | Push | Draw | Move | Grip | Wait | Call | Branch | Each, Field(discriminator="op")]
 Branch.model_rebuild()
 Each.model_rebuild()
+
+
+class Routine(BaseModel):
+    """Steps with a name, run by a "call" step. Each parameter is a name that the steps use where they name a
+    thing, and that the call sets."""
+
+    model_config = ConfigDict(extra="forbid")
+    params: list[str] = Field(default_factory=list)
+    steps: list[Step] = Field(min_length=1)
 
 
 class Program(BaseModel):
     model_config = ConfigDict(extra="forbid")
     for_each: str | None = None  # "item in <group>"; omit to run the steps once
+    routines: dict[str, Routine] | None = None
     steps: list[Step] = Field(min_length=1)
 
     def to_json(self) -> dict:

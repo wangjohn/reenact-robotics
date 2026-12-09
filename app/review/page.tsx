@@ -100,7 +100,8 @@ function Review() {
   };
 
   const running = player.playing;
-  const runningPath = running ? ([...player.events].reverse().find((e) => e.type === "step_start")?.path ?? null) : null;
+  const runningStep = running ? [...player.events].reverse().find((e) => e.type === "step_start") : undefined;
+  const runningPath = runningStep?.path ?? null;
   const stageScene = player.simulation?.scene_id ?? scene;
   const checks = s.evidence.video_checks;
 
@@ -204,7 +205,7 @@ function Review() {
         )}
 
         <div className="flex-1 p-5 lg:overflow-y-auto">
-          {view === "Skill" && <SkillPanel skill={s} runningPath={runningPath} lastGoals={running ? undefined : player.simulation?.result?.goals} />}
+          {view === "Skill" && <SkillPanel skill={s} runningPath={runningPath} within={runningStep?.within} lastGoals={running ? undefined : player.simulation?.result?.goals} />}
           {view === "Evidence" && <EvidencePanel skill={s} />}
           {view === "Log" && <LogPanel events={player.events} />}
           {view === "Runs" && (
