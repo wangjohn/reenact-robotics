@@ -44,7 +44,7 @@ One folder per case in `cases/`, with `case.json`:
   With it, `anywhere: true` lets a layout on the table move as a whole, when nothing in the video marks its spot.
   `tolerance`: meters allowed for points of the table in place of 1 cm (a phone video cannot show spacing closer).
   A goal's `after` checks order (all pink in before any blue). `one_push: true`:
-  the things fell from one push while standing, not laid down by hand. `rule_check`: a file with a second
+  the things all stood, then fell with at most one push and none held again (not laid down by hand). `rule_check`: a file with a second
   scene and its goals.
 - `video`: the clip, relative to the case folder, when it lives elsewhere (John's clips are in
   `examples/videos/`). Default `video.mp4` in the folder.

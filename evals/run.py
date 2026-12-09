@@ -42,12 +42,11 @@ def grade(skill, scene, goals: list[dict], interchangeable: bool = False, one_pu
     """Run a skill on a scene with the reference goals in place of its own, so the executor checks them, order
     ("after") included. Goals that name a thing the scene lacks count as missed (the executor's own check would
     skip them). `"stand": false` means the thing must lie down. With `interchangeable`, any of the things the
-    goals name may fill each place, each at most once: identical blocks make one tower. With `anywhere` too, the
-    places on the table may all move together, for a layout whose spot nothing in the video marks, and
-    `tolerance` (meters) replaces the executor's 1 cm for points of the table, since a phone video cannot show
-    spacing that closely. `one_push`:
-    every goal's thing stood at some point, and after that none was held again and there was at most one push
-    step, so they fell together and were not laid down by hand."""
+    goals name may fill each place, each at most once: identical blocks make one tower. Also only with
+    `interchangeable`: `anywhere` lets the places on the table move together, for a layout whose spot nothing in
+    the video marks, and `tolerance` (meters) replaces the executor's 1 cm for points of the table, since a phone
+    video cannot show spacing that closely. `one_push`: every goal's thing stood at some point, and after that
+    none was held again and there was at most one push step, so they fell together and were not laid down."""
     import numpy as np
 
     from reenact.runtime.executor import check_goals, goal_met, run_skill, validate_skill
@@ -62,7 +61,7 @@ def grade(skill, scene, goals: list[dict], interchangeable: bool = False, one_pu
         return {"ok": False, "own_ok": False, "met": 0, "total": len(goals), "why": "; ".join(problems)}
     world = World(scene)
     names = {thing.name for thing in scene.things}
-    things = {g["object"] for g in goals}
+    things = list(dict.fromkeys(g["object"] for g in goals))
     after = []  # after each finished step: whether every goal's thing stood, what was held, and the step's op
 
     def watch(event: dict) -> None:
@@ -76,13 +75,15 @@ def grade(skill, scene, goals: list[dict], interchangeable: bool = False, one_pu
         return goal.get("stand") is False and world.standing(name)
 
     if interchangeable:  # match goals to things one to one, so a thing that could fill two places fills the right one
-        things = list(dict.fromkeys(g["object"] for g in goals))
+
+        def spot(goal: dict) -> np.ndarray:
+            return np.asarray(goal.get("offset") or (0.0, 0.0), dtype=float)
 
         def holds(goal: dict, name: str) -> bool:
             if name not in names or goal.get("on", "table").partition(".")[0] not in names | {"table"}:
                 return False
             if tolerance and goal.get("on") == "table":  # a looser spot; standing or lying still exactly as asked
-                near = np.linalg.norm(world.position(name)[:2] - np.asarray(goal["offset"])) <= tolerance
+                near = np.linalg.norm(world.position(name)[:2] - spot(goal)) <= tolerance
                 return bool(near) and (not goal.get("stand") or world.standing(name)) and not lying_wrong(goal, name)
             return goal_met(Goal(**{**goal, "object": name}), world) and not lying_wrong(goal, name)
 
@@ -106,12 +107,13 @@ def grade(skill, scene, goals: list[dict], interchangeable: bool = False, one_pu
         if anywhere and anchor:  # the same layout moved so that one of the things is at the anchor goal's spot
             for name in things:
                 if name in names:
-                    dx, dy = world.position(name)[:2] - anchor["offset"]
-                    layouts.append([{**g, "offset": [g["offset"][0] + dx, g["offset"][1] + dy]} if g.get("on") == "table" else g for g in goals])
+                    shift = world.position(name)[:2] - spot(anchor)
+                    layouts.append([{**g, "offset": (spot(g) + shift).tolist()} if g.get("on") == "table" else g for g in goals])
         met = max(map(matched, layouts))
     else:
         met = sum(r["met"] and not lying_wrong(r, r["object"]) for r in result.goals)
-    why = [result.reason or "", f"{met} of {len(goals)} reference goals met" if met < len(goals) else ""] + [f"{r['object']} before {', '.join(r['out_of_order'])}" for r in result.goals if "out_of_order" in r]
+    why = [result.reason or "", f"{met} of {len(goals)} reference goals met" if met < len(goals) else ""]
+    why += [f"{r['object']} before {', '.join(r['out_of_order'])}" for r in result.goals if "out_of_order" in r]
     # Low-level steps can push too, so this asks what happened, not which op did it: everything stood at some
     # point, and after that none of them was held again and there was at most one push step.
     stood = max((i for i, (all_up, _, _) in enumerate(after) if all_up), default=None)
