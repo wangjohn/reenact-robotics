@@ -44,14 +44,21 @@ function mayJoin(email: string): boolean {
   return allowed.some((entry) => entry === "*" || entry === email || (entry.startsWith("@") && email.endsWith(entry)));
 }
 
-/** SIGNUP_CODES lists access codes that let anyone create an account, such as one given to reviewers. The sign-in
- * page keeps a typed or linked code in the `reenact_access` cookie, so the code also reaches a GitHub or Google sign-up. */
+/** SIGNUP_CODES lists access codes that let anyone create an account, such as one given to reviewers. A code is
+ * given as a link, /join/CODE, which keeps it in the `reenact_access` cookie (app/join), so the sign-up check below
+ * finds it whether the account is made with email, GitHub or Google. */
+export function isAccessCode(code: string): boolean {
+  const codes = (env.SIGNUP_CODES ?? "").split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean);
+  return codes.includes(code.trim().toLowerCase());
+}
+
+export const ACCESS_COOKIE = "reenact_access";
+
 function hasAccessCode(headers?: Headers | null): boolean {
-  const codes = (env.SIGNUP_CODES ?? "").split(",").map((code) => code.trim().toLowerCase()).filter(Boolean);
-  const given = /(?:^|;\s*)reenact_access=([^;]*)/.exec(headers?.get("cookie") ?? "")?.[1];
+  const given = new RegExp(`(?:^|;\\s*)${ACCESS_COOKIE}=([^;]*)`).exec(headers?.get("cookie") ?? "")?.[1];
   if (!given) return false;
   try {
-    return codes.includes(decodeURIComponent(given).trim().toLowerCase());
+    return isAccessCode(decodeURIComponent(given));
   } catch {
     return false; // a cookie that is not valid percent-encoding
   }

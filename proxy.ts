@@ -1,4 +1,4 @@
-/** Runs before every page and backend call. Only the homepage and signing in are public. */
+/** Runs before every page and backend call. Only the homepage and signing in (with invitation and join links) are public. */
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 import { auth } from "@/lib/auth";
@@ -9,7 +9,7 @@ export async function proxy(request: NextRequest) {
 
   // Pages: send a visitor who is not signed in to the sign-in page, and bring them back afterwards.
   if (!pathname.startsWith("/api/")) {
-    if (signedIn || pathname === "/sign-in" || pathname.startsWith("/accept-invitation/")) return NextResponse.next();
+    if (signedIn || pathname === "/sign-in" || pathname.startsWith("/accept-invitation/") || pathname.startsWith("/join/")) return NextResponse.next();
     if (pathname === "/") return NextResponse.rewrite(new URL("/welcome", request.url)); // the public homepage, at the same address as the app's Home
     const signIn = new URL("/sign-in", request.url);
     signIn.searchParams.set("next", pathname + search);

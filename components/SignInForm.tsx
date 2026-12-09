@@ -15,13 +15,6 @@ function samePage(asked: string | null): string {
   return url.origin === window.location.origin && !/^\/[/\\]/.test(url.pathname) ? url.pathname + url.search + url.hash : "/";
 }
 
-/** Keeps an access code where the server's sign-up check reads it (lib/auth.ts), so it also covers GitHub and Google. */
-function keepAccessCode(code: string) {
-  if (!code.trim()) return;
-  const secure = window.location.protocol === "https:" ? "; secure" : "";
-  document.cookie = `reenact_access=${encodeURIComponent(code.trim())}; path=/; max-age=86400; samesite=lax${secure}`;
-}
-
 type Mode = "Sign in" | "Create account" | "Enter your code" | "Reset password" | "Choose a new password";
 
 /** Sign in or create an account with GitHub, Google or email. Also handles a forgotten password. */
@@ -34,9 +27,8 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
-  const linked = params.get("code") ?? ""; // a reviewer's link: /sign-in?code=...
-  const [access, setAccess] = useState(linked);
-  const [mode, setMode] = useState<Mode>(token ? "Choose a new password" : linked ? "Create account" : "Sign in");
+  const joining = params.get("join") === "1"; // arrived from a reviewer's link, /join/CODE (app/join)
+  const [mode, setMode] = useState<Mode>(token ? "Choose a new password" : joining ? "Create account" : "Sign in");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -46,7 +38,6 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
     setBusy(true);
     setError(null);
     setNotice(null);
-    if (mode === "Create account") keepAccessCode(access);
     const result =
       mode === "Sign in"
         ? await authClient.signIn.email({ email, password })
@@ -64,7 +55,7 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
       setNotice(
         unconfirmed
           ? `Confirm your email first. We sent a code to ${email}.`
-          : `We sent a code to ${email}. Reenact is invite-only for now, so no code arrives unless this address was invited or you gave a valid access code. If nothing comes, check the access code, or go back to Sign in and reset your password.`,
+          : `We sent a code to ${email}. Reenact is invite-only for now, so no code arrives unless this address was invited or you came from a join link. If nothing comes, go back to Sign in and reset your password.`,
       );
     } else if (result.error) setError(mode === "Enter your code" ? "That code is wrong or too old. Sign in again to get a new one." : (result.error.message ?? "Something went wrong."));
     else if (mode === "Sign in" || mode === "Enter your code") router.push(next);
@@ -76,10 +67,7 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
     }
   };
 
-  const social = (provider: "github" | "google") => {
-    keepAccessCode(access);
-    void authClient.signIn.social({ provider, callbackURL: next });
-  };
+  const social = (provider: "github" | "google") => void authClient.signIn.social({ provider, callbackURL: next });
   const wantsEmail = mode !== "Choose a new password" && mode !== "Enter your code";
   const wantsPassword = mode !== "Reset password" && mode !== "Enter your code";
   const switchTo = (to: Mode) => (
@@ -89,14 +77,7 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
   );
 
   return (
-    <Entry title={mode} line={mode === "Sign in" ? "Reenact is invite-only for now." : undefined}>
-      {mode === "Create account" &&
-        // Above the GitHub and Google buttons, because a code also lets those create an account.
-        (linked ? (
-          <Note tone="ok">Your access code is ready. Create an account any way below.</Note>
-        ) : (
-          <Input placeholder="Access code, if you have one" aria-label="Access code" autoComplete="off" value={access} onChange={(e) => setAccess(e.target.value)} />
-        ))}
+    <Entry title={mode} line={mode === "Sign in" ? "Reenact is invite-only for now." : mode === "Create account" && joining ? "You're invited. Create an account to look around." : undefined}>
       {(mode === "Sign in" || mode === "Create account") && (github || google) && (
         <>
           <div className="flex flex-col gap-3">
