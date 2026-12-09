@@ -1,0 +1,1599 @@
+{
+ "title": "Block tower",
+ "prompt": "Build this jenga tower in exactly this orientation. Color doesn't matter.",
+ "status": "ready",
+ "video": "video.mp4",
+ "video_name": "video.mp4",
+ "keyframes": [
+  {
+   "t": 0.0,
+   "image": "image-1.jpg"
+  },
+  {
+   "t": 0.6,
+   "image": "image-2.jpg"
+  },
+  {
+   "t": 2.2,
+   "image": "image-3.jpg"
+  },
+  {
+   "t": 4.4,
+   "image": "image-4.jpg"
+  },
+  {
+   "t": 6.4,
+   "image": "image-5.jpg"
+  },
+  {
+   "t": 8.6,
+   "image": "image-6.jpg"
+  },
+  {
+   "t": 12.8,
+   "image": "image-7.jpg"
+  },
+  {
+   "t": 15.87,
+   "image": "image-8.jpg"
+  }
+ ],
+ "log": [
+  {
+   "id": 1,
+   "kind": "thinking",
+   "text": "I'm going to start by pulling a few frames to see what's in the video.\n\n",
+   "t": 1.3
+  },
+  {
+   "id": 2,
+   "kind": "tool",
+   "text": "Picking keyframes from the video",
+   "t": 1.3,
+   "tool": "sample_frames",
+   "status": "ok",
+   "detail": "8 frames",
+   "image": "image-9.jpg"
+  },
+  {
+   "id": 3,
+   "kind": "thinking",
+   "text": "I'm going through the tower layer by layer, then counting the blocks, which looks like roughly eight. Next I'll check the final frame more closely and compare it with the start.\n\n",
+   "t": 4.0
+  },
+  {
+   "id": 4,
+   "kind": "tool",
+   "text": "Looking closely at the video",
+   "t": 4.0,
+   "tool": "look_at_frame",
+   "status": "ok",
+   "detail": "15.9 seconds in",
+   "image": "image-10.jpg"
+  },
+  {
+   "id": 5,
+   "kind": "tool",
+   "text": "Looking closely at the video",
+   "t": 4.0,
+   "tool": "look_at_frame",
+   "status": "ok",
+   "detail": "0.0 seconds in",
+   "image": "image-11.jpg"
+  },
+  {
+   "id": 6,
+   "kind": "thinking",
+   "text": "I've settled on eight blocks for the final tower, with the standing pieces in each level running side by side along the camera's x axis. The standing blocks look narrow from the front, roughly 1.5 cm wide, so they're probably jenga-style pieces around 1.5 by 2.\n\nI'm working out the block dimensions from the visible proportions: the legs look about 1.5 cm across and the flat crossbar about 7.5 cm long. The thin side of each standing block probably faces right, with the wider face toward the camera.\n\nNow I'm checking the block proportions against the leg and bar measurements, and the legs seem to show their thinner face toward the camera, which would put the wide face sideways along x.\n\nI'm checking the leg measurements against the bar: the legs come out around 2.5 cm across the face toward the camera, with the thin 1.5 cm side running along x. That makes the bar lie flat, its wider side in y, which fits with the starting blocks.\n\nI'm checking the leg spacing against the bar: the legs sit about 4.4 cm apart, roughly 2.2 cm either side of center. The visible width along x is about 2.3 cm, which conflicts with a 1.5 cm thickness on that axis, so the thinner side probably faces the camera's y direction instead.\n\nI'm placing the red block standing on top of the wood one at the center, with both oriented wide-face toward the camera, so the yaw is 90 for these levels too.\n\nI'm now placing the blocks in their starting positions: I'll lay them flat in a row on the robot's side, spaced apart, with the tower location set somewhere near the center of the table.\n\nI'm now estimating where the blocks start: they look clustered near the far end, so I'll guess a spot near the center of the table. The camera's left looks like the robot's right, which would put the tower on the robot's +x side relative to the blocks.\n\nI'm laying the eight blocks out in two columns of four on the robot's side, spaced so they don't overlap, and putting the tower site a bit toward the robot's +x side.\n\nI'm going to place the two legs first, with the wide faces toward the robot, and then lay the bar across them. The tower site is still empty between the legs, so I need to make sure the bar actually rests on both legs rather than dropping to the table.\n\nI'm planning the tower sequence: two legs first, then the bar across them, then the second set of legs and the second bar, with the wood block standing at the center. The legs will be stood with their wide face toward the robot, and the bar has to rest on both legs rather than drop to the table.\n\nI'm deciding how to express the goals for each block. The legs can sit on the table at the tower site with a stand orientation, and the bar should rest on both legs, but the goal format only lets each object name one place. I'm leaning toward relating each piece to a neighbor rather than using offsets, since offsets would be measured in the target's rotated frame and I'm not sure how that would map.\n\nI'm settling the goals: bar1 rests on leg1, leg3 and leg4 rest on bar1, bar2 sits on leg3, and the wood and red blocks stack on top of bar2. Legs 1 and 2 go on the table at the tower site, standing, with offsets. I'll also name the blocks by role and color, though the colors don't matter for the build.\n\nTower height comes out to about 33 cm across the six pieces, which should be within reach. I don't think I need to ask the teacher anything, since the colors don't matter and the orientations are already specified. I'll go ahead and build the scene.\n\n",
+   "t": 45.2
+  },
+  {
+   "id": 7,
+   "kind": "thinking",
+   "text": "The tower is 8 Jenga-style blocks in a two-layer arrangement, and I'm placing them now, starting with the blocks lying flat in a loose cluster.\n\n",
+   "t": 45.2
+  },
+  {
+   "id": 8,
+   "kind": "tool",
+   "text": "Building the scene",
+   "t": 45.2,
+   "tool": "build_scene",
+   "status": "ok",
+   "detail": "8 things",
+   "image": "image-13.jpg",
+   "check": {
+    "matches": false,
+    "differences": "Video shows the blocks in a loose, scattered cluster with several turned at different angles (some angled diagonally, a pink and red block lying across others), not a neat grid; simulation shows eight blocks in a tidy 3x3-style grid, all aligned with yaw 0.\nVideo cluster contains several light blue blocks, an orange, pink blocks, a red and a light wood block arranged irregularly; simulation places them in fixed rows (blue/orange/blue, pink/blue/pink, wood/red).",
+    "moment": "start",
+    "t": 0.0,
+    "frame": "image-12.jpg"
+   }
+  },
+  {
+   "id": 9,
+   "kind": "thinking",
+   "text": "I'm aiming for a looser grouping of the shapes, with varied angles and no overlap between them.\n\n",
+   "t": 54.9
+  },
+  {
+   "id": 10,
+   "kind": "note",
+   "text": "Rebuilding with a looser, angled cluster closer to the video.",
+   "t": 54.9
+  },
+  {
+   "id": 11,
+   "kind": "tool",
+   "text": "Building the scene",
+   "t": 54.9,
+   "tool": "build_scene",
+   "status": "ok",
+   "detail": "8 things",
+   "image": "image-15.jpg",
+   "check": {
+    "matches": false,
+    "differences": "Video shows the blocks far back at the table's back edge near the wall, while the simulation has them clustered mid-table around y\u22480.45\u20130.55.\nVideo shows the red block lying roughly sideways (left-right) in front of and beside the pink block, while the simulation has it nearly perpendicular (yaw 70\u00b0) and set apart toward the robot.\nVideo shows the blocks packed tightly together and overlapping in a compact group, while the simulation has them spread out with gaps between them.",
+    "moment": "start",
+    "t": 0.0,
+    "frame": "image-14.jpg"
+   }
+  },
+  {
+   "id": 12,
+   "kind": "thinking",
+   "text": "I'm working out where the blocks should sit. The camera's far side is near the robot, since the robot is across from it, so the cluster should go toward the robot's end of the table, around y 0.30 to 0.36, kept compact with the red block in the group.\n\nI'm settling the spacing now: three rows at y 0.30, 0.33, and 0.36, with the depth at 0.025, and columns about 0.08 apart. I'll keep yaw changes small so nothing overlaps.\n\n",
+   "t": 66.5
+  },
+  {
+   "id": 13,
+   "kind": "note",
+   "text": "Moving the cluster to the robot's side of the table (the far edge from the camera) and packing it tighter.",
+   "t": 66.5
+  },
+  {
+   "id": 14,
+   "kind": "tool",
+   "text": "Building the scene",
+   "t": 66.5,
+   "tool": "build_scene",
+   "status": "ok",
+   "detail": "8 things",
+   "image": "image-17.jpg",
+   "check": {
+    "matches": true,
+    "differences": "None",
+    "moment": "start",
+    "t": 0.0,
+    "frame": "image-16.jpg"
+   }
+  },
+  {
+   "id": 15,
+   "kind": "thinking",
+   "text": "I'm working out where the tower sits relative to the cluster: it's to the image left of the cluster, on the person's side. Since the camera faces the robot, image left corresponds to the robot's +x, so the tower should be roughly 0.15 m in +x from the cluster center, landing around x\u22480.19 and a similar y of about 0.33.\n\nI'm settling the tower's exact spot at about (0.22, 0.34), which puts the legs at x 0.198 and 0.242 and keeps the leg footprint clear of the cluster. For the stacked placements I'll use the learned approach with retries, since the 4.4 cm leg spacing has to hold for the bar to rest properly.\n\nI'm going to offset the legs on the bars in the bar's own frame, so leg3 sits at -0.022 and leg4 at +0.022, and I'm still unsure how bar2's frame rotates over leg3. Since the goal format seems to mean \"whatever is at that point,\" I'll just use table offsets for the bars, wood, and legs, and put the red block on the wood. I'll test whether legs 3 and 4 count as resting on the table, and see what happens.\n\n",
+   "t": 93.7
+  },
+  {
+   "id": 16,
+   "kind": "thinking",
+   "text": "The scene matches, and I'm building the skill at (0.22, 0.34), to the robot's right, with its legs standing on end and the flat blocks laid across.\n\n",
+   "t": 93.7
+  },
+  {
+   "id": 17,
+   "kind": "tool",
+   "text": "Writing the skill",
+   "t": 93.7,
+   "tool": "write_skill",
+   "status": "ok",
+   "detail": "build-jenga-tower v1"
+  },
+  {
+   "id": 18,
+   "kind": "tool",
+   "text": "Running it in simulation",
+   "t": 93.7,
+   "tool": "run_simulation",
+   "status": "ok",
+   "simulation_id": 3,
+   "detail": "8 of 8 goals met",
+   "passed": true,
+   "image": "image-19.jpg",
+   "check": {
+    "matches": true,
+    "differences": "None",
+    "moment": "end",
+    "t": 15.9,
+    "frame": "image-18.jpg"
+   }
+  },
+  {
+   "id": 19,
+   "kind": "thinking",
+   "text": "The front image has a slightly odd perspective, but the check passed and every goal is met, so I'm done.\n\n",
+   "t": 102.4
+  },
+  {
+   "id": 20,
+   "kind": "note",
+   "text": "I've built the scene and written the skill, and the first simulated run built the whole tower: all 8 goals were met and the check found the same change as the video.\n\n**What the skill does:** it builds the tower from your video out of 8 Jenga-style blocks, bottom to top:\n1. Two blocks stand on end, side by side and 4.4 cm apart (center to center), with their wide faces toward the robot.\n2. One block lies flat across their tops, running left to right.\n3. Two more blocks stand on end on that bar, in the same positions as the first two.\n4. One block lies flat across them.\n5. One block stands on end in the middle of that bar.\n6. One last block stands on end on top of it.\n\nEvery stacked placement uses the learned placement policy with 3 retries. If a block can't be picked up or placed, the robot stops and calls a person rather than skipping it, because the levels above need every block.\n\n**What I assumed:**\n- **Block size:** about 7.5 \u00d7 2.5 \u00d7 1.5 cm, standard Jenga proportions. I judged this from how the blocks look in the video, because there was no sheet of paper or other known-size reference to measure against.\n- **Orientation:** in the video the standing blocks show their 2.5 cm face to the camera and the flat blocks run left to right, so the skill copies that.\n- **Start and position:** the blocks start lying flat in a tight cluster near the robot. The tower goes up at (0.22, 0.34), to the robot's right of the cluster, as in the video.\n- **Color:** it doesn't matter, as you said. The block names (leg1, bar1, \u2026) only decide which block goes where.\n- **Top block:** in the video it sits about half a centimetre off center. I took that as a slip and centered it.\n\n**How I tested it:** the scene matched the start of the video on the third try, after I moved the blocks closer together and to the robot's side of the table. I then ran the skill once in simulation.\n\n**Verdict:** the simulated end state matches the end of the video.",
+   "t": 102.4
+  },
+  {
+   "id": 21,
+   "kind": "done",
+   "text": "Ready for you to review",
+   "t": 102.4
+  }
+ ],
+ "scene_id": 13,
+ "skill_id": 12,
+ "scenes": [
+  {
+   "id": 13,
+   "name": "Jenga blocks for a tower",
+   "spec": {
+    "things": [
+     {
+      "name": "leg1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.12,
+       0.3
+      ],
+      "yaw": 5.0,
+      "color": "blue",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "leg2",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.04,
+       0.3
+      ],
+      "yaw": -5.0,
+      "color": "orange",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "bar1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.09,
+       0.335
+      ],
+      "yaw": 8.0,
+      "color": "blue",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "leg3",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.05,
+       0.368
+      ],
+      "yaw": 0.0,
+      "color": "pink",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "leg4",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.04,
+       0.3
+      ],
+      "yaw": 3.0,
+      "color": "blue",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "bar2",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.005,
+       0.335
+      ],
+      "yaw": -4.0,
+      "color": "pink",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "wood_block",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.085,
+       0.335
+      ],
+      "yaw": 6.0,
+      "color": "wood",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "red_block",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.03,
+       0.368
+      ],
+      "yaw": -3.0,
+      "color": "red",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     }
+    ]
+   }
+  }
+ ],
+ "skills": [
+  {
+   "id": 12,
+   "name": "build-jenga-tower",
+   "description": "Builds a three-level Jenga tower: two standing legs under a flat crossbar, twice, then two blocks standing on end at the top.",
+   "intent": "## Goal\nBuild the Jenga tower shown in the video, in the same orientation, from 8 Jenga-style blocks (about 7.5 x 2.5 x 1.5 cm) that start lying flat on the table. From the bottom up:\n1. Two blocks stand on end, 4.4 cm apart (center to center) along the robot's left-right axis, wide faces toward the robot.\n2. One block lies flat across their tops, its long side left-right.\n3. Two more blocks stand on end on that bar, directly above the first two legs, in the same orientation.\n4. One block lies flat across their tops, its long side left-right.\n5. One block stands on end in the middle of that bar, wide face toward the robot.\n6. One last block stands on end on top of it.\nThe tower is built at the point (0.22, 0.34) on the table, to the right of where the blocks start, as in the video.\n\n## Taught by\nOne video demonstration (about 16 s) plus the teacher's instruction: \"Build this jenga tower in exactly this orientation. Color doesn't matter.\"\n\n## Clarifications\n- Color doesn't matter (teacher). The block names (leg1, bar1, ...) only fix which block goes where. The colors in the scene copy the video, but any block can fill any role.\n- Orientation was read from the video: the standing blocks show their wide (2.5 cm) face to the camera and the flat bars run left-right. So legs are stood with yaw 90 and bars laid with yaw 0.\n- In the video the top standing block sits about 0.5 cm off center. I took that as a slip and centered it.\n\n## Preconditions\n- Eight Jenga-style blocks of the same size, lying flat and within reach.\n- An empty area of about 10 x 6 cm of clear table around (0.22, 0.34), with room above it for a tower about 33 cm tall.\n\n## If something goes wrong\n- A block can't be picked up: retry. If it still fails, stop and call a person, because every block is needed for the tower.\n- A placement misses (a leg falls over, or a bar doesn't rest on both legs): retry the placement. If it still fails, stop and call a person. Don't skip a block, since the levels above would have nothing to stand on.\n- The tower falls or is knocked over: stop and call a person.",
+   "program": {
+    "steps": [
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "pick",
+      "object": "leg1"
+     },
+     {
+      "retries": 3,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.198,
+       0.34
+      ],
+      "yaw": 90.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "pick",
+      "object": "leg2"
+     },
+     {
+      "retries": 3,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.242,
+       0.34
+      ],
+      "yaw": 90.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "pick",
+      "object": "bar1"
+     },
+     {
+      "retries": 3,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.22,
+       0.34
+      ],
+      "yaw": 0.0,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "pick",
+      "object": "leg3"
+     },
+     {
+      "retries": 3,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.198,
+       0.34
+      ],
+      "yaw": 90.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "pick",
+      "object": "leg4"
+     },
+     {
+      "retries": 3,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.242,
+       0.34
+      ],
+      "yaw": 90.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "pick",
+      "object": "bar2"
+     },
+     {
+      "retries": 3,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.22,
+       0.34
+      ],
+      "yaw": 0.0,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "pick",
+      "object": "wood_block"
+     },
+     {
+      "retries": 3,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "table",
+      "offset": [
+       0.22,
+       0.34
+      ],
+      "yaw": 90.0,
+      "stand": true,
+      "learned": true
+     },
+     {
+      "retries": 2,
+      "on_fail": "stop",
+      "op": "pick",
+      "object": "red_block"
+     },
+     {
+      "retries": 3,
+      "on_fail": "stop",
+      "op": "place",
+      "on": "wood_block",
+      "yaw": 90.0,
+      "stand": true,
+      "learned": true
+     }
+    ]
+   },
+   "goals": [
+    {
+     "object": "leg1",
+     "on": "table",
+     "offset": [
+      0.198,
+      0.34
+     ],
+     "stand": true
+    },
+    {
+     "object": "leg2",
+     "on": "table",
+     "offset": [
+      0.242,
+      0.34
+     ],
+     "stand": true
+    },
+    {
+     "object": "bar1",
+     "on": "table",
+     "offset": [
+      0.22,
+      0.34
+     ]
+    },
+    {
+     "object": "leg3",
+     "on": "table",
+     "offset": [
+      0.198,
+      0.34
+     ],
+     "stand": true
+    },
+    {
+     "object": "leg4",
+     "on": "table",
+     "offset": [
+      0.242,
+      0.34
+     ],
+     "stand": true
+    },
+    {
+     "object": "bar2",
+     "on": "table",
+     "offset": [
+      0.22,
+      0.34
+     ]
+    },
+    {
+     "object": "wood_block",
+     "on": "table",
+     "offset": [
+      0.22,
+      0.34
+     ],
+     "stand": true
+    },
+    {
+     "object": "red_block",
+     "on": "wood_block",
+     "stand": true
+    }
+   ],
+   "scene_id": 13,
+   "evidence": {
+    "video": "video.mp4",
+    "prompt": "Build this jenga tower in exactly this orientation. Color doesn't matter.",
+    "keyframes": [
+     0.0,
+     0.6,
+     2.2,
+     4.4,
+     6.4,
+     8.6,
+     12.8,
+     15.87
+    ],
+    "session_id": 2,
+    "verdict": "I've built the scene and written the skill, and the first simulated run built the whole tower: all 8 goals were met and the check found the same change as the video.\n\n**What the skill does:** it builds the tower from your video out of 8 Jenga-style blocks, bottom to top:\n1. Two blocks stand on end, side by side and 4.4 cm apart (center to center), with their wide faces toward the robot.\n2. One block lies flat across their tops, running left to right.\n3. Two more blocks stand on end on that bar, in the same positions as the first two.\n4. One block lies flat across them.\n5. One block stands on end in the middle of that bar.\n6. One last block stands on end on top of it.\n\nEvery stacked placement uses the learned placement policy with 3 retries. If a block can't be picked up or placed, the robot stops and calls a person rather than skipping it, because the levels above need every block.\n\n**What I assumed:**\n- **Block size:** about 7.5 \u00d7 2.5 \u00d7 1.5 cm, standard Jenga proportions. I judged this from how the blocks look in the video, because there was no sheet of paper or other known-size reference to measure against.\n- **Orientation:** in the video the standing blocks show their 2.5 cm face to the camera and the flat blocks run left to right, so the skill copies that.\n- **Start and position:** the blocks start lying flat in a tight cluster near the robot. The tower goes up at (0.22, 0.34), to the robot's right of the cluster, as in the video.\n- **Color:** it doesn't matter, as you said. The block names (leg1, bar1, \u2026) only decide which block goes where.\n- **Top block:** in the video it sits about half a centimetre off center. I took that as a slip and centered it.\n\n**How I tested it:** the scene matched the start of the video on the third try, after I moved the blocks closer together and to the robot's side of the table. I then ran the skill once in simulation.\n\n**Verdict:** the simulated end state matches the end of the video.",
+    "video_checks": {
+     "start": {
+      "matches": true,
+      "differences": "None"
+     },
+     "end": {
+      "matches": true,
+      "differences": "None"
+     }
+    }
+   }
+  }
+ ],
+ "runs": [
+  {
+   "id": 3,
+   "skill_id": 12,
+   "scene_id": 13,
+   "kind": "verification",
+   "initial_state": {
+    "scene": {
+     "things": [
+      {
+       "name": "leg1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.12,
+        0.3
+       ],
+       "yaw": 5.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "leg2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.04,
+        0.3
+       ],
+       "yaw": -5.0,
+       "color": "orange",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "bar1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.09,
+        0.335
+       ],
+       "yaw": 8.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "leg3",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.05,
+        0.368
+       ],
+       "yaw": 0.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "leg4",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.04,
+        0.3
+       ],
+       "yaw": 3.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "bar2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.005,
+        0.335
+       ],
+       "yaw": -4.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "wood_block",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.085,
+        0.335
+       ],
+       "yaw": 6.0,
+       "color": "wood",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "red_block",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.03,
+        0.368
+       ],
+       "yaw": -3.0,
+       "color": "red",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      }
+     ]
+    },
+    "qpos": [
+     -1.5708,
+     -1.5708,
+     1.5708,
+     -1.5708,
+     -1.5708,
+     0.0,
+     0.03,
+     0.03,
+     0.12,
+     0.3,
+     0.0075,
+     0.9990482215818578,
+     0.0,
+     0.0,
+     0.043619387365336,
+     0.04,
+     0.3,
+     0.0075,
+     0.9990482215818578,
+     0.0,
+     0.0,
+     -0.043619387365336,
+     0.09,
+     0.335,
+     0.0075,
+     0.9975640502598242,
+     0.0,
+     0.0,
+     0.0697564737441253,
+     0.05,
+     0.368,
+     0.0075,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     -0.04,
+     0.3,
+     0.0075,
+     0.9996573249755573,
+     0.0,
+     0.0,
+     0.026176948307873153,
+     0.005,
+     0.335,
+     0.0075,
+     0.9993908270190958,
+     0.0,
+     0.0,
+     -0.03489949670250097,
+     -0.085,
+     0.335,
+     0.0075,
+     0.9986295347545738,
+     0.0,
+     0.0,
+     0.052335956242943835,
+     -0.03,
+     0.368,
+     0.0075,
+     0.9996573249755573,
+     0.0,
+     0.0,
+     -0.026176948307873153
+    ],
+    "qvel": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "time": 0.0,
+    "held": null,
+    "ink": []
+   },
+   "options": {
+    "seed": 7,
+    "policy_noise": 0.0,
+    "checks_enabled": true,
+    "slip": null
+   },
+   "status": "completed",
+   "result": {
+    "status": "completed",
+    "reason": null,
+    "skipped": [],
+    "goals": [
+     {
+      "object": "leg1",
+      "on": "table",
+      "offset": [
+       0.198,
+       0.34
+      ],
+      "stand": true,
+      "met": true
+     },
+     {
+      "object": "leg2",
+      "on": "table",
+      "offset": [
+       0.242,
+       0.34
+      ],
+      "stand": true,
+      "met": true
+     },
+     {
+      "object": "bar1",
+      "on": "table",
+      "offset": [
+       0.22,
+       0.34
+      ],
+      "met": true
+     },
+     {
+      "object": "leg3",
+      "on": "table",
+      "offset": [
+       0.198,
+       0.34
+      ],
+      "stand": true,
+      "met": true
+     },
+     {
+      "object": "leg4",
+      "on": "table",
+      "offset": [
+       0.242,
+       0.34
+      ],
+      "stand": true,
+      "met": true
+     },
+     {
+      "object": "bar2",
+      "on": "table",
+      "offset": [
+       0.22,
+       0.34
+      ],
+      "met": true
+     },
+     {
+      "object": "wood_block",
+      "on": "table",
+      "offset": [
+       0.22,
+       0.34
+      ],
+      "stand": true,
+      "met": true
+     },
+     {
+      "object": "red_block",
+      "on": "wood_block",
+      "stand": true,
+      "met": true
+     }
+    ],
+    "score": {
+     "met": 8,
+     "total": 8
+    }
+   },
+   "events": [
+    {
+     "type": "step_start",
+     "t": 0.0,
+     "frame": 1,
+     "path": "steps.0",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 3.876,
+     "frame": 115,
+     "path": "steps.0",
+     "op": "pick",
+     "detail": "leg1"
+    },
+    {
+     "type": "step_start",
+     "t": 3.876,
+     "frame": 115,
+     "path": "steps.1",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 9.18,
+     "frame": 271,
+     "path": "steps.1",
+     "op": "place",
+     "detail": "leg1 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 9.18,
+     "frame": 271,
+     "path": "steps.2",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 13.532,
+     "frame": 399,
+     "path": "steps.2",
+     "op": "pick",
+     "detail": "leg2"
+    },
+    {
+     "type": "step_start",
+     "t": 13.532,
+     "frame": 399,
+     "path": "steps.3",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 19.006,
+     "frame": 560,
+     "path": "steps.3",
+     "op": "place",
+     "detail": "leg2 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 19.006,
+     "frame": 560,
+     "path": "steps.4",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 23.324,
+     "frame": 687,
+     "path": "steps.4",
+     "op": "pick",
+     "detail": "bar1"
+    },
+    {
+     "type": "step_start",
+     "t": 23.324,
+     "frame": 687,
+     "path": "steps.5",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 27.336,
+     "frame": 805,
+     "path": "steps.5",
+     "op": "place",
+     "detail": "bar1 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 27.336,
+     "frame": 805,
+     "path": "steps.6",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 31.144,
+     "frame": 917,
+     "path": "steps.6",
+     "op": "pick",
+     "detail": "leg3"
+    },
+    {
+     "type": "step_start",
+     "t": 31.144,
+     "frame": 917,
+     "path": "steps.7",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 36.38,
+     "frame": 1071,
+     "path": "steps.7",
+     "op": "place",
+     "detail": "leg3 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 36.38,
+     "frame": 1071,
+     "path": "steps.8",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 40.596,
+     "frame": 1195,
+     "path": "steps.8",
+     "op": "pick",
+     "detail": "leg4"
+    },
+    {
+     "type": "step_start",
+     "t": 40.596,
+     "frame": 1195,
+     "path": "steps.9",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 45.934,
+     "frame": 1352,
+     "path": "steps.9",
+     "op": "place",
+     "detail": "leg4 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 45.934,
+     "frame": 1352,
+     "path": "steps.10",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 50.116,
+     "frame": 1475,
+     "path": "steps.10",
+     "op": "pick",
+     "detail": "bar2"
+    },
+    {
+     "type": "step_start",
+     "t": 50.116,
+     "frame": 1475,
+     "path": "steps.11",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 54.128,
+     "frame": 1593,
+     "path": "steps.11",
+     "op": "place",
+     "detail": "bar2 on table"
+    },
+    {
+     "type": "step_start",
+     "t": 54.128,
+     "frame": 1593,
+     "path": "steps.12",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 59.126,
+     "frame": 1740,
+     "path": "steps.12",
+     "op": "pick",
+     "detail": "wood_block"
+    },
+    {
+     "type": "step_start",
+     "t": 59.126,
+     "frame": 1740,
+     "path": "steps.13",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 64.192,
+     "frame": 1889,
+     "path": "steps.13",
+     "op": "place",
+     "detail": "wood_block on table"
+    },
+    {
+     "type": "step_start",
+     "t": 64.192,
+     "frame": 1889,
+     "path": "steps.14",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 68.17,
+     "frame": 2006,
+     "path": "steps.14",
+     "op": "pick",
+     "detail": "red_block"
+    },
+    {
+     "type": "step_start",
+     "t": 68.17,
+     "frame": 2006,
+     "path": "steps.15",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 4
+    },
+    {
+     "type": "step_ok",
+     "t": 73.882,
+     "frame": 2174,
+     "path": "steps.15",
+     "op": "place",
+     "detail": "red_block on wood_block"
+    },
+    {
+     "type": "completed",
+     "t": 77.282,
+     "frame": 2274
+    }
+   ],
+   "final_state": {
+    "scene": {
+     "things": [
+      {
+       "name": "leg1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.12,
+        0.3
+       ],
+       "yaw": 5.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "leg2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.04,
+        0.3
+       ],
+       "yaw": -5.0,
+       "color": "orange",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "bar1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.09,
+        0.335
+       ],
+       "yaw": 8.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "leg3",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.05,
+        0.368
+       ],
+       "yaw": 0.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "leg4",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.04,
+        0.3
+       ],
+       "yaw": 3.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "bar2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.005,
+        0.335
+       ],
+       "yaw": -4.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "wood_block",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.085,
+        0.335
+       ],
+       "yaw": 6.0,
+       "color": "wood",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "red_block",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.03,
+        0.368
+       ],
+       "yaw": -3.0,
+       "color": "red",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      }
+     ]
+    },
+    "qpos": [
+     -1.9124114813197652,
+     -1.8440469928287724,
+     1.798362990542246,
+     -1.525090477279521,
+     -1.570796205272533,
+     -0.3416162921887031,
+     0.029999909966597973,
+     0.030000090033448806,
+     0.19916130150140632,
+     0.3401514168274886,
+     0.03747268445983368,
+     0.5000315034257045,
+     -0.4999682974108729,
+     0.5000075985409423,
+     0.4999925985124403,
+     0.24205274355290504,
+     0.3411302691591983,
+     0.03747271386793303,
+     0.49998375537123435,
+     0.5000160469273821,
+     0.5000080554178881,
+     -0.4999921416354617,
+     0.220192985595408,
+     0.3402729270645621,
+     0.08243174328707768,
+     0.9999999974914385,
+     7.06312659972533e-05,
+     5.854150088764602e-07,
+     5.291981985265524e-06,
+     0.19894749487443847,
+     0.3403265958762313,
+     0.1273972629100737,
+     0.5000427047400898,
+     -0.49996610039777223,
+     0.5000069937824152,
+     0.49998419780822123,
+     0.2430990091728895,
+     0.3404973445695482,
+     0.127398044639643,
+     0.500033129789528,
+     -0.4999756770093185,
+     0.4999974358870877,
+     0.4999937555793071,
+     0.22016173635942737,
+     0.3401286360788979,
+     0.17237714891582373,
+     0.9999999993436105,
+     -1.7929328687062946e-05,
+     -1.8112146919605356e-05,
+     2.5754011623057098e-05,
+     0.22075962657452566,
+     0.34052378982454173,
+     0.2173498551558147,
+     0.4999965946500106,
+     -0.5000371134760345,
+     0.5000783174722119,
+     0.499887954324876,
+     0.2204067538141838,
+     0.34131150908675223,
+     0.29233594809197544,
+     0.5001556322441872,
+     0.4998859847692221,
+     0.4999451892314652,
+     -0.5000131533570261
+    ],
+    "qvel": [
+     5.03114863060186e-05,
+     -0.00021765871124371697,
+     0.0019040807190235202,
+     -0.0017765215121778044,
+     -4.555970707317628e-07,
+     5.4916142914714494e-05,
+     4.546740987893176e-07,
+     -4.546744286097194e-07,
+     -2.1122081798497723e-09,
+     1.3698038535211233e-07,
+     2.8359905684616085e-10,
+     -4.906610345071237e-10,
+     3.6496529626225343e-06,
+     -5.6576362398053644e-08,
+     -2.112282087168203e-09,
+     1.3696709873773756e-07,
+     -2.7471887111809335e-10,
+     -4.894336753928439e-10,
+     -3.6495768767438776e-06,
+     5.634863772363224e-08,
+     -4.94876650602054e-09,
+     2.836680177263715e-07,
+     3.0796248958274264e-09,
+     -8.603801163456076e-06,
+     -1.573054463314504e-07,
+     9.74691061792043e-10,
+     -1.2305280426124207e-08,
+     7.949732652605343e-07,
+     -7.398551670429218e-10,
+     -1.6952360275493817e-08,
+     1.3148913733985846e-05,
+     -1.7807552062264361e-07,
+     -1.2450723209330109e-08,
+     7.960750875226042e-07,
+     4.78283894518117e-09,
+     -1.6951322751356325e-08,
+     1.3147117069391688e-05,
+     -1.7758712465021564e-07,
+     -2.742276165189574e-08,
+     1.4108373906796103e-06,
+     6.21552966484154e-09,
+     -1.5382725450630567e-05,
+     -1.84707625724401e-07,
+     1.8228457378573123e-08,
+     -4.575420503234626e-08,
+     2.252021881534692e-06,
+     2.1866860654971414e-10,
+     -2.8274800146449987e-08,
+     1.9109589301911193e-05,
+     -2.0456716752256758e-07,
+     -7.186324186188151e-08,
+     3.772654687328737e-06,
+     -1.5385259581065186e-08,
+     -1.1306792643450689e-08,
+     -2.027663285507634e-05,
+     2.0257894184272272e-07
+    ],
+    "time": 77.28200000000129,
+    "held": null,
+    "ink": []
+   },
+   "fps": 30.0,
+   "n_frames": 2274,
+   "n_bodies": 19
+  }
+ ]
+}

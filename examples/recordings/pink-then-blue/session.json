@@ -1,0 +1,1706 @@
+{
+ "title": "Pink, then blue",
+ "prompt": "Put all the pink and blue jenga blocks in the bin: all pink first, then all blue, and no other color.",
+ "status": "ready",
+ "video": "video.mp4",
+ "video_name": "video.mp4",
+ "keyframes": [
+  {
+   "t": 0.0,
+   "image": "image-1.jpg"
+  },
+  {
+   "t": 1.0,
+   "image": "image-2.jpg"
+  },
+  {
+   "t": 4.5,
+   "image": "image-3.jpg"
+  },
+  {
+   "t": 6.33,
+   "image": "image-4.jpg"
+  },
+  {
+   "t": 7.5,
+   "image": "image-5.jpg"
+  },
+  {
+   "t": 10.83,
+   "image": "image-6.jpg"
+  },
+  {
+   "t": 11.83,
+   "image": "image-7.jpg"
+  },
+  {
+   "t": 12.07,
+   "image": "image-8.jpg"
+  }
+ ],
+ "log": [
+  {
+   "id": 1,
+   "kind": "thinking",
+   "text": "I'll begin by pulling a few frames to see what's going on.\n\n",
+   "t": 1.1
+  },
+  {
+   "id": 2,
+   "kind": "tool",
+   "text": "Picking keyframes from the video",
+   "t": 1.1,
+   "tool": "sample_frames",
+   "status": "ok",
+   "detail": "8 frames",
+   "image": "image-9.jpg"
+  },
+  {
+   "id": 3,
+   "kind": "thinking",
+   "text": "I'm going to look closely at the first frame and count the blocks in it.\n\n",
+   "t": 2.7
+  },
+  {
+   "id": 4,
+   "kind": "tool",
+   "text": "Looking closely at the video",
+   "t": 2.7,
+   "tool": "look_at_frame",
+   "status": "ok",
+   "detail": "0.0 seconds in",
+   "image": "image-10.jpg"
+  },
+  {
+   "id": 5,
+   "kind": "thinking",
+   "text": "I'm sorting the blocks from left to right: the final layout keeps the wood, orange, and red ones, so two pinks and three blues go in the bin. I'll start with the pink on the right at about 1.0s, then check whether the left pink is still in the 2-4s window before moving on to the blues.\n\n",
+   "t": 5.8
+  },
+  {
+   "id": 6,
+   "kind": "tool",
+   "text": "Looking closely at the video",
+   "t": 5.8,
+   "tool": "look_at_frame",
+   "status": "ok",
+   "detail": "1.5 s to 10.5 s",
+   "image": "image-11.jpg"
+  },
+  {
+   "id": 7,
+   "kind": "thinking",
+   "text": "I'm checking the block matches: two pinks, then three blues, with the last frame at 12.1 showing three left. The blue near the bin seems to vanish by 11.8. Next I'm working out the camera setup: it faces the person across the table from the front, and I'm weighing where the robot sits relative to that viewpoint, along with which side of the image is the person's left.\n\nI'm settling the camera geometry: if the robot sits where the person does, the video is a front view, so the bin on the image left is on the robot's right. Items farther from the camera end up nearer the robot, and the blocks sit roughly in a line. I'm estimating scale from the block size, roughly 1 px \u2248 1.1 mm, to convert image positions into robot coordinates.\n\nI'm placing the bin at about x=0.22 m with the block row in the y\u22480.45\u20130.50 range, and I'm trying to keep the nearby blue block from overlapping it in x. I'll shift that block to x=0.09 so the two don't collide.\n\nI'm laying out the block positions in robot coordinates, with the bin at x=0.24, and I'm estimating where the blue, pink, and wood blocks fall along the row from the pixel positions. The nearest blue block looks like it would overlap the bin's x range, so I'm working out a scale to place the blocks without collisions.\n\nI'm placing the bin around x=0.23 and the nearest blue block at x=0.115, turned 90 degrees so it fits in the gap before the bin's edge. The pink block next to it, at roughly x=0.095, would overlap that spot, and since it sits slightly closer to the robot, I'm working out how far to shift it.\n\nI'm settling on a layout for the bin and the nearest blue block in robot coordinates, placing the blue block slightly nearer the robot so it clears the bin's edge.\n\nI'm settling the block positions: the blue block nearer the camera goes to the right of the bin's front, and the pink and wood blocks go behind it. I'm now checking the remaining blue and orange blocks for overlaps along the front row.\n\nI'm working out the remaining block positions in robot coordinates, with the wood and red blocks set behind the front row and the bin kept clear of the blue and orange blocks. I'm also making sure each pink and blue block lands in its own spot along the row.\n\nNext I'm going over the block dimensions, a Jenga piece at 7.5 by 2.5 by 1.5 cm, and setting up the scene from there.\n\n",
+   "t": 33.7
+  },
+  {
+   "id": 8,
+   "kind": "tool",
+   "text": "Building the scene",
+   "t": 33.7,
+   "tool": "build_scene",
+   "status": "ok",
+   "detail": "9 things",
+   "image": "image-13.jpg",
+   "check": {
+    "matches": true,
+    "differences": "None",
+    "moment": "start",
+    "t": 0.0,
+    "frame": "image-12.jpg"
+   }
+  },
+  {
+   "id": 9,
+   "kind": "thinking",
+   "text": "The teacher's order is pink first, then blue. I'll match the two colors in that sequence and use two \"each\" loops with branches to write the skill.\n\n",
+   "t": 46.0
+  },
+  {
+   "id": 10,
+   "kind": "note",
+   "text": "Scene matches. Now the skill: two passes over the blocks, pink first, then blue.",
+   "t": 46.0
+  },
+  {
+   "id": 11,
+   "kind": "tool",
+   "text": "Writing the skill",
+   "t": 46.0,
+   "tool": "write_skill",
+   "status": "ok",
+   "detail": "pink-then-blue-jenga-into-bin v1"
+  },
+  {
+   "id": 12,
+   "kind": "tool",
+   "text": "Running it in simulation",
+   "t": 46.0,
+   "tool": "run_simulation",
+   "status": "ok",
+   "simulation_id": 4,
+   "detail": "8 of 8 goals met",
+   "passed": true,
+   "image": "image-15.jpg",
+   "check": {
+    "matches": true,
+    "differences": "None",
+    "moment": "end",
+    "t": 12.1,
+    "frame": "image-14.jpg"
+   }
+  },
+  {
+   "id": 13,
+   "kind": "note",
+   "text": "I wrote the skill **pink-then-blue-jenga-into-bin** and tested it in simulation. The robot put both pink blocks and then all three blue blocks in the bin, and left the other blocks on the table, matching the end of your video.\n\n**What it does:** The robot goes through the blocks twice. First it drops every pink block into the bin, then every blue one. Because pink is finished before blue starts, no blue block goes in early. Any other color stays where it is. Blocks are picked by color, so the skill still works if there are more or fewer blocks or they're laid out differently.\n\n**The scene, from your video:**\n- **What's on the table:** a white bin about 18 \u00d7 12 \u00d7 7 cm, two pink blocks, three blue, and one each of plain wood, orange and red. Each block is about 7.5 \u00d7 2.5 \u00d7 1.5 cm and lies flat.\n- **Where the robot is:** I put it where the person sits, so the video shows the table from the same side as the simulator's front view. The bin is on the robot's right.\n- **How positions were judged:** there was no sheet of paper on the table to measure against, so I judged positions by eye from the size of the blocks. They're close, not exact.\n- **Check:** the separate check found the scene matches the start of the video.\n\n**Test:** one simulation run, with every goal met:\n- Both pink blocks went in before any blue one.\n- All three blue blocks went in.\n- The wood, orange and red blocks stayed out.\n- The separate check found the run made the same change as the video.\n\n**If a pink or blue block keeps failing** after its retries, the robot tries it once more and then stops and calls a person. It never skips a pink block, because that would let blue go in before all the pink.\n\nI didn't need to ask you anything: your request settled the order and which colors to leave out.",
+   "t": 54.5
+  },
+  {
+   "id": 14,
+   "kind": "done",
+   "text": "Ready for you to review",
+   "t": 54.5
+  }
+ ],
+ "scene_id": 14,
+ "skill_id": 13,
+ "scenes": [
+  {
+   "id": 14,
+   "name": "Jenga blocks and bin",
+   "spec": {
+    "things": [
+     {
+      "name": "bin",
+      "shape": "bin",
+      "size": [
+       0.18,
+       0.12,
+       0.07
+      ],
+      "pos": [
+       0.23,
+       0.42
+      ],
+      "yaw": 0.0,
+      "color": "white",
+      "fixed": true,
+      "group": null,
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "blue_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.12,
+       0.53
+      ],
+      "yaw": 20.0,
+      "color": "blue",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "pink_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.07,
+       0.47
+      ],
+      "yaw": -10.0,
+      "color": "pink",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "wood_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.03,
+       0.4
+      ],
+      "yaw": -10.0,
+      "color": "wood",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "blue_2",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       0.04,
+       0.54
+      ],
+      "yaw": -5.0,
+      "color": "blue",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "orange_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.06,
+       0.53
+      ],
+      "yaw": 0.0,
+      "color": "orange",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "red_1",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.08,
+       0.45
+      ],
+      "yaw": 0.0,
+      "color": "red",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "blue_3",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.17,
+       0.49
+      ],
+      "yaw": 0.0,
+      "color": "blue",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     },
+     {
+      "name": "pink_2",
+      "shape": "box",
+      "size": [
+       0.075,
+       0.025,
+       0.015
+      ],
+      "pos": [
+       -0.26,
+       0.56
+      ],
+      "yaw": -5.0,
+      "color": "pink",
+      "fixed": false,
+      "group": "blocks",
+      "spots": {},
+      "on": null
+     }
+    ]
+   }
+  }
+ ],
+ "skills": [
+  {
+   "id": 13,
+   "name": "pink-then-blue-jenga-into-bin",
+   "description": "Put every pink Jenga block into the bin, then every blue one, and leave blocks of every other color on the table.",
+   "intent": "## Goal\nPut all pink Jenga blocks into the white bin first. Once every pink block is in, put all blue blocks into the bin. Blocks of any other color (wood, orange, red, ...) stay where they are on the table.\n\n## Taught by\nA video (12 s): a person picks up the two pink blocks one at a time and drops them into the white basket on the left, then the three blue blocks, leaving the natural-wood, orange and red blocks on the table. The teacher's request said: \"Put all the pink and blue jenga blocks in the bin: all pink first, then all blue, and no other color.\"\n\n## Clarifications\n- Order matters: the teacher asked for all pink first, then all blue. The program does one pass over the blocks for pink and a second pass for blue, so no blue block goes in before every pink one is in.\n- Inside each color, the order of the blocks does not matter.\n- Blocks are recognised by color, so the skill works for any number of pink or blue blocks wherever they lie.\n\n## Preconditions\n- A fixed open bin named \"bin\" within reach, with room for the blocks.\n- Jenga blocks lying flat on the table, all in the group \"blocks\", each with a color.\n\n## If something goes wrong\n- A pink or blue block cannot be picked up or does not land in the bin after its retries: pick it up again and retry once more; if it still fails, stop and call a person. Do not skip a pink block, because the blue blocks must only go in once all pink are in.\n- A block of another color gets knocked into the bin or moved: stop and call a person.\n- The bin is missing or full: stop and call a person.",
+   "program": {
+    "steps": [
+     {
+      "op": "each",
+      "in": "blocks",
+      "steps": [
+       {
+        "op": "branch",
+        "if": "item.color == pink",
+        "then": [
+         {
+          "retries": 2,
+          "on_fail": "escalate",
+          "op": "pick",
+          "object": "item"
+         },
+         {
+          "retries": 2,
+          "on_fail": "escalate",
+          "op": "place",
+          "on": "bin"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "each",
+      "in": "blocks",
+      "steps": [
+       {
+        "op": "branch",
+        "if": "item.color == blue",
+        "then": [
+         {
+          "retries": 2,
+          "on_fail": "escalate",
+          "op": "pick",
+          "object": "item"
+         },
+         {
+          "retries": 2,
+          "on_fail": "escalate",
+          "op": "place",
+          "on": "bin"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "goals": [
+    {
+     "object": "pink_1",
+     "on": "bin"
+    },
+    {
+     "object": "pink_2",
+     "on": "bin"
+    },
+    {
+     "object": "blue_1",
+     "on": "bin",
+     "after": [
+      "pink_1",
+      "pink_2"
+     ]
+    },
+    {
+     "object": "blue_2",
+     "on": "bin",
+     "after": [
+      "pink_1",
+      "pink_2"
+     ]
+    },
+    {
+     "object": "blue_3",
+     "on": "bin",
+     "after": [
+      "pink_1",
+      "pink_2"
+     ]
+    },
+    {
+     "object": "wood_1",
+     "on": "bin",
+     "not": true
+    },
+    {
+     "object": "orange_1",
+     "on": "bin",
+     "not": true
+    },
+    {
+     "object": "red_1",
+     "on": "bin",
+     "not": true
+    }
+   ],
+   "scene_id": 14,
+   "evidence": {
+    "video": "video.mp4",
+    "prompt": "Put all the pink and blue jenga blocks in the bin: all pink first, then all blue, and no other color.",
+    "keyframes": [
+     0.0,
+     1.0,
+     4.5,
+     6.33,
+     7.5,
+     10.83,
+     11.83,
+     12.07
+    ],
+    "session_id": 3,
+    "verdict": "I wrote the skill **pink-then-blue-jenga-into-bin** and tested it in simulation. The robot put both pink blocks and then all three blue blocks in the bin, and left the other blocks on the table, matching the end of your video.\n\n**What it does:** The robot goes through the blocks twice. First it drops every pink block into the bin, then every blue one. Because pink is finished before blue starts, no blue block goes in early. Any other color stays where it is. Blocks are picked by color, so the skill still works if there are more or fewer blocks or they're laid out differently.\n\n**The scene, from your video:**\n- **What's on the table:** a white bin about 18 \u00d7 12 \u00d7 7 cm, two pink blocks, three blue, and one each of plain wood, orange and red. Each block is about 7.5 \u00d7 2.5 \u00d7 1.5 cm and lies flat.\n- **Where the robot is:** I put it where the person sits, so the video shows the table from the same side as the simulator's front view. The bin is on the robot's right.\n- **How positions were judged:** there was no sheet of paper on the table to measure against, so I judged positions by eye from the size of the blocks. They're close, not exact.\n- **Check:** the separate check found the scene matches the start of the video.\n\n**Test:** one simulation run, with every goal met:\n- Both pink blocks went in before any blue one.\n- All three blue blocks went in.\n- The wood, orange and red blocks stayed out.\n- The separate check found the run made the same change as the video.\n\n**If a pink or blue block keeps failing** after its retries, the robot tries it once more and then stops and calls a person. It never skips a pink block, because that would let blue go in before all the pink.\n\nI didn't need to ask you anything: your request settled the order and which colors to leave out.",
+    "video_checks": {
+     "start": {
+      "matches": true,
+      "differences": "None"
+     },
+     "end": {
+      "matches": true,
+      "differences": "None"
+     }
+    }
+   }
+  }
+ ],
+ "runs": [
+  {
+   "id": 4,
+   "skill_id": 13,
+   "scene_id": 14,
+   "kind": "verification",
+   "initial_state": {
+    "scene": {
+     "things": [
+      {
+       "name": "bin",
+       "shape": "bin",
+       "size": [
+        0.18,
+        0.12,
+        0.07
+       ],
+       "pos": [
+        0.23,
+        0.42
+       ],
+       "yaw": 0.0,
+       "color": "white",
+       "fixed": true,
+       "group": null,
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "blue_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.12,
+        0.53
+       ],
+       "yaw": 20.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "pink_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.07,
+        0.47
+       ],
+       "yaw": -10.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "wood_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.03,
+        0.4
+       ],
+       "yaw": -10.0,
+       "color": "wood",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "blue_2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.04,
+        0.54
+       ],
+       "yaw": -5.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "orange_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.06,
+        0.53
+       ],
+       "yaw": 0.0,
+       "color": "orange",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "red_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.08,
+        0.45
+       ],
+       "yaw": 0.0,
+       "color": "red",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "blue_3",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.17,
+        0.49
+       ],
+       "yaw": 0.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "pink_2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.26,
+        0.56
+       ],
+       "yaw": -5.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      }
+     ]
+    },
+    "qpos": [
+     -1.5708,
+     -1.5708,
+     1.5708,
+     -1.5708,
+     -1.5708,
+     0.0,
+     0.03,
+     0.03,
+     0.12,
+     0.53,
+     0.0075,
+     0.984807753012208,
+     0.0,
+     0.0,
+     0.17364817766693033,
+     0.07,
+     0.47,
+     0.0075,
+     0.9961946980917455,
+     0.0,
+     0.0,
+     -0.08715574274765817,
+     0.03,
+     0.4,
+     0.0075,
+     0.9961946980917455,
+     0.0,
+     0.0,
+     -0.08715574274765817,
+     0.04,
+     0.54,
+     0.0075,
+     0.9990482215818578,
+     0.0,
+     0.0,
+     -0.043619387365336,
+     -0.06,
+     0.53,
+     0.0075,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     -0.08,
+     0.45,
+     0.0075,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     -0.17,
+     0.49,
+     0.0075,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     -0.26,
+     0.56,
+     0.0075,
+     0.9990482215818578,
+     0.0,
+     0.0,
+     -0.043619387365336
+    ],
+    "qvel": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "time": 0.0,
+    "held": null,
+    "ink": []
+   },
+   "options": {
+    "seed": 7,
+    "policy_noise": 0.0,
+    "checks_enabled": true,
+    "slip": null
+   },
+   "status": "completed",
+   "result": {
+    "status": "completed",
+    "reason": null,
+    "skipped": [],
+    "goals": [
+     {
+      "object": "pink_1",
+      "on": "bin",
+      "met": true
+     },
+     {
+      "object": "pink_2",
+      "on": "bin",
+      "met": true
+     },
+     {
+      "object": "blue_1",
+      "on": "bin",
+      "after": [
+       "pink_1",
+       "pink_2"
+      ],
+      "met": true
+     },
+     {
+      "object": "blue_2",
+      "on": "bin",
+      "after": [
+       "pink_1",
+       "pink_2"
+      ],
+      "met": true
+     },
+     {
+      "object": "blue_3",
+      "on": "bin",
+      "after": [
+       "pink_1",
+       "pink_2"
+      ],
+      "met": true
+     },
+     {
+      "object": "wood_1",
+      "on": "bin",
+      "not": true,
+      "met": true
+     },
+     {
+      "object": "orange_1",
+      "on": "bin",
+      "not": true,
+      "met": true
+     },
+     {
+      "object": "red_1",
+      "on": "bin",
+      "not": true,
+      "met": true
+     }
+    ],
+    "score": {
+     "met": 8,
+     "total": 8
+    }
+   },
+   "events": [
+    {
+     "type": "item_start",
+     "t": 0.0,
+     "frame": 1,
+     "item": "blue_1",
+     "index": 0,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 0.0,
+     "frame": 1,
+     "path": "steps.0.steps.0",
+     "op": "branch",
+     "detail": "item.color == pink is false"
+    },
+    {
+     "type": "item_done",
+     "t": 0.0,
+     "frame": 1,
+     "item": "blue_1"
+    },
+    {
+     "type": "item_start",
+     "t": 0.0,
+     "frame": 1,
+     "item": "pink_1",
+     "index": 1,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 0.0,
+     "frame": 1,
+     "path": "steps.0.steps.0",
+     "op": "branch",
+     "detail": "item.color == pink is true"
+    },
+    {
+     "type": "step_start",
+     "t": 0.0,
+     "frame": 1,
+     "path": "steps.0.steps.0.then.0",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 3.74,
+     "frame": 111,
+     "path": "steps.0.steps.0.then.0",
+     "op": "pick",
+     "detail": "pink_1"
+    },
+    {
+     "type": "step_start",
+     "t": 3.74,
+     "frame": 111,
+     "path": "steps.0.steps.0.then.1",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 7.854,
+     "frame": 232,
+     "path": "steps.0.steps.0.then.1",
+     "op": "place",
+     "detail": "pink_1 on bin"
+    },
+    {
+     "type": "item_done",
+     "t": 7.854,
+     "frame": 232,
+     "item": "pink_1"
+    },
+    {
+     "type": "item_start",
+     "t": 7.854,
+     "frame": 232,
+     "item": "wood_1",
+     "index": 2,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 7.854,
+     "frame": 232,
+     "path": "steps.0.steps.0",
+     "op": "branch",
+     "detail": "item.color == pink is false"
+    },
+    {
+     "type": "item_done",
+     "t": 7.854,
+     "frame": 232,
+     "item": "wood_1"
+    },
+    {
+     "type": "item_start",
+     "t": 7.854,
+     "frame": 232,
+     "item": "blue_2",
+     "index": 3,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 7.854,
+     "frame": 232,
+     "path": "steps.0.steps.0",
+     "op": "branch",
+     "detail": "item.color == pink is false"
+    },
+    {
+     "type": "item_done",
+     "t": 7.854,
+     "frame": 232,
+     "item": "blue_2"
+    },
+    {
+     "type": "item_start",
+     "t": 7.854,
+     "frame": 232,
+     "item": "orange_1",
+     "index": 4,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 7.854,
+     "frame": 232,
+     "path": "steps.0.steps.0",
+     "op": "branch",
+     "detail": "item.color == pink is false"
+    },
+    {
+     "type": "item_done",
+     "t": 7.854,
+     "frame": 232,
+     "item": "orange_1"
+    },
+    {
+     "type": "item_start",
+     "t": 7.854,
+     "frame": 232,
+     "item": "red_1",
+     "index": 5,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 7.854,
+     "frame": 232,
+     "path": "steps.0.steps.0",
+     "op": "branch",
+     "detail": "item.color == pink is false"
+    },
+    {
+     "type": "item_done",
+     "t": 7.854,
+     "frame": 232,
+     "item": "red_1"
+    },
+    {
+     "type": "item_start",
+     "t": 7.854,
+     "frame": 232,
+     "item": "blue_3",
+     "index": 6,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 7.854,
+     "frame": 232,
+     "path": "steps.0.steps.0",
+     "op": "branch",
+     "detail": "item.color == pink is false"
+    },
+    {
+     "type": "item_done",
+     "t": 7.854,
+     "frame": 232,
+     "item": "blue_3"
+    },
+    {
+     "type": "item_start",
+     "t": 7.854,
+     "frame": 232,
+     "item": "pink_2",
+     "index": 7,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 7.854,
+     "frame": 232,
+     "path": "steps.0.steps.0",
+     "op": "branch",
+     "detail": "item.color == pink is true"
+    },
+    {
+     "type": "step_start",
+     "t": 7.854,
+     "frame": 232,
+     "path": "steps.0.steps.0.then.0",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 12.41,
+     "frame": 366,
+     "path": "steps.0.steps.0.then.0",
+     "op": "pick",
+     "detail": "pink_2"
+    },
+    {
+     "type": "step_start",
+     "t": 12.41,
+     "frame": 366,
+     "path": "steps.0.steps.0.then.1",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 17.238,
+     "frame": 508,
+     "path": "steps.0.steps.0.then.1",
+     "op": "place",
+     "detail": "pink_2 on bin"
+    },
+    {
+     "type": "item_done",
+     "t": 17.238,
+     "frame": 508,
+     "item": "pink_2"
+    },
+    {
+     "type": "item_start",
+     "t": 17.238,
+     "frame": 508,
+     "item": "blue_1",
+     "index": 0,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 17.238,
+     "frame": 508,
+     "path": "steps.1.steps.0",
+     "op": "branch",
+     "detail": "item.color == blue is true"
+    },
+    {
+     "type": "step_start",
+     "t": 17.238,
+     "frame": 508,
+     "path": "steps.1.steps.0.then.0",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 22.168,
+     "frame": 653,
+     "path": "steps.1.steps.0.then.0",
+     "op": "pick",
+     "detail": "blue_1"
+    },
+    {
+     "type": "step_start",
+     "t": 22.168,
+     "frame": 653,
+     "path": "steps.1.steps.0.then.1",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 26.248,
+     "frame": 773,
+     "path": "steps.1.steps.0.then.1",
+     "op": "place",
+     "detail": "blue_1 on bin"
+    },
+    {
+     "type": "item_done",
+     "t": 26.248,
+     "frame": 773,
+     "item": "blue_1"
+    },
+    {
+     "type": "item_start",
+     "t": 26.248,
+     "frame": 773,
+     "item": "pink_1",
+     "index": 1,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 26.248,
+     "frame": 773,
+     "path": "steps.1.steps.0",
+     "op": "branch",
+     "detail": "item.color == blue is false"
+    },
+    {
+     "type": "item_done",
+     "t": 26.248,
+     "frame": 773,
+     "item": "pink_1"
+    },
+    {
+     "type": "item_start",
+     "t": 26.248,
+     "frame": 773,
+     "item": "wood_1",
+     "index": 2,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 26.248,
+     "frame": 773,
+     "path": "steps.1.steps.0",
+     "op": "branch",
+     "detail": "item.color == blue is false"
+    },
+    {
+     "type": "item_done",
+     "t": 26.248,
+     "frame": 773,
+     "item": "wood_1"
+    },
+    {
+     "type": "item_start",
+     "t": 26.248,
+     "frame": 773,
+     "item": "blue_2",
+     "index": 3,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 26.248,
+     "frame": 773,
+     "path": "steps.1.steps.0",
+     "op": "branch",
+     "detail": "item.color == blue is true"
+    },
+    {
+     "type": "step_start",
+     "t": 26.248,
+     "frame": 773,
+     "path": "steps.1.steps.0.then.0",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 31.246,
+     "frame": 920,
+     "path": "steps.1.steps.0.then.0",
+     "op": "pick",
+     "detail": "blue_2"
+    },
+    {
+     "type": "step_start",
+     "t": 31.246,
+     "frame": 920,
+     "path": "steps.1.steps.0.then.1",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 35.496,
+     "frame": 1045,
+     "path": "steps.1.steps.0.then.1",
+     "op": "place",
+     "detail": "blue_2 on bin"
+    },
+    {
+     "type": "item_done",
+     "t": 35.496,
+     "frame": 1045,
+     "item": "blue_2"
+    },
+    {
+     "type": "item_start",
+     "t": 35.496,
+     "frame": 1045,
+     "item": "orange_1",
+     "index": 4,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 35.496,
+     "frame": 1045,
+     "path": "steps.1.steps.0",
+     "op": "branch",
+     "detail": "item.color == blue is false"
+    },
+    {
+     "type": "item_done",
+     "t": 35.496,
+     "frame": 1045,
+     "item": "orange_1"
+    },
+    {
+     "type": "item_start",
+     "t": 35.496,
+     "frame": 1045,
+     "item": "red_1",
+     "index": 5,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 35.496,
+     "frame": 1045,
+     "path": "steps.1.steps.0",
+     "op": "branch",
+     "detail": "item.color == blue is false"
+    },
+    {
+     "type": "item_done",
+     "t": 35.496,
+     "frame": 1045,
+     "item": "red_1"
+    },
+    {
+     "type": "item_start",
+     "t": 35.496,
+     "frame": 1045,
+     "item": "blue_3",
+     "index": 6,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 35.496,
+     "frame": 1045,
+     "path": "steps.1.steps.0",
+     "op": "branch",
+     "detail": "item.color == blue is true"
+    },
+    {
+     "type": "step_start",
+     "t": 35.496,
+     "frame": 1045,
+     "path": "steps.1.steps.0.then.0",
+     "op": "pick",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 40.834,
+     "frame": 1202,
+     "path": "steps.1.steps.0.then.0",
+     "op": "pick",
+     "detail": "blue_3"
+    },
+    {
+     "type": "step_start",
+     "t": 40.834,
+     "frame": 1202,
+     "path": "steps.1.steps.0.then.1",
+     "op": "place",
+     "attempt": 1,
+     "attempts": 3
+    },
+    {
+     "type": "step_ok",
+     "t": 45.458,
+     "frame": 1338,
+     "path": "steps.1.steps.0.then.1",
+     "op": "place",
+     "detail": "blue_3 on bin"
+    },
+    {
+     "type": "item_done",
+     "t": 45.458,
+     "frame": 1338,
+     "item": "blue_3"
+    },
+    {
+     "type": "item_start",
+     "t": 45.458,
+     "frame": 1338,
+     "item": "pink_2",
+     "index": 7,
+     "total": 8
+    },
+    {
+     "type": "step_ok",
+     "t": 45.458,
+     "frame": 1338,
+     "path": "steps.1.steps.0",
+     "op": "branch",
+     "detail": "item.color == blue is false"
+    },
+    {
+     "type": "item_done",
+     "t": 45.458,
+     "frame": 1338,
+     "item": "pink_2"
+    },
+    {
+     "type": "completed",
+     "t": 49.776,
+     "frame": 1465
+    }
+   ],
+   "final_state": {
+    "scene": {
+     "things": [
+      {
+       "name": "bin",
+       "shape": "bin",
+       "size": [
+        0.18,
+        0.12,
+        0.07
+       ],
+       "pos": [
+        0.23,
+        0.42
+       ],
+       "yaw": 0.0,
+       "color": "white",
+       "fixed": true,
+       "group": null,
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "blue_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.12,
+        0.53
+       ],
+       "yaw": 20.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "pink_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.07,
+        0.47
+       ],
+       "yaw": -10.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "wood_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.03,
+        0.4
+       ],
+       "yaw": -10.0,
+       "color": "wood",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "blue_2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        0.04,
+        0.54
+       ],
+       "yaw": -5.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "orange_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.06,
+        0.53
+       ],
+       "yaw": 0.0,
+       "color": "orange",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "red_1",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.08,
+        0.45
+       ],
+       "yaw": 0.0,
+       "color": "red",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "blue_3",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.17,
+        0.49
+       ],
+       "yaw": 0.0,
+       "color": "blue",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      },
+      {
+       "name": "pink_2",
+       "shape": "box",
+       "size": [
+        0.075,
+        0.025,
+        0.015
+       ],
+       "pos": [
+        -0.26,
+        0.56
+       ],
+       "yaw": -5.0,
+       "color": "pink",
+       "fixed": false,
+       "group": "blocks",
+       "spots": {},
+       "on": null
+      }
+     ]
+    },
+    "qpos": [
+     -1.9124103790827676,
+     -1.8440448088317687,
+     1.7983611024095398,
+     -1.525091040119895,
+     -1.570796221341478,
+     -0.34159315621259734,
+     0.02999991138608952,
+     0.03000008861613927,
+     0.23014378899363355,
+     0.4202015395528049,
+     0.04141809447929495,
+     0.984809855007264,
+     -3.049058097644927e-05,
+     1.2181428514250494e-05,
+     0.17363625313427475,
+     0.23010351978701046,
+     0.42015318516716926,
+     0.011465891440818197,
+     0.9961964077910821,
+     -5.550120826124726e-06,
+     5.419824296271208e-07,
+     -0.08713619840828069,
+     0.029999999999723918,
+     0.3999999999992411,
+     0.007493168965998789,
+     0.9961946911887716,
+     -1.547498566888752e-17,
+     1.0310584821141691e-17,
+     -0.08715582164897578,
+     0.2301486124278988,
+     0.4202253064086871,
+     0.05640443307523194,
+     0.999049045771154,
+     -3.628177604741528e-05,
+     4.550829490011836e-06,
+     -0.04360049089942415,
+     -0.059999999999952695,
+     0.5299999999929839,
+     0.007493168965998807,
+     0.9999999999999967,
+     -1.5664566223076287e-17,
+     -4.16565488958003e-17,
+     -9.286501868505804e-08,
+     -0.08000000000003524,
+     0.4499999999955961,
+     0.007493168965998801,
+     0.9999999999999978,
+     -4.5860559419540805e-17,
+     -5.753405913731688e-18,
+     7.418239563229292e-08,
+     0.23013688104972505,
+     0.4202538458503266,
+     0.07139759995578139,
+     0.9999999992614111,
+     -3.7812307463828374e-05,
+     6.43492275966261e-06,
+     -2.4492902370751725e-06,
+     0.2300521202159323,
+     0.4201798798859943,
+     0.026438580946206762,
+     0.9990484061710388,
+     -3.413109137967059e-05,
+     4.473430453205235e-06,
+     -0.043615145788624916
+    ],
+    "qvel": [
+     4.475519022085635e-05,
+     -0.0002288557169117982,
+     0.0019136259174337758,
+     -0.001773639277417857,
+     -3.8051952413690825e-07,
+     -6.253206579016031e-05,
+     4.4778629155505244e-07,
+     -4.478086416421386e-07,
+     5.477802646245675e-09,
+     3.109809086038161e-08,
+     -3.2052849233440303e-12,
+     -1.5232117400728073e-08,
+     8.375708644842869e-09,
+     2.6469333730452758e-09,
+     7.525881951407454e-12,
+     4.438742468255749e-11,
+     1.0466092937150732e-15,
+     -6.0178463070514065e-09,
+     -4.390184087143134e-11,
+     5.762015329046966e-10,
+     -2.143608235253148e-17,
+     -2.6908661979908538e-17,
+     8.006766423357647e-17,
+     3.736057268126601e-15,
+     -2.0477461422237043e-15,
+     -4.024845559295445e-12,
+     7.102415323288144e-09,
+     4.0701721045724264e-08,
+     -4.3245124832215354e-12,
+     -1.945022472475449e-08,
+     7.849248222489039e-10,
+     1.2129646874833575e-09,
+     1.4996041018232982e-16,
+     -4.727304408222232e-17,
+     7.5129729913159065e-16,
+     2.7937948271333516e-15,
+     -1.002219260978052e-15,
+     -4.783376308468228e-09,
+     4.9436738179176485e-18,
+     -1.223878047113478e-16,
+     -6.348600313522146e-17,
+     3.4836573500630402e-15,
+     -1.0826701619961359e-15,
+     5.997631911141645e-09,
+     7.972689482087738e-09,
+     4.5885323853077114e-08,
+     -5.230407035268756e-12,
+     -1.9319231538610192e-08,
+     2.5170756398063977e-09,
+     2.231675391975815e-09,
+     3.1211464739870212e-09,
+     1.7719078600165827e-08,
+     -1.9018387392223205e-12,
+     -1.24126072259422e-08,
+     2.17185606617851e-09,
+     5.052307798100062e-10
+    ],
+    "time": 49.77600000001487,
+    "held": null,
+    "ink": []
+   },
+   "fps": 30.0,
+   "n_frames": 1465,
+   "n_bodies": 20
+  }
+ ]
+}
