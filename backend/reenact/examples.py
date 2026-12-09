@@ -138,9 +138,10 @@ def _remove_stale() -> None:
             skills = s.scalars(select(db.Skill).where(db.Skill.session_id == row.id)).all()
             runs = s.scalars(select(db.Simulation).where(db.Simulation.skill_id.in_([k.id for k in skills]))).all()
             scenes = {k.scene_id for k in skills} | {r.scene_id for r in runs} | {row.scene_id}
-            for gone in [*runs, *skills, row]:
-                s.delete(gone)
-            s.flush()
+            for group in (runs, skills, [row]):  # one flush each, so a row goes before the rows it points at (Postgres checks)
+                for gone in group:
+                    s.delete(gone)
+                s.flush()
             for scene_id in scenes - {None}:  # unless something else uses it now
                 used = any(s.scalar(select(func.count()).select_from(table).where(table.scene_id == scene_id))
                            for table in (db.Skill, db.Simulation, db.Session))
