@@ -1,7 +1,7 @@
 "use client";
 
 /** The component kit: the small pieces every screen is built from. */
-import { Check, ChevronLeft, Ellipsis, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, Ellipsis, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
@@ -98,6 +98,45 @@ export function CodeBlock({ children }: { children: string }) {
     <pre className="overflow-x-auto rounded-control bg-code p-3 font-mono text-xs leading-relaxed text-white">
       {children}
     </pre>
+  );
+}
+
+/** One part of a side panel: a small label, an action on its right if there is one, then the content. Every panel is a column of these. */
+export function Section({ label, action, children }: { label: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-1">
+      <div className="flex h-8 items-center justify-between">
+        <h3 className="text-xs font-semibold text-muted">{label}</h3>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** One line of a list in a side panel: a number or a mark, a sentence, and its fine print under it. Steps, goals and checks all use it, so they line up. */
+export function Row({ lead, detail, className, children }: { lead: ReactNode; detail?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <div className={cx("flex gap-3 py-1.5 text-sm", className)}>
+      <span className="flex h-5 w-5 shrink-0 items-center text-xs text-muted tabular-nums">{lead}</span>
+      <div className="min-w-0 flex-1">
+        <p>{children}</p>
+        {detail && <div className="text-muted">{detail}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** A line that opens to show more under it. */
+export function Disclosure({ label, open, children }: { label: ReactNode; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="group border-b border-line last:border-b-0">
+      <summary className="flex h-10 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+        {label}
+        <ChevronDown className="size-4 text-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="pb-3">{children}</div>
+    </details>
   );
 }
 

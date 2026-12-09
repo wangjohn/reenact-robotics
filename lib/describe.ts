@@ -1,14 +1,8 @@
 /** Plain words for program steps and run events. Code is one tap away, not the first thing shown. */
 import type { Goal, Program, RunEvent, Scene, Skill, Step } from "./api";
 
-export type StepKind = "motion" | "learned" | "sensing";
-
-export function stepKind(step: Step): StepKind {
-  if (step.learned) return "learned";
-  return step.op === "branch" || step.op === "each" || step.op === "call" ? "sensing" : "motion";
-}
-
-export const words = (ref = "") => ref.replace(/[._-]/g, " ");
+/** A stored name as a person would say it: "red_bin" is "red bin", "leg1" is "leg 1". */
+export const words = (ref = "") => ref.replace(/[._-]/g, " ").replace(/([a-z]{2})(\d)/gi, "$1 $2");
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A stored name in plain words: "pen-to-tray" is shown as "Pen to tray". */
@@ -36,9 +30,8 @@ export function describeStep(step: Step): string {
     case "pick":
       return step.object === "item" ? "Pick it up" : `Pick up ${thing(step.object)}`;
     case "place":
-      if (step.on === "table")
-        return `${step.stand ? "Stand it on end" : "Put it down"} on the table at ${step.offset ? at(step.offset) : "its place"}${step.yaw !== undefined ? `, turned to ${step.yaw}°` : ""}`;
-      return `${step.stand ? "Stand it on end" : "Put it"} on the ${words(step.on)}${step.offset ? `, ${step.offset.map((v) => `${Math.round(v * 1000)} mm`).join(" and ")} from its center` : ""}${step.yaw !== undefined ? `, turned to ${step.yaw}°` : ""}`;
+      if (step.on === "table") return `${step.stand ? "Stand it on end" : "Put it down"} on the table`;
+      return `${step.stand ? "Stand it on end" : "Put it"} on the ${words(step.on)}`;
     case "push":
       return `Push ${thing(step.object)} ${direction(step.direction ?? 0)}`;
     case "draw":
@@ -67,20 +60,37 @@ const progressive: Record<Step["op"], string> = {
 
 const cm = (meters: number) => `${Math.round(meters * 1000) / 10} cm`;
 
-/** A low-level move in words, e.g. "Move 5 cm above the basket, tilted 30°" or "Move down until it touches something". */
+/** Where on the table, measured from the robot's base as a person standing at it would say it: "34 cm ahead, 20 cm right". */
+const spot = ([x, y]: [number, number]) => [`${cm(Math.abs(y))} ${y < 0 ? "behind" : "ahead"}`, x ? `${cm(Math.abs(x))} ${x > 0 ? "right" : "left"}` : ""].filter(Boolean).join(", ");
+
+/** How far from a thing's center: "2 cm right, 0.5 cm nearer of center". */
+const offCenter = ([x, y]: [number, number]) => {
+  const parts = [x ? `${cm(Math.abs(x))} ${x > 0 ? "right" : "left"}` : "", y ? `${cm(Math.abs(y))} ${y > 0 ? "farther" : "nearer"}` : ""].filter(Boolean);
+  return parts.length ? `${parts.join(", ")} of center` : "";
+};
+
+/** The exact numbers behind a step, shown small under its sentence: where, and which way it is turned. */
+export function stepDetail(step: Step): string {
+  const on = step.op === "place" ? step.on : step.op === "move" ? step.to : undefined;
+  return [
+    step.offset && on ? (on === "table" ? spot(step.offset) : offCenter(step.offset)) : "",
+    step.yaw !== undefined ? `turned ${step.yaw}°` : "",
+    step.tilt ? `tilted ${step.tilt}°` : "",
+  ].filter(Boolean).join(" · ");
+}
+
+/** A low-level move in words, e.g. "Move 5 cm above the basket" or "Move down until it touches something". */
 function describeMove(step: Step): string {
-  const turned = [step.yaw !== undefined ? `turned to ${step.yaw}°` : "", step.tilt ? `tilted ${step.tilt}°` : ""].filter(Boolean).join(", ");
-  const tail = turned ? `, ${turned}` : "";
   if (step.by) {
     const [x, y, z] = step.by;
     const parts = [x ? `${cm(Math.abs(x))} ${x > 0 ? "right" : "left"}` : "", y ? `${cm(Math.abs(y))} ${y > 0 ? "away" : "nearer"}` : "", z ? `${cm(Math.abs(z))} ${z > 0 ? "up" : "down"}` : ""];
     const how = parts.filter(Boolean).join(", ") || "nowhere";
-    return step.until_touch ? `Move ${how} until it touches something${tail}` : `Move ${how}${tail}`;
+    return step.until_touch ? `Move ${how} until it touches something` : `Move ${how}`;
   }
-  const target = step.to === "table" ? `the table at ${step.offset ? at(step.offset) : "a point"}` : thing(step.to);
+  const target = step.to === "table" ? "the table" : thing(step.to);
   const way = step.straight ? "Slide" : "Move";
   const height = step.height ?? 0.05;
-  return `${way} ${height ? `${cm(height)} above` : "to"} ${target}${tail}`;
+  return `${way} ${height ? `${cm(height)} above` : "to"} ${target}`;
 }
 
 /** A push direction in words: 0° is the robot's right, 90° away from it. */
@@ -94,8 +104,15 @@ function direction(degrees: number): string {
 export function describeGoal(goal: Goal): string {
   if (goal.fallen) return `${title(goal.object)} knocked over`;
   if (goal.ink) return `Drawing on the ${words(goal.object)}`;
-  const where = goal.on === "table" ? `on the table${goal.offset ? ` at ${at(goal.offset)}` : ""}` : `on ${words(goal.on)}`;
-  return `${title(goal.object)}${goal.not ? " not" : ""}${goal.stand ? " standing" : ""} ${where}`;
+  return `${title(goal.object)}${goal.not ? " not" : ""}${goal.stand ? " standing" : ""} on ${goal.on === "table" ? "the table" : words(goal.on)}`;
+}
+
+/** The exact numbers behind a goal, shown small under its sentence: where on the table, and what must come first. */
+export function goalDetail(goal: Goal): string {
+  return [
+    goal.on === "table" && goal.offset ? spot(goal.offset) : "",
+    goal.after?.length ? `after the ${goal.after.map(words).join(" and the ")}` : "",
+  ].filter(Boolean).join(" · ");
 }
 
 /** One status line, e.g. "Block 2 of 6 · putting it down · try 2 of 3". */
