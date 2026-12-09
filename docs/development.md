@@ -12,7 +12,7 @@ hidden until their credentials are set, and emails (confirm, invite, reset) are 
 email.
 
 Teaching needs `ANTHROPIC_API_KEY` in your shell (`REENACT_ROBOTICS_CLAUDE_API_KEY` also works). Without
-an API key, everything except teaching works: open any of the five skills, run it, shuffle the scene,
+an API key, everything except teaching works: open any of the nine example skills, run it, shuffle the scene,
 replay saved runs, or run the stress test. `REENACT_MODEL` picks the model.
 
 ## Checks

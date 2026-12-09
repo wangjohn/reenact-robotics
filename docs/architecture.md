@@ -25,7 +25,7 @@ backend/tests/  backend tests
 app/, components/, lib/   Home, Skills and the three teaching screens; the 3D viewer; the API client
 tests/          frontend tests
 public/look/    room photo and textures (CC0, from Poly Haven)
-examples/<name>/          five example skills, each with its scene.json. Loaded for each organization
+examples/<name>/          nine example skills, each with its scene.json. Loaded for each organization
                           on its first visit
 examples/videos/          example videos to teach from, listed in videos.json
 examples/recordings/      finished teaching sessions to play back
@@ -51,7 +51,7 @@ that token against the public keys at `/api/auth/jwks` on every route except `/a
 
 Every scene, skill, run and teaching session belongs to the organization that made it, and another
 organization gets "not found" for it (`db.current_org`, checked in `service.get`). Each organization
-gets its own copy of the five examples on its first visit, and of each recorded session.
+gets its own copy of the nine examples on its first visit, and of each recorded session.
 
 ## Examples and recordings
 
@@ -75,11 +75,11 @@ from its last finished step. A simulation run in progress stops.
 
 ## Limits
 
-- One arm, a tabletop, rigid things. It can pick up, set down, drop into a bin, stack, and turn a
-  thing about the vertical. It cannot tilt, flip, push, pour, open drawers or lids, use tools,
-  handle cloth, or use two hands.
-- Movable things have contact physics. Grasping does not: it is an attachment, not friction, and
-  only from straight above.
+- One arm, a tabletop, rigid things. It can pick up, set down, drop into a bin, stack, turn a thing,
+  stand it on end, tilt it with the wrist, push, and draw with a pen. It cannot pour, open drawers or
+  lids, handle cloth, or use two hands.
+- Movable things have contact physics, and the fingers must close on a thing to hold it. Once closed,
+  the hold is rigid: an attachment, not friction, so nothing slips in the grip.
 - Thing positions come from the simulator, not from a camera. A scene that Claude builds from a
   video is an estimate from still frames and a measurement of the table.
 - A step marked `learned` is a normal placement with random error you set. No neural network runs.
