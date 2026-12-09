@@ -22,6 +22,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   process.env.SIGNUP_ALLOWED = "";
+  delete process.env.SIGNUP_CODES;
   emails.length = 0;
 });
 
@@ -58,6 +59,22 @@ test("nobody can create an account unless SIGNUP_ALLOWED lists them", async () =
   process.env.SIGNUP_ALLOWED = "*";
   expect(await joins("anyone@anywhere.net")).toBe(true);
   expect(emails).toHaveLength(3);
+});
+
+test("an access code from SIGNUP_CODES, kept in the sign-in page's cookie, lets any address join", async () => {
+  process.env.SIGNUP_CODES = "Review-2026, other";
+  const withCookie = (cookie: string) => new Headers({ cookie });
+  const joinsWith = async (email: string, cookie: string) => {
+    await auth.api.signUpEmail({ body: { name: "Ada", email, password }, headers: withCookie(cookie) });
+    return !!(await (await auth.$context).adapter.findOne({ model: "user", where: [{ field: "email", value: email } ] }));
+  };
+  expect(await joinsWith("wrong@example.com", "reenact_access=nope")).toBe(false);
+  expect(await joinsWith("bad@example.com", "reenact_access=%E0%A4%A")).toBe(false); // not valid encoding
+  expect(await joinsWith("other-cookie@example.com", "x_reenact_access=other")).toBe(false);
+  expect(await joinsWith("reviewer@example.com", "theme=dark; reenact_access=review-2026")).toBe(true); // case ignored
+  process.env.SIGNUP_CODES = "";
+  expect(await joinsWith("late@example.com", "reenact_access=")).toBe(false);
+  expect(await joinsWith("later@example.com", "reenact_access=other")).toBe(false); // a removed code stops working
 });
 
 test("a new account must confirm its email, then gets its own organization and a token that names it", async () => {
