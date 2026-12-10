@@ -88,8 +88,10 @@ class Driver:
     """Moves the arm. Low-level motions (move_to, grip, move_until, wait) are all a program needs; pick, place,
     push and draw are routines built from them, kept here because every skill uses them."""
 
-    def __init__(self, world: World):
+    def __init__(self, world: World, keep_clear=()):
+        """keep_clear: points of the table (x, y) the task puts things at. Nothing is set out of the way there."""
         self.world = world
+        self.keep_clear = [np.asarray(spot, dtype=float) for spot in keep_clear]
         self._ik_data = mujoco.MjData(world.model)
         self._q = world.data.qpos[:6].copy()  # last commanded arm joints
         self._rest = self._q.copy()  # the arm's pose at the start: elbow up, out of the way
@@ -99,7 +101,6 @@ class Driver:
         # By body id: its name, and whether planning must keep clear of it (the table and every thing)
         self._names = [m.body(b).name for b in range(m.nbody)]
         self._solid = [n == "world" or world.scene.thing(n) is not None for n in self._names]
-        self.keep_clear: list = []  # points of the table (x, y) the task puts things at: nothing is set out of the way there
         self._leaving: str | None = None  # a thing just let go of, that the fingers may brush while backing off it
         self.yaw = 0.0  # gripper rotation about the vertical, degrees
         self.tilt = 0.0  # gripper tilt about its finger axis, degrees; 0 points straight down
@@ -464,25 +465,47 @@ class Driver:
             except DriverError:
                 return None  # not reachable from this pose: the planner looks for another
 
-    def no_room(self, name: str) -> str | None:
+    def no_room(self, name: str, along: float = 0.0) -> str | None:
         """Why the fingers cannot get around a movable thing where it lies, or None if there is room for a grasp.
         Only the fingers move."""
-        problems = [self._hand_touches(grasp, yaw) for grasp, yaw in self._grasps(name)]
+        problems = [self._hand_touches(grasp, yaw) for grasp, yaw in self._grasps(name, along)]
         return problems[0][1] if all(problems) else None
 
     def _spot_aside(self, name: str) -> np.ndarray:
         """A clear point of the table to set a thing down out of the way: the nearest to where it lies that is well
         clear of every other thing and of the places the task puts things (keep_clear)."""
         w = self.world
-        lo, hi = (np.array(REFERENCE["limits"]["workspace"][k][:2]) + m for k, m in (("min", ASIDE_GAP), ("max", -ASIDE_GAP)))
-        radius = {t.name: np.linalg.norm(t.size[:2]) / 2 for t in w.scene.things}
-        others = [(w.position(t.name)[:2], radius[t.name]) for t in w.scene.things if t.name != name] + [(np.asarray(p), 0.0) for p in self.keep_clear]
+        workspace = REFERENCE["limits"]["workspace"]
+        lo, hi = np.array(workspace["min"][:2]) + ASIDE_GAP, np.array(workspace["max"][:2]) - ASIDE_GAP
+
+        def radius(thing):  # of the circle its footprint fits in
+            return np.linalg.norm(thing.size[:2]) / 2
+
+        taken = [(w.position(t.name)[:2], radius(t)) for t in w.scene.things if t.name != name] + [(spot, 0.0) for spot in self.keep_clear]
+        room = radius(w.thing(name)) + ASIDE_GAP
         here = w.position(name)[:2]
-        for reach, turn in itertools.product(np.arange(0.08, 0.4, 0.04), np.arange(0, 360, 30)):
-            spot = here + reach * np.array([math.cos(math.radians(turn)), math.sin(math.radians(turn))])
-            if np.all(spot >= lo) and np.all(spot <= hi) and all(np.linalg.norm(spot - p) > radius[name] + r + ASIDE_GAP for p, r in others):
+        for reach, turn in itertools.product(np.arange(0.08, 0.4, 0.04), np.radians(range(0, 360, 30))):
+            spot = here + reach * np.array([math.cos(turn), math.sin(turn)])
+            if np.all((spot >= lo) & (spot <= hi)) and all(np.linalg.norm(spot - p) > room + r for p, r in taken):
                 return spot
         raise DriverError("no_room", f"There is no clear place on the table to move {name} out of the way")
+
+    def _set_aside(self, name: str) -> bool:
+        """Set a thing down out of the way, if it can be: a movable thing the fingers can get around, that does not
+        already lie where the task puts things, with a clear place to go."""
+        w = self.world
+        thing = w.scene.thing(name)  # None for the table
+        if not thing or thing.fixed or any(np.linalg.norm(w.position(name)[:2] - spot) < ASIDE_GAP for spot in self.keep_clear):
+            return False
+        try:
+            spot = self._spot_aside(name)
+            self.pick(name, aside=0)
+        except DriverError as error:
+            if error.code != "no_room":
+                raise
+            return False
+        self.place(spot)
+        return True
 
     def pick(self, name: str, along: float = 0.0, aside: int = MOVES_ASIDE) -> list[str]:
         """Grasp a thing from above, fingers across its narrow side, `along` meters from its center along its length.
@@ -507,16 +530,12 @@ class Driver:
                     raise
                 blocked = str(error)
             problem = problem or blocked
-            if touch and touch[0] not in beside:
+            if touch and touch[0] not in (name, *beside):
                 beside.append(touch[0])
         else:
             for other in beside if aside else ():
-                movable = other != name and w.scene.thing(other) and not w.thing(other).fixed
-                placed = any(np.linalg.norm(w.position(other)[:2] - spot) < ASIDE_GAP for spot in self.keep_clear) if movable else False
-                if movable and not placed and not self.no_room(other):  # never one already where the task puts things
-                    moved = self.pick(other, aside=0)
-                    self.place(self._spot_aside(other))
-                    return [*moved, other, *self.pick(name, along, aside - 1)]
+                if self._set_aside(other):
+                    return [other, *self.pick(name, along, aside - 1)]
             raise DriverError("no_room", f"The fingers cannot get around {name}: {problem[0].lower()}{problem[1:]}")
         if w.between_fingers() != name:  # the same test a program's own grip step makes
             raise DriverError("nothing_to_grasp", f"{name} is not between the fingers")
@@ -532,7 +551,7 @@ class Driver:
         w = self.world
         name = w.held
         want = max(0.0, max(w.thing(name).size) / 2 - FINGER_REACH)
-        for _ in range(2):
+        for _ in range(3):  # a regrasp can come out half a turn round, and so at the wrong end: one more puts it right
             length = w.length_axis(name)
             offset = float((self.position - w.position(name)) @ length)
             side = 1.0 if length @ tool_frame(self.yaw, STAND_TILT)[:, 2] >= 0 else -1.0
@@ -541,8 +560,8 @@ class Driver:
             self.move_to([self.position[0], self.position[1], w.surface_height(w.position(name)[:2], ignore=name) + RELEASE_GAP + self.position[2] - w.bottom(name)])
             w.let_go()
             self.wait(0.3)
-            if all(self._hand_touches(*grasp) for grasp in self._grasps(name, side * want)):
-                self.pick(name)  # no room beside its end where it lies: take it somewhere clear first
+            if self.no_room(name, side * want):  # beside its end, where it lies: take it somewhere clear first
+                self.pick(name)
                 self.place(self._spot_aside(name))
             self.pick(name, along=side * want)
         raise DriverError("no_grasp", f"Could not hold {name} near its end to stand it up")

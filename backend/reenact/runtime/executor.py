@@ -105,9 +105,9 @@ def run_skill(
 class _Run:
     def __init__(self, skill, world, noise, seed, recover, checks, slip, on_event, should_stop):
         self.skill, self.world, self.noise = skill, world, noise
-        self.driver = Driver(world)
-        self.driver.keep_clear = [world.point(g.on, g.offset or (0.0, 0.0))[:2] for g in known_goals(skill, world)
-                                  if g.on and (g.on == "table" or world.thing(g.on.partition(".")[0]).fixed)]  # places that stay put
+        # The places things must end up that stay put: on the table or on a fixed thing.
+        ends = [world.point(g.on, g.offset or (0.0, 0.0)) for g in known_goals(skill, world) if g.on and (g.on == "table" or world.thing(g.on.partition(".")[0]).fixed)]
+        self.driver = Driver(world, keep_clear=ends)
         self.rng = random.Random(seed)
         self.recover, self.checks, self.on_event, self.should_stop = recover, checks, on_event, should_stop
         self.slip = slip  # the path of the step to make slip; cleared once it has
