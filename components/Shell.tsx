@@ -3,9 +3,9 @@
 import { ChevronsUpDown, House, LayoutGrid, LogOut, Menu, PanelLeft, Settings, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
-import { Button, Card, Logo } from "./ui";
+import { Button, Card, Logo, useDismiss } from "./ui";
 
 const PAGES = [
   { href: "/", label: "Home", icon: House },
@@ -18,8 +18,10 @@ const itemClass = "flex h-10 items-center gap-3 rounded-control px-3 text-left t
 // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load is the point
 const signOut = () => void authClient.signOut().then(() => window.location.assign("/sign-in"));
 
+type Account = { name?: string; email?: string };
+
 /** Who is signed in: a round badge with their initial, then their name over their email. */
-function Who({ name, email }: { name?: string; email?: string }) {
+function Who({ name, email }: Account) {
   const initial = (name || email || "").trim().charAt(0).toUpperCase();
   return (
     <>
@@ -27,17 +29,21 @@ function Who({ name, email }: { name?: string; email?: string }) {
         {initial || <User className="size-4" />}
       </span>
       <span className="min-w-0 flex-1 text-left leading-tight">
-        <span className="block truncate text-sm font-medium text-ink">{name || "Account"}</span>
+        <span className="block truncate text-sm font-medium text-ink">{name}</span>
         {email && <span className="block truncate text-xs text-muted">{email}</span>}
       </span>
     </>
   );
 }
 
-/** Settings and Sign out, the two things the account menu holds, on a phone and in the sidebar alike. */
-function AccountItems({ path, onPick }: { path: string; onPick: () => void }) {
+/** What the account menu holds, on a phone and in the sidebar alike: who is signed in, then Settings and Sign out. */
+function AccountItems({ path, onPick, ...who }: Account & { path: string; onPick: () => void }) {
   return (
-    <>
+    <div role="menu" aria-label="Account" className="flex flex-col">
+      <div className="flex items-center gap-3 px-1.5 py-2">
+        <Who {...who} />
+      </div>
+      <div className="my-1 h-px bg-line" />
       <Link href="/settings" role="menuitem" aria-current={path === "/settings" ? "page" : undefined} onClick={onPick} className={itemClass}>
         <Settings className="size-5 shrink-0 text-muted" />
         Settings
@@ -46,7 +52,7 @@ function AccountItems({ path, onPick }: { path: string; onPick: () => void }) {
         <LogOut className="size-5 shrink-0 text-muted" />
         Sign out
       </button>
-    </>
+    </div>
   );
 }
 
@@ -54,20 +60,9 @@ function AccountItems({ path, onPick }: { path: string; onPick: () => void }) {
  * The account button at the foot of the sidebar: who is signed in, and a menu above it with Settings and Sign out.
  * With the sidebar closed only the badge shows. The menu is fixed to the window so the narrow sidebar does not clip it.
  */
-function AccountMenu({ path, name, email }: { path: string; name?: string; email?: string }) {
+function AccountMenu({ path, ...who }: Account & { path: string }) {
   const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => root.current?.contains(e.target as Node) || setOpen(false);
-    const escape = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open]);
+  const root = useDismiss(open, useCallback(() => setOpen(false), []));
   return (
     <div ref={root} className="mt-auto">
       <button
@@ -75,20 +70,16 @@ function AccountMenu({ path, name, email }: { path: string; name?: string; email
         aria-label="Account"
         aria-haspopup="menu"
         aria-expanded={open}
-        title={email ?? "Account"}
+        title={who.email ?? "Account"}
         onClick={() => setOpen(!open)}
-        className={`flex h-12 w-full items-center gap-3 rounded-control px-1.5 transition-colors hover:bg-ground ${open || path === "/settings" ? "bg-ground" : ""}`}
+        className={`flex h-12 w-full items-center gap-3 overflow-hidden rounded-control px-1.5 transition-colors hover:bg-ground ${open || path === "/settings" ? "bg-ground" : ""}`}
       >
-        <Who name={name} email={email} />
+        <Who {...who} />
         <ChevronsUpDown className="size-4 shrink-0 text-muted" />
       </button>
       {open && (
-        <div role="menu" aria-label="Account" className="fixed bottom-17 left-3 z-40 flex w-60 flex-col rounded-card border border-line bg-white p-1 shadow-float">
-          <div className="flex items-center gap-3 px-1.5 py-2">
-            <Who name={name} email={email} />
-          </div>
-          <div className="my-1 h-px bg-line" />
-          <AccountItems path={path} onPick={() => setOpen(false)} />
+        <div className="fixed bottom-17 left-3 z-40 w-60 rounded-card border border-line bg-white p-1 shadow-float">
+          <AccountItems path={path} onPick={() => setOpen(false)} {...who} />
         </div>
       )}
     </div>
@@ -122,7 +113,9 @@ export function Shell({ children }: { children: ReactNode }) {
   };
   const [menu, setMenu] = useState<string | null>(null); // the page the phone menu was opened on: it closes when the page changes
   const menuOpen = menu === path;
-  const user = authClient.useSession().data?.user;
+  const session = authClient.useSession();
+  // Until the session has loaded the name is left empty, so "Account" does not flash before the real name.
+  const who = { name: session.data?.user.name ?? (session.isPending ? "" : "Account"), email: session.data?.user.email };
 
   return (
     <div className="flex min-h-dvh flex-1 max-sm:flex-col">
@@ -151,12 +144,7 @@ export function Shell({ children }: { children: ReactNode }) {
               ))}
             </nav>
             <div className="my-1 h-px bg-line" />
-            <div role="menu" aria-label="Account" className="flex flex-col">
-              <div className="flex items-center gap-3 px-1.5 py-2">
-                <Who name={user?.name} email={user?.email} />
-              </div>
-              <AccountItems path={path} onPick={() => setMenu(null)} />
-            </div>
+            <AccountItems path={path} onPick={() => setMenu(null)} {...who} />
           </Card>
         )}
       </header>
@@ -188,7 +176,7 @@ export function Shell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <AccountMenu path={path} name={user?.name} email={user?.email} />
+        <AccountMenu path={path} {...who} />
       </aside>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
