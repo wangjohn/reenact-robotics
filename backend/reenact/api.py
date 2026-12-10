@@ -10,6 +10,7 @@ import random
 import shutil
 import threading
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from functools import lru_cache
 
 import jwt
@@ -33,14 +34,15 @@ def _signing_keys(url: str) -> jwt.PyJWKClient:
     return jwt.PyJWKClient(url)  # fetches the sign-in service's public keys and keeps them
 
 
-def require_member(request: Request) -> str | None:
-    """Everything belongs to an organization, so every call needs a signed-in member of one. Returns its id.
+def require_member(request: Request) -> tuple[str | None, str | None]:
+    """Everything belongs to an organization, so every call needs a signed-in member of one.
+    Returns the organization's id and the member's user id.
 
     The Next.js app adds the token (see proxy.ts). AUTH_JWKS_URL says where the sign-in service's public keys
     are. AUTH_DISABLED=1 turns the check off, for tests and for running the backend alone on your own machine.
     """
     if os.environ.get("AUTH_DISABLED") == "1" or request.url.path == "/api/health":
-        return None
+        return None, None
     url = os.environ.get("AUTH_JWKS_URL", "http://127.0.0.1:3000/api/auth/jwks")
     token = request.headers.get("authorization", "").removeprefix("Bearer ")
     try:
@@ -50,7 +52,7 @@ def require_member(request: Request) -> str | None:
         raise HTTPException(401, "Sign in to do this.") from error
     if not claims.get("org"):
         raise HTTPException(403, "Choose an organization first.")
-    return claims["org"]
+    return claims["org"], claims["sub"]
 
 
 async def as_organization(request: Request) -> None:
@@ -58,7 +60,9 @@ async def as_organization(request: Request) -> None:
 
     This part is async so the setting reaches the route: a value set inside a worker thread would be lost.
     """
-    db.current_org.set(await run_in_threadpool(require_member, request))
+    org, user = await run_in_threadpool(require_member, request)
+    db.current_org.set(org)
+    db.current_user.set(user)
     if request.url.path != "/api/health":
         await run_in_threadpool(service.ensure_examples)
 
@@ -216,8 +220,9 @@ def download_skill(skill_id: int) -> Response:
 def approve_skill(skill_id: int) -> dict:
     with db.SessionLocal() as s:
         row = service.get(s, db.Skill, skill_id, "skill")
-        row.approved = True
-        s.commit()
+        if not row.approved:  # approving again keeps the first approval
+            row.approved, row.approved_by, row.approved_at = True, db.current_user.get(), datetime.now(UTC)
+            s.commit()
         return service.skill_json(row)
 
 

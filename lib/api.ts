@@ -56,6 +56,9 @@ export type Skill = {
     recorded?: boolean;
   };
   approved: boolean;
+  /** Who approved this version (their user id) and when. Null for an approval from before these were kept. */
+  approved_by: string | null;
+  approved_at: string | null;
   session_id: number | null;
 };
 

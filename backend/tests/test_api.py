@@ -122,6 +122,12 @@ def test_a_skill_downloads_as_an_agent_skills_folder_that_reads_back(client):
     again = import_files(read("SKILL.md"), json.loads(read("program.json")), json.loads(read("checks.json")))
     assert again == example("sort-blocks")[0] and json.loads(read("scene.json"))["things"]
 
+    # Once a person approves it, the folder says so.
+    approved = client.post(f"/api/skills/{skill['id']}/approve").json()
+    folder = zipfile.ZipFile(io.BytesIO(client.get(f"/api/skills/{skill['id']}/download").content))
+    front = yaml.safe_load(read("SKILL.md").split("---\n")[1])
+    assert front["metadata"] == {"reenact-version": str(skill["version"]), "reenact-approved": "true", "reenact-approved-at": approved["approved_at"]}
+
 
 def test_stress_compares_checks_with_a_bare_policy(client):
     skill = skill_named(client, "stack-blocks")
@@ -288,6 +294,12 @@ def test_every_call_needs_a_member_and_organizations_share_nothing(client, monke
     # The owner still can.
     for path in reads[:7]:
         assert client.get(path, headers=one).status_code == 200, path
+
+    # An approval remembers who gave it and when.
+    approved = client.post(f"/api/skills/{skill['id']}/approve", headers=one).json()
+    assert approved["approved"] and approved["approved_by"] == "user-1" and approved["approved_at"]
+    again = client.post(f"/api/skills/{skill['id']}/approve", headers=token(org="org-1", sub="user-2")).json()
+    assert (again["approved_by"], again["approved_at"]) == ("user-1", approved["approved_at"])  # the first approval stands
     client.post(f"/api/sessions/{session['id']}/stop", headers=one)
     client.post(f"/api/simulations/{run['id']}/stop", headers=one)
 
