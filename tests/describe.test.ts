@@ -157,6 +157,10 @@ test("the Skills page groups skills by where they stand, and an approved example
   expect(ids(groups.review)).toEqual([5, 3]);
   expect(ids(groups.approved)).toEqual([4, 2]);
   expect(ids(groups.examples)).toEqual([1]);
+  const broken = { ...skill(6, true, 10), retest: true, evidence: { recheck: { driver_version: 3, reason: "no room" } } } as Skill;
+  const after = skillGroups([skill(3, false, 7), skill(4, true, 8), broken]);
+  expect(ids(after.review)).toEqual([6, 3]); // approved, but it did not pass when run again: it needs a look first
+  expect(ids(after.approved)).toEqual([4]);
 });
 
 test("a skill is called broken only once it was run again on the new driver and did not meet its goals", () => {

@@ -137,7 +137,7 @@ export function EvidencePanel({ skill }: { skill: Skill }) {
         {skill.retest && (
           <p className="text-sm text-fail">
             {brokenBy(skill)
-              ? `This stopped working when the arm's driver changed. Reenact ran it again and it ended with: ${brokenBy(skill)}`
+              ? `Reenact ran this again after the arm's driver changed, and it did not pass: ${brokenBy(skill)}`
               : "No run has met every goal since the arm's driver last changed. Run it to see that it still works."}
           </p>
         )}

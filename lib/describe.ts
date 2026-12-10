@@ -168,12 +168,13 @@ export function approvalLine(skill: Pick<Skill, "approved_at">, name?: string): 
   return ["Approved", name && ` by ${name}`, day && `, ${day}`].filter(Boolean).join("");
 }
 
-/** The Skills page in groups, newest first: everything approved, yours still to review, and examples nobody has approved. */
+/** The Skills page in groups, newest first: everything approved, what needs a look (first the approved ones that did not pass
+ * when Reenact ran them again, then yours still to review), and examples nobody has approved. */
 export function skillGroups(skills: Skill[]) {
   const newest = [...skills].reverse();
   return {
-    review: newest.filter((skill) => !skill.approved && !isExample(skill)),
-    approved: newest.filter((skill) => skill.approved),
+    review: [...newest.filter(brokenBy), ...newest.filter((skill) => !skill.approved && !isExample(skill))],
+    approved: newest.filter((skill) => skill.approved && !brokenBy(skill)),
     examples: skills.filter((skill) => !skill.approved && isExample(skill)),
   };
 }
