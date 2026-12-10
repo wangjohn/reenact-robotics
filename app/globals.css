@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* Design tokens from docs/design.md section 3a: "G2 Professional", brand palette 3. */
-@theme inline {
+@theme {
   --color-ground: #f4f6f3;
   --color-studio: #f0f0f0; /* the homepage's backdrop as the 3D studio renders it; the pages before the app sit on it */
   --color-ink: #111113;

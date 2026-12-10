@@ -28,3 +28,17 @@ test("a link from before skills and sessions had their own addresses still opens
   await expect(page).toHaveURL(new RegExp(`/skills/${id}$`));
   await expect(page.getByTestId("panel").getByRole("heading", { level: 1 })).toBeVisible();
 });
+
+test("the look picker stays hidden until an address with ?looks, then redraws the site in the look chosen", async ({ page }) => {
+  await page.goto("/skills");
+  await expect(page.getByTestId("look-picker")).toBeHidden();
+  await page.goto("/skills?looks");
+  await page.getByTestId("look-picker").getByRole("button", { name: "Current" }).click();
+  await page.getByRole("button", { name: /^Mono/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-look", "mono");
+  await page.goto("/skills"); // remembered on the next page
+  await expect(page.locator("html")).toHaveAttribute("data-look", "mono");
+  await page.getByTestId("look-picker").getByRole("button", { name: "Mono", exact: true }).click();
+  await page.getByRole("button", { name: "Hide this picker" }).click();
+  await expect(page.getByTestId("look-picker")).toBeHidden();
+});

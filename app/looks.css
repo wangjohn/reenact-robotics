@@ -1,0 +1,319 @@
+/*
+ * Trial looks for the design system. Nothing here applies until <html> has data-look, which only the
+ * picker (components/LookPicker.tsx, turned on by ?looks) sets. Each look restates the tokens of
+ * globals.css and adds a few rules for what tokens cannot say (density, pills, the sidebar).
+ * When one is chosen, its values move into globals.css and the kit, and this file is deleted.
+ */
+
+/* Tokens only the looks have. Their defaults draw the site exactly as it is. */
+html[data-look] {
+  --color-panel: #fff; /* cards, the sidebar, inputs */
+  --color-side: var(--color-panel); /* the sidebar */
+  --color-action: var(--color-primary); /* the main button */
+  --color-action-hover: var(--color-primary-ink);
+  --color-on-action: #fff;
+  --color-on-ink: #fff; /* text on an ink fill */
+  --color-ok: #0e7c5a; /* "Approved", whatever the accent is */
+  --color-ok-soft: #e2f4ec;
+  --color-ok-ink: #0a5a41;
+  --color-nav: var(--color-primary-soft); /* the current page in the sidebar */
+  --color-nav-ink: var(--color-primary-ink);
+  --weight-title: 600;
+  --size-title: 1.5rem;
+  --track-title: 0;
+  --font-title: var(--font-sans);
+  --radius-button: var(--radius-control);
+}
+
+html[data-look] .bg-white,
+html[data-look] .hover\:bg-white:hover {
+  background-color: var(--color-panel);
+}
+html[data-look] aside.bg-white {
+  background-color: var(--color-side);
+}
+html[data-look] aside nav a[aria-current="page"],
+html[data-look] header nav a[aria-current="page"] {
+  background-color: var(--color-nav);
+  color: var(--color-nav-ink);
+}
+html[data-look] .bg-primary.text-white {
+  background-color: var(--color-action);
+  color: var(--color-on-action);
+}
+html[data-look] .bg-primary.text-white:hover:not(:disabled) {
+  background-color: var(--color-action-hover);
+}
+html[data-look] .bg-ink.text-white {
+  color: var(--color-on-ink);
+}
+html[data-look] .rounded-full.bg-primary-soft {
+  background-color: var(--color-ok-soft);
+  color: var(--color-ok-ink);
+}
+html[data-look] .rounded-full.bg-primary-soft > .bg-primary {
+  background-color: var(--color-ok);
+}
+html[data-look] h1 {
+  font-family: var(--font-title);
+  font-size: var(--size-title);
+  font-weight: var(--weight-title);
+  letter-spacing: var(--track-title);
+}
+/* Buttons: the kit's are the only centered inline-flex with the control radius. */
+html[data-look] .rounded-control.inline-flex.justify-center {
+  border-radius: var(--radius-button);
+}
+
+/* 1. Tidy: today's look with the drift taken out. Ink is the action, green only means approved or passed. */
+html[data-look="tidy"] {
+  --color-ground: #f5f5f4;
+  --color-line: #e5e5e3;
+  --color-action: #111113;
+  --color-action-hover: #2a2a2e;
+  --color-nav: #ececea;
+  --color-nav-ink: #111113;
+  --track-title: -0.015em;
+  --radius-card: 12px;
+  --radius-control: 8px;
+}
+
+/* 2. Linear light: everything a size smaller, hairlines, a gray sidebar, one indigo. */
+html[data-look="linear"],
+html[data-look="linear-dark"] {
+  font-size: 14px;
+  --radius-card: 8px;
+  --radius-control: 6px;
+  --size-title: 1.3rem;
+  --track-title: -0.012em;
+  --shadow-float: 0 4px 24px rgb(0 0 0 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.04);
+}
+html[data-look="linear"] {
+  --color-ground: #fcfcfc;
+  --color-side: #f5f5f5;
+  --color-ink: #1b1b1f;
+  --color-muted: #6b6f76;
+  --color-line: #e9e9eb;
+  --color-primary: #5e6ad2;
+  --color-primary-soft: #eef0fb;
+  --color-primary-ink: #3d47a8;
+  --color-action: #5e6ad2;
+  --color-action-hover: #4b56b8;
+  --color-nav: #e8e8ea;
+  --color-nav-ink: #1b1b1f;
+}
+html[data-look="linear"] aside nav a,
+html[data-look="linear-dark"] aside nav a {
+  height: 2.15rem;
+}
+html[data-look="linear"] aside nav a svg,
+html[data-look="linear-dark"] aside nav a svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+/* The two dark looks share what dark needs. */
+html[data-look="linear-dark"],
+html[data-look="night"] {
+  color-scheme: dark;
+  --color-on-ink: #111;
+  --color-ok: #4cc38a;
+  --color-ok-soft: #12352a;
+  --color-ok-ink: #7be0b0;
+  --color-second: #f5a44a;
+  --color-second-soft: #3a2a12;
+  --color-second-ink: #f5c078;
+  --color-third: #6ea8e6;
+  --color-third-soft: #152a40;
+  --color-third-ink: #9cc6f2;
+  --color-fail: #f87171;
+  --color-fail-soft: #3a1717;
+  --shadow-float: 0 8px 30px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+/* 3. Linear dark. */
+html[data-look="linear-dark"] {
+  --color-ground: #0f1011;
+  --color-panel: #17181a;
+  --color-side: #0f1011;
+  --color-studio: #1c1d1f;
+  --color-ink: #f7f8f8;
+  --color-muted: #8a8f98;
+  --color-line: #26282b;
+  --color-code: #0a0a0b;
+  --color-primary: #7c86e6;
+  --color-primary-soft: #23253a;
+  --color-primary-ink: #b4bbff;
+  --color-action: #e6e6e6;
+  --color-action-hover: #fff;
+  --color-on-action: #111;
+  --color-nav: #1e2023;
+  --color-nav-ink: #f7f8f8;
+}
+
+/* 4. Mono (v0): black on white, hairlines, no color but status. */
+html[data-look="mono"] {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --color-ground: #fff;
+  --color-side: #fafafa;
+  --color-ink: #000;
+  --color-muted: #666;
+  --color-line: #eaeaea;
+  --color-code: #000;
+  --color-primary: #000;
+  --color-primary-soft: #f2f2f2;
+  --color-primary-ink: #000;
+  --color-action: #000;
+  --color-action-hover: #333;
+  --radius-card: 12px;
+  --radius-control: 6px;
+  --track-title: -0.03em;
+  --shadow-float: 0 4px 12px rgb(0 0 0 / 0.08);
+}
+
+/* 5. Soft (Devin): white cards float on a warm gray with no outlines, every button is a pill. */
+html[data-look="soft"] {
+  --color-ground: #f4f4f1;
+  --color-side: #f4f4f1;
+  --color-ink: #1a1a19;
+  --color-muted: #6f6f6a;
+  --color-line: #e7e6e1;
+  --color-primary: #1f6feb;
+  --color-primary-soft: #e6f0fe;
+  --color-primary-ink: #1554b8;
+  --color-action: #1a1a19;
+  --color-action-hover: #33332f;
+  --color-nav: #fff;
+  --color-nav-ink: #1a1a19;
+  --radius-card: 20px;
+  --radius-control: 12px;
+  --radius-button: 999px;
+  --weight-title: 500;
+  --size-title: 1.75rem;
+  --track-title: -0.02em;
+  --shadow-float: 0 12px 40px rgb(26 26 25 / 0.1), 0 1px 2px rgb(26 26 25 / 0.05);
+}
+html[data-look="soft"] .rounded-card.border {
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgb(26 26 25 / 0.05), 0 6px 20px rgb(26 26 25 / 0.05);
+}
+html[data-look="soft"] aside {
+  border-color: transparent;
+}
+
+/* 6. Studio: the homepage's gray everywhere, large quiet titles, ink pills, one orange. */
+html[data-look="studio"] {
+  --color-ground: #f0f0f0;
+  --color-panel: #fafafa;
+  --color-side: #f0f0f0;
+  --color-ink: #141414;
+  --color-muted: #666662;
+  --color-line: #dcdcd8;
+  --color-primary: #d9531e;
+  --color-primary-soft: #fbe9df;
+  --color-primary-ink: #a83c11;
+  --color-action: #141414;
+  --color-action-hover: #333;
+  --color-nav: #e2e2df;
+  --color-nav-ink: #141414;
+  --radius-card: 14px;
+  --radius-button: 999px;
+  --weight-title: 500;
+  --size-title: 2.25rem;
+  --track-title: -0.03em;
+}
+
+/* 7. Blueprint (Standard Bots, Intrinsic): square corners, small mono capitals for labels, one blue. */
+html[data-look="blueprint"] {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --color-ground: #f8f6f0;
+  --color-side: #f8f6f0;
+  --color-ink: #16161a;
+  --color-muted: #5d5c57;
+  --color-line: #d6d2c6;
+  --color-primary: #1f3fff;
+  --color-primary-soft: #e6eaff;
+  --color-primary-ink: #1630c9;
+  --color-action: #1f3fff;
+  --color-action-hover: #1630c9;
+  --color-nav: #16161a;
+  --color-nav-ink: #fff;
+  --radius-card: 2px;
+  --radius-control: 2px;
+  --weight-title: 500;
+  --size-title: 1.9rem;
+  --track-title: -0.025em;
+  --shadow-float: 4px 4px 0 rgb(22 22 26 / 0.12);
+}
+html[data-look="blueprint"] h2.text-sm,
+html[data-look="blueprint"] h3.text-xs,
+html[data-look="blueprint"] aside nav a,
+html[data-look="blueprint"] [role="tab"],
+html[data-look="blueprint"] .rounded-control.inline-flex.justify-center {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+html[data-look="blueprint"] .rounded-full:not(.size-1\.5) {
+  border-radius: 2px;
+}
+
+/* 8. Paper (Claude): warm paper, serif titles, a clay accent. */
+html[data-look="paper"] {
+  --color-ground: #f5f1e8;
+  --color-panel: #fffdf8;
+  --color-side: #efeadf;
+  --color-studio: #ece8df;
+  --color-ink: #1f1e1d;
+  --color-muted: #6b665c;
+  --color-line: #e2dbcb;
+  --color-primary: #c2613f;
+  --color-primary-soft: #f6e4dc;
+  --color-primary-ink: #96452a;
+  --color-action: #1f1e1d;
+  --color-action-hover: #3a3836;
+  --color-nav: #e3dccd;
+  --color-nav-ink: #1f1e1d;
+  --radius-card: 14px;
+  --radius-control: 9px;
+  --font-title: var(--font-newsreader), Georgia, serif;
+  --weight-title: 500;
+  --size-title: 2.1rem;
+  --track-title: -0.01em;
+}
+html[data-look="paper"] h2.text-xl,
+html[data-look="paper"] h2.text-base {
+  font-family: var(--font-title);
+  font-weight: 500;
+  font-size: 1.35rem;
+}
+
+/* 9. Night (Foxglove): deep navy with one violet. */
+html[data-look="night"] {
+  --color-ground: #0c0e1d;
+  --color-panel: #14182c;
+  --color-side: #0c0e1d;
+  --color-studio: #1a1e36;
+  --color-ink: #f2f3fa;
+  --color-muted: #8f95b5;
+  --color-line: #262b47;
+  --color-code: #080a16;
+  --color-primary: #8b7cf6;
+  --color-primary-soft: #26234a;
+  --color-primary-ink: #c0b6ff;
+  --color-action: #7c6cf2;
+  --color-action-hover: #9385ff;
+  --color-nav: #1c2140;
+  --color-nav-ink: #f2f3fa;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --track-title: -0.015em;
+}
+
+/* The logo is drawn in ink, so the dark looks turn it over. */
+html[data-look="linear-dark"] img[src^="/brand/"],
+html[data-look="night"] img[src^="/brand/"] {
+  filter: invert(1) hue-rotate(180deg);
+}
