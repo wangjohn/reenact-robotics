@@ -56,6 +56,14 @@ test("calls go to the backend's routes with the right method and body", async ()
   expect(api.exampleVideo("stack-blocks")).toBe("/api/examples/videos/stack-blocks");
 });
 
+test("a skill is fetched as a file in the format asked for", async () => {
+  for (const [format, path] of [["folder", "/api/skills/7/download"], ["urscript", "/api/skills/7/urscript"]] as const) {
+    reply(new ArrayBuffer(24));
+    expect((await api.skillFile(7, format)).size).toBe(24);
+    expect(fetchMock.mock.lastCall![0]).toBe(path);
+  }
+});
+
 test("a new session is sent as a form, so the video goes with it", async () => {
   const form = new FormData();
   form.set("prompt", "Stack them.");

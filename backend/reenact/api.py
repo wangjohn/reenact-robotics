@@ -222,6 +222,15 @@ def download_skill(skill_id: int) -> Response:
     return Response(body, media_type="application/zip", headers={"content-disposition": f'attachment; filename="{filename}"'})
 
 
+@app.get("/api/skills/{skill_id}/urscript")
+def download_urscript(skill_id: int) -> Response:
+    """The skill's path in its own scene as a URScript program for a UR5e."""
+    with db.SessionLocal() as s:
+        row = service.get(s, db.Skill, skill_id, "skill")
+        body, filename = service.skill_urscript(s, row), f"{row.name}-v{row.version}.script"
+    return Response(body, media_type="text/plain", headers={"content-disposition": f'attachment; filename="{filename}"'})
+
+
 @app.post("/api/skills/{skill_id}/approve")
 def approve_skill(skill_id: int) -> dict:
     with db.SessionLocal() as s:

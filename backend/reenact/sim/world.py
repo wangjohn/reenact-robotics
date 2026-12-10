@@ -30,6 +30,7 @@ class Recording:
 
     fps: int = FPS
     frames: list[np.ndarray] = field(default_factory=list)
+    commands: list[tuple[np.ndarray, float]] = field(default_factory=list)  # what the arm was told each frame: six joint angles, finger position
 
     def to_bytes(self) -> bytes:
         stacked = np.stack(self.frames).astype(np.float32) if self.frames else np.zeros((0, 0, 7), np.float32)
@@ -206,6 +207,8 @@ class World:
         self.data.ctrl[6:8] = self.grip
         for _ in range(max(1, round(seconds / self.model.opt.timestep))):
             mujoco.mj_step(self.model, self.data)
+        if self.recording is not None:
+            self.recording.commands.append((np.array(arm_q), self.grip))
         self.record()
 
     def record(self) -> None:

@@ -17,6 +17,7 @@ from sqlalchemy import func, select, update
 from . import db, examples
 from .runtime.executor import Recover, RunResult, policy_recover, run_skill, validate_skill
 from .runtime.skill import SkillInput, export_files, export_zip
+from .runtime.urscript import urscript
 from .sim.driver import REFERENCE
 from .sim.scene import WALL, SceneSpec
 from .sim.world import World
@@ -226,6 +227,20 @@ def skill_zip(s, row: db.Skill) -> bytes:
     scene = s.get(db.Scene, row.scene_id) if row.scene_id else None
     return export_zip(export_files(skill_input(row), row.evidence, scene.spec if scene else None, row.version,
                                    approval=(row.approved_by, utc_iso(row.approved_at)) if row.approved else None))
+
+
+def skill_urscript(s, row: db.Skill) -> str:
+    """The skill as a URScript program for a real UR5e: the joints the arm was told to follow on a fresh run in the
+    scene it was taught on, with no model. Only a run that meets every goal is written out."""
+    skill, scene = skill_input(row), scene_spec(row.scene_id)
+    problems = validate_skill(skill, scene)
+    if problems:
+        raise Invalid(cannot_run(problems))
+    world = World(scene, record=True)
+    result = run_skill(skill, world, verification=True)
+    if result.status != "completed" or not all(g["met"] for g in result.goals):
+        raise Invalid("This skill did not pass a run in simulation just now, so there is no path to write out. Run it on Review to see why.")
+    return urscript(f"{row.name} v{row.version}", world.recording.commands, world.recording.fps)
 
 
 def latest_skills() -> list[db.Skill]:

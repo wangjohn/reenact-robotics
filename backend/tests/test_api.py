@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import time
 import zipfile
 from types import SimpleNamespace
@@ -131,6 +132,34 @@ def test_a_skill_downloads_as_an_agent_skills_folder_that_reads_back(client):
     folder = zipfile.ZipFile(io.BytesIO(client.get(f"/api/skills/{skill['id']}/download").content))
     front = yaml.safe_load(read("SKILL.md").split("---\n")[1])
     assert front["metadata"] == {"reenact-version": str(skill["version"]), "reenact-approved": "true", "reenact-approved-at": approved["approved_at"]}
+
+
+def test_a_skill_downloads_as_urscript_a_ur5e_could_follow(client):
+    skill = skill_named(client, "stack-blocks")
+    response = client.get(f"/api/skills/{skill['id']}/urscript")
+    assert response.headers["content-disposition"] == f'attachment; filename="stack-blocks-v{skill["version"]}.script"'
+    lines = [line.strip() for line in response.text.splitlines() if line.strip() and not line.startswith("#")]
+    assert lines[0] == f"def reenact_stack_blocks_v{skill['version']}():" and lines[-2:] == ["stopj(2.0)", "end"]
+    assert sum(line.startswith("def ") for line in lines) == lines.count("end") == 3  # the program and its two gripper calls
+    # Below the gripper's two definitions, every line is one of the few calls the program is made of.
+    number = r"-?\d+\.\d+"
+    joints = rf"\[({number}(?:, {number}){{5}})\]"
+    calls = (rf"movej\({joints}, a=1.0, v=0.5\)", rf"servoj\({joints}, 0, 0, 0.0333, 0.1, 300\)", rf"sleep\({number}\)",
+             r"(open|close)_gripper\(\)(  # fingers \d+ mm apart)?", r"stopj\(2.0\)", "end")
+    body = lines[lines.index("end", 6) + 1:]
+    assert all(any(re.fullmatch(call, line) for call in calls) for line in body), "a line no UR controller would know"
+    assert [line.split("(")[0] for line in body if "gripper" in line][:3] == ["open_gripper", "close_gripper", "open_gripper"]
+    # The path is one a real UR5e can follow: inside its joint ranges and under its joint speed limit (180 degrees a second).
+    path = np.array([[float(a) for a in re.search(joints, line).group(1).split(", ")] for line in body if "servoj" in line])
+    assert len(path) > 300 and np.abs(path).max() < 2 * np.pi
+    assert np.abs(np.diff(path, axis=0)).max() * 30 < np.pi
+
+    # A skill that does not pass in simulation has no path worth writing out.
+    idle, scene = example("stack-blocks")
+    idle = idle.model_copy(update={"name": "stack-nothing", "program": idle.program.model_copy(update={"steps": idle.program.steps[:1]})})
+    saved = service.save_skill(idle, service.save_scene(scene, "Stack nothing").id, evidence=service.HAND_WRITTEN)
+    refused = client.get(f"/api/skills/{saved.id}/urscript")
+    assert refused.status_code == 422 and "did not pass" in refused.json()["detail"]
 
 
 def test_stress_compares_checks_with_a_bare_policy(client):

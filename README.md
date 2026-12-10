@@ -9,7 +9,8 @@ mostly as code, and a model is called only when a step keeps failing. The skill 
 last: as models get more reliable they can run more of its steps, and the skill stays the same.
 
 **Try it:** [reenactrobotics.com](https://reenactrobotics.com) (accounts are by invitation) ·
-**Run it locally:** [Quick start](#quick-start) · **How it is built:** [Architecture](#architecture)
+**Run it locally:** [Quick start](#quick-start) · **How it is built:** [Architecture](#architecture) ·
+**On a real arm:** [From sim to a real UR5e](#from-sim-to-a-real-ur5e)
 
 <img src="docs/images/review.webp" alt="The Review screen: a pen-to-tray skill in a simulated room, with its steps beside the arm">
 
@@ -21,8 +22,8 @@ last: as models get more reliable they can run more of its steps, and the skill 
    question if the video is ambiguous, writes the skill, and runs it in simulation until it passes. Each
    move of a test run is compared with the video frame that shows it. Every step is visible as it happens.
 3. **Review.** Watch the run, shuffle the table, stress-test it, make a step fail to see the recovery,
-   drag a thing to correct the scene, or say what to change. Approve it, or download it as an
-   [Agent Skills](https://agentskills.io) folder.
+   drag a thing to correct the scene, or say what to change. Approve it, or download it: as an
+   [Agent Skills](https://agentskills.io) folder, or as URScript for a UR5e.
 
 A skill is plain files you can read:
 
@@ -52,6 +53,23 @@ intent, the things by role, the checks that say it worked, and what to do when i
 depends on who carries a step out. The plan is for steps to move from the program to the model as models
 get reliable, with the program kept as the fallback and the skill's checks deciding when: a step moves once
 the model passes its checks as often as the code does. That handover is not built yet.
+
+## From sim to a real UR5e
+
+Reenact has only run in simulation. Where a skill stands on the way to a real arm:
+
+- **The skill does not change.** It names things by role and holds no coordinates, so the folder you
+  download is what a real robot would run.
+- **The driver is a thin adapter.** The executor moves the arm only through `Driver` (move, grip, move
+  until touch, wait). A UR5e driver would implement those over ur_rtde. It is not written.
+- **Perception is the real gap.** The simulator knows exactly where everything is. A real table needs a
+  camera, a camera-to-robot calibration, and each role's pose measured before and during a run. None of
+  that is built.
+
+To make the last step concrete, Review can also write one passing run out as URScript, the language a UR
+controller runs. It replays the positions of the scene it was taught on and does not look at the table,
+and it has not been tried on a real arm or in URSim. [docs/real-robot.md](docs/real-robot.md) has the
+file formats, the driver interface and what perception must supply.
 
 ## Quick start
 
