@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.orm import load_only
 
 from . import db, examples, service, spend, viewer
 from .agent import loop as agent
@@ -251,8 +252,11 @@ def create_simulation(request: SimulationRequest) -> dict:
 
 @app.get("/api/simulations")
 def list_simulations(skill_id: int | None = None, limit: int = 50) -> list[dict]:
+    row = db.Simulation
     with db.SessionLocal() as s:
-        query = select(db.Simulation).where(db.Simulation.org == db.current_org.get()).order_by(db.Simulation.id.desc()).limit(limit)
+        # Only what the list shows. A run's recording and states are large, and reading them for 50 runs is slow.
+        shown = load_only(row.skill_id, row.scene_id, row.kind, row.status, row.options, row.result, row.n_frames, row.created_at)
+        query = select(row).options(shown).where(row.org == db.current_org.get()).order_by(row.id.desc()).limit(limit)
         if skill_id is not None:
             root = service.get(s, db.Skill, skill_id, "skill").root_id  # runs of every version of this skill
             query = query.join(db.Skill, db.Skill.id == db.Simulation.skill_id).where(db.Skill.root_id == root)
