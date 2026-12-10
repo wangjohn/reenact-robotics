@@ -70,130 +70,16 @@ html[data-look] .rounded-control.inline-flex.justify-center {
   border-radius: var(--radius-button);
 }
 
-/* Shared by the trial layouts. `B` below is the kit's button: the only centered inline-flex with the control radius. */
-html[data-look] [data-wide] {
-  justify-content: flex-start;
-}
-
-/* 1. Workbench (Linear): everything a size smaller, full-width pages under a ruled header, short buttons. */
-html[data-look="workbench"] {
-  font-size: 14px;
-  --radius-card: 8px;
-  --radius-control: 6px;
-  --size-title: 1.15rem;
-  --track-title: -0.01em;
-  --shadow-float: 0 4px 24px rgb(0 0 0 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.04);
-  --color-ground: #fcfcfc;
-  --color-side: #f5f5f5;
-  --color-ink: #1b1b1f;
-  --color-muted: #6b6f76;
-  --color-line: #e9e9eb;
-  --color-primary: #5e6ad2;
-  --color-primary-soft: #eef0fb;
-  --color-primary-ink: #3d47a8;
-  --color-action: #5e6ad2;
-  --color-action-hover: #4b56b8;
-  --color-nav: #e8e8ea;
-  --color-nav-ink: #1b1b1f;
-}
-html[data-look="workbench"] main.max-w-5xl {
-  max-width: none;
-  padding: 0 0 2rem;
-  gap: 1.25rem;
-}
-html[data-look="workbench"] main.max-w-5xl > * {
-  margin-inline: 1.75rem;
-}
-html[data-look="workbench"] main.max-w-5xl > :first-child {
-  margin: 0;
-  padding: 0.7rem 1.75rem;
-  border-bottom: 1px solid var(--color-line);
-  align-items: center;
-  background: var(--color-panel);
-}
-html[data-look="workbench"] .rounded-control.inline-flex.justify-center.h-10 {
-  height: 2.15rem;
-  padding-inline: 0.85rem;
-}
-
-/* 2. Composer (v0): black on white, a top bar, and the teach box alone in the middle of the page. */
-html[data-look="composer"] {
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --color-ground: #fff;
-  --color-ink: #000;
-  --color-muted: #666;
-  --color-line: #eaeaea;
-  --color-code: #000;
-  --color-primary: #000;
-  --color-primary-soft: #f2f2f2;
-  --color-primary-ink: #000;
-  --color-action: #000;
-  --color-action-hover: #333;
-  --radius-card: 12px;
-  --radius-control: 6px;
-  --track-title: -0.03em;
-  --shadow-float: 0 4px 12px rgb(0 0 0 / 0.08);
-}
-html[data-look="composer"] main:has(textarea) {
-  max-width: 46rem;
-  padding-top: 5.5rem;
-  gap: 1.75rem;
-}
-html[data-look="composer"] main:has(textarea) > :first-child {
-  text-align: center;
-}
-html[data-look="composer"] main:has(textarea) h1 {
-  font-size: 2.6rem;
-  line-height: 1.1;
-}
-html[data-look="composer"] main:has(textarea) > .rounded-card {
-  border: 0;
-  padding: 0;
-  background: none;
-  flex-direction: column-reverse; /* the words first, the video under them */
-}
-html[data-look="composer"] main:has(textarea) .rounded-card:has(> textarea) {
-  border-radius: 18px;
-  box-shadow: 0 8px 30px rgb(0 0 0 / 0.07);
-  background: var(--color-panel);
-}
-html[data-look="composer"] main:has(textarea) label.border-dashed {
-  height: 4rem;
-  flex-direction: row;
-  border-radius: 999px;
-  background: none;
-}
-html[data-look="composer"] main:has(textarea) label.border-dashed > .size-14 {
-  width: 2rem;
-  height: 2rem;
-  border: 0;
-}
-html[data-look="composer"] main:has(textarea) label.border-dashed > .size-14 svg {
-  width: 1.1rem;
-  height: 1.1rem;
-}
-html[data-look="composer"] main:has(textarea) label.border-dashed .text-base {
-  font-size: 0.875rem;
-}
-html[data-look="composer"] main:has(textarea) .size-8.bg-primary {
-  border-radius: 999px;
-}
-
-/* 3. Sessions (Devin): skills down the side like conversations, white cards floating on warm gray, every button a pill. */
-html[data-look="sessions"] {
+/* The look the trial layouts share: white cards floating on warm gray, no outlines, every button a pill. */
+html[data-look]:not([data-look="current"]) {
   --color-ground: #f4f4f1;
   --color-side: #f4f4f1;
   --color-ink: #1a1a19;
   --color-muted: #6f6f6a;
   --color-line: #e7e6e1;
-  --color-primary: #1f6feb;
-  --color-primary-soft: #e6f0fe;
-  --color-primary-ink: #1554b8;
+  --color-third: #1f6feb;
   --color-action: #1a1a19;
   --color-action-hover: #33332f;
-  --color-ok: #1f6feb;
-  --color-ok-soft: #e6f0fe;
-  --color-ok-ink: #1554b8;
   --color-nav: #fff;
   --color-nav-ink: #1a1a19;
   --radius-card: 20px;
@@ -204,135 +90,60 @@ html[data-look="sessions"] {
   --track-title: -0.02em;
   --shadow-float: 0 12px 40px rgb(26 26 25 / 0.1), 0 1px 2px rgb(26 26 25 / 0.05);
 }
-html[data-look="sessions"] .rounded-card.border {
+html[data-look]:not([data-look="current"]) [data-wide] {
+  justify-content: flex-start;
+}
+html[data-look]:not([data-look="current"]) .rounded-card.border {
   border-color: transparent;
   box-shadow: 0 1px 2px rgb(26 26 25 / 0.05), 0 6px 20px rgb(26 26 25 / 0.05);
 }
-html[data-look="sessions"] aside {
+html[data-look]:not([data-look="current"]) aside {
   border-color: transparent;
 }
-html[data-look="sessions"] aside a:hover {
-  background-color: var(--color-panel);
-}
-html[data-look="sessions"] main.lg\:flex-row {
-  flex-direction: row-reverse; /* Review: the skill on the left, the scene on the right */
+html[data-look]:not([data-look="current"]) main.lg\:flex-row {
+  flex-direction: row-reverse; /* Review: the skill on the left, beside the list it came from */
 }
 
-/* 4. Gallery: the homepage's gray, an icon rail, very large titles and buttons, pictures do the talking. */
-html[data-look="gallery"] {
-  --color-ground: #f0f0f0;
-  --color-panel: #fafafa;
-  --color-side: #f0f0f0;
-  --color-ink: #141414;
-  --color-muted: #666662;
-  --color-line: #dcdcd8;
-  --color-primary: #d9531e;
-  --color-primary-soft: #fbe9df;
-  --color-primary-ink: #a83c11;
-  --color-action: #141414;
-  --color-action-hover: #333;
-  --color-nav: #141414;
-  --color-nav-ink: #fff;
-  --radius-card: 22px;
-  --radius-button: 999px;
-  --weight-title: 500;
-  --size-title: 3.25rem;
-  --track-title: -0.04em;
+/* A. Queue: Home is the teach box alone in the middle of the page, words first and the video as a slim strip under them. */
+html[data-look="queue"] main:has(textarea) {
+  max-width: 46rem;
+  padding-top: 4.5rem;
+  gap: 1.75rem;
 }
-html[data-look="gallery"] aside {
-  border-color: transparent;
+html[data-look="queue"] main:has(textarea) > :first-child {
+  text-align: center;
 }
-html[data-look="gallery"] main.max-w-5xl {
-  max-width: 76rem;
-  padding: 3.5rem 3rem;
-  gap: 2.5rem;
+html[data-look="queue"] main:has(textarea) h1 {
+  font-size: 2.4rem;
+  line-height: 1.1;
 }
-html[data-look="gallery"] main.max-w-5xl h1 {
-  line-height: 1;
-}
-html[data-look="gallery"] .rounded-control.inline-flex.justify-center.h-10 {
-  height: 3.25rem;
-  padding-inline: 1.75rem;
-  font-size: 1rem;
-}
-html[data-look="gallery"] main.lg\:flex-row {
+html[data-look="queue"] main:has(textarea) > .rounded-card {
+  box-shadow: none;
   padding: 0;
-  gap: 0;
+  background: none;
+  flex-direction: column-reverse;
 }
-html[data-look="gallery"] main.lg\:flex-row > * {
-  border-radius: 0;
-  border-width: 0 0 0 1px;
+html[data-look="queue"] main:has(textarea) .rounded-card:has(> textarea) {
+  border-color: transparent;
+  box-shadow: 0 8px 30px rgb(26 26 25 / 0.08);
+  background: var(--color-panel);
 }
-
-/* 5. Console (Standard Bots, Intrinsic): square, ruled, small mono capitals, wide block buttons with an arrow. */
-html[data-look="console"] {
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --color-ground: #f8f6f0;
-  --color-ink: #16161a;
-  --color-muted: #5d5c57;
-  --color-line: #cfcabd;
-  --color-primary: #1f3fff;
-  --color-primary-soft: #e6eaff;
-  --color-primary-ink: #1630c9;
-  --color-action: #1f3fff;
-  --color-action-hover: #1630c9;
-  --radius-card: 0px;
-  --radius-control: 0px;
-  --weight-title: 500;
-  --size-title: 2.5rem;
-  --track-title: -0.03em;
-  --shadow-float: 4px 4px 0 rgb(22 22 26 / 0.12);
+html[data-look="queue"] main:has(textarea) label.border-dashed {
+  height: 3.5rem;
+  flex-direction: row;
+  border-radius: 999px;
+  background: none;
 }
-html[data-look="console"] main.max-w-5xl {
-  max-width: none;
-  padding: 2.5rem 3rem;
+html[data-look="queue"] main:has(textarea) label.border-dashed > .size-14 {
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  background: none;
 }
-html[data-look="console"] h2.text-sm,
-html[data-look="console"] h3.text-xs,
-html[data-look="console"] dt,
-html[data-look="console"] [data-testid="rows"] > div:first-child,
-html[data-look="console"] [data-shell] > header nav a,
-html[data-look="console"] [role="tab"],
-html[data-look="console"] .rounded-control.inline-flex.justify-center {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+html[data-look="queue"] main:has(textarea) label.border-dashed > .size-14 svg {
+  width: 1.1rem;
+  height: 1.1rem;
 }
-html[data-look="console"] .rounded-full:not(.size-1\.5),
-html[data-look="console"] .rounded-md,
-html[data-look="console"] .rounded-xl {
-  border-radius: 0;
-}
-html[data-look="console"] main.max-w-5xl .rounded-control.inline-flex.justify-center.h-10 {
-  height: 3rem;
-  min-width: 13rem;
-  padding-inline: 1.1rem;
-  justify-content: space-between;
-}
-html[data-look="console"] main.max-w-5xl .rounded-control.inline-flex.justify-center.h-10::after,
-html[data-look="console"] [data-shell] > header .rounded-control.inline-flex.justify-center::after {
-  content: "\2197";
-  font-size: 1rem;
-}
-html[data-look="console"] [data-shell] > header {
-  height: 4rem;
-  padding-inline: 3rem;
-}
-html[data-look="console"] [data-shell] > header .rounded-control.inline-flex.justify-center {
-  height: 100%;
-  margin-right: -3rem;
-  padding-inline: 1.5rem;
-  gap: 1.5rem;
-}
-html[data-look="console"] [data-shell] > header .rounded-control.inline-flex.justify-center > svg {
-  display: none;
-}
-html[data-look="console"] [data-shell] > header nav a[aria-current="page"] {
-  border-color: var(--color-primary);
-}
-/* A video with square corners is drawn through another path in Chromium, which leaves a white box under it in headless captures. */
-html[data-look="console"] video {
-  border-radius: 1px;
+html[data-look="queue"] main:has(textarea) label.border-dashed .text-base {
+  font-size: 0.875rem;
 }

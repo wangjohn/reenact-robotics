@@ -34,13 +34,13 @@ test("the layout picker stays hidden until an address with ?looks, then redraws 
   await expect(page.getByTestId("look-picker")).toBeHidden();
   await page.goto("/skills?looks");
   await page.getByTestId("look-picker").getByRole("button", { name: "Current" }).click();
-  await page.getByRole("button", { name: /^Workbench/ }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-look", "workbench");
-  await expect(page.getByTestId("rows").locator('a[href^="/skills/"]').first()).toBeVisible(); // the skills as a table
-  await page.goto("/skills"); // remembered on the next page
-  await expect(page.getByTestId("rows")).toBeVisible();
-  await page.getByTestId("look-picker").getByRole("button", { name: "Workbench", exact: true }).click();
+  await page.getByRole("button", { name: /^B\. Library/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-look", "library");
+  await expect(page.getByTestId("side-list").locator('a[href^="/skills/"]').first()).toBeAttached(); // the skills down the side
+  await page.goto("/"); // remembered on the next page
+  await expect(page.getByTestId("side-list")).toBeVisible();
+  await page.getByTestId("look-picker").getByRole("button", { name: "B. Library", exact: true }).click();
   await page.getByRole("button", { name: "Hide this picker" }).click();
   await expect(page.getByTestId("look-picker")).toBeHidden();
-  await expect(page.getByTestId("rows")).toBeHidden(); // back to the cards
+  await expect(page.getByTestId("side-list")).toBeHidden(); // back to today's sidebar
 });

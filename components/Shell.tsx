@@ -1,15 +1,12 @@
 "use client";
 
-import { House, LayoutGrid, Menu, PanelLeft, Plus, Settings, X } from "lucide-react";
-import Image from "next/image";
+import { House, LayoutGrid, Menu, PanelLeft, Settings, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { api } from "@/lib/api";
-import { title } from "@/lib/describe";
-import { useLoad } from "@/lib/hooks";
-import { LOOKS, useLook } from "./LookPicker";
-import { Button, ButtonLink, Card, Logo } from "./ui";
+import { useLook } from "./LookPicker";
+import { SideList } from "./SessionViews";
+import { Button, Card, Logo } from "./ui";
 
 const PAGES = [
   { href: "/", label: "Home", icon: House },
@@ -41,9 +38,15 @@ export function Shell({ children }: { children: ReactNode }) {
   };
   const [menu, setMenu] = useState<string | null>(null); // the page the phone menu was opened on: it closes when the page changes
   const menuOpen = menu === path;
-  const kind = LOOKS[useLook()].shell; // a trial layout may bring its own navigation
-  if (kind === "top") return <TopShell path={path}>{children}</TopShell>;
-  if (kind !== "side") return <SideShell path={path} kind={kind}>{children}</SideShell>;
+  const look = useLook(); // a trial layout brings its own sidebar
+  if (look !== "current") {
+    return (
+      <div className="flex min-h-dvh flex-1" data-shell={look}>
+        <SideList look={look} path={path} pages={PAGES} />
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-dvh flex-1 max-sm:flex-col">
@@ -102,93 +105,6 @@ export function Shell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-      </aside>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  );
-}
-
-/** Trial navigation: one bar across the top. The pages on the left after the logo, the one action on the right. */
-function TopShell({ path, children }: { path: string; children: ReactNode }) {
-  return (
-    <div className="flex min-h-dvh flex-1 flex-col" data-shell="top">
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-8 border-b border-line bg-white px-6">
-        <Link href="/" aria-label="Home">
-          <Logo compact />
-        </Link>
-        <nav aria-label="Pages" className="flex h-full items-stretch gap-1">
-          {PAGES.map(({ href, label: name }) => (
-            <Link key={href} href={href} aria-current={path === href ? "page" : undefined} className={`flex items-center border-b-2 px-3 text-sm font-medium ${path === href ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}>
-              {name}
-            </Link>
-          ))}
-        </nav>
-        <ButtonLink href="/teach" variant="primary" size="sm" className="ml-auto">
-          <Plus className="size-4" />
-          Teach a skill
-        </ButtonLink>
-      </header>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  );
-}
-
-/**
- * Trial navigation down the side. "dense": a narrow sidebar with the action on top and your skills under the pages.
- * "list": a wide one that is mostly the list of skills, like a list of conversations. "rail": icons only.
- */
-function SideShell({ path, kind, children }: { path: string; kind: "dense" | "list" | "rail"; children: ReactNode }) {
-  const skills = useLoad(api.skills, []).data ?? [];
-  const rail = kind === "rail";
-  const pages = (
-    <nav aria-label="Pages" className={`flex flex-col gap-0.5 ${rail ? "items-center gap-2" : ""}`}>
-      {PAGES.map(({ href, label: name, icon: Icon }) => (
-        <Link
-          key={href}
-          href={href}
-          title={name}
-          aria-current={path === href ? "page" : undefined}
-          className={`flex items-center gap-2.5 text-sm font-medium ${rail ? "size-11 justify-center rounded-full" : "h-8 rounded-control px-2.5"} ${path === href ? "bg-primary-soft text-primary-ink" : "text-muted hover:bg-ground hover:text-ink"}`}
-        >
-          <Icon className={rail ? "size-5" : "size-4 shrink-0"} />
-          {!rail && name}
-        </Link>
-      ))}
-    </nav>
-  );
-  return (
-    <div className="flex min-h-dvh flex-1" data-shell={kind}>
-      <aside className={`sticky top-0 flex h-dvh shrink-0 flex-col gap-4 border-r border-line bg-white p-3 max-sm:hidden ${rail ? "w-17 items-center" : kind === "list" ? "w-72" : "w-60"}`}>
-        <Link href="/" aria-label="Home" className="flex h-10 items-center px-1">
-          {rail ? <Image className="size-8" src="/brand/mark.svg" alt="Reenact Robotics" width={64} height={64} unoptimized /> : <Logo />}
-        </Link>
-        {rail ? (
-          <ButtonLink href="/teach" variant="primary" size="icon" aria-label="Teach a skill" title="Teach a skill" className="rounded-full">
-            <Plus className="size-5" />
-          </ButtonLink>
-        ) : (
-          <ButtonLink href="/teach" variant={kind === "list" ? "primary" : "secondary"} className="w-full" data-wide>
-            <Plus className="size-4" />
-            {kind === "list" ? "New skill" : "Teach a skill"}
-          </ButtonLink>
-        )}
-        {kind !== "list" && pages}
-        {!rail && (
-          <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
-            <h3 className="px-2.5 pb-1 text-xs font-semibold text-muted">{kind === "list" ? "Skills" : "Your skills"}</h3>
-            {skills.map((skill) => (
-              <Link key={skill.id} href={`/skills/${skill.id}`} className={`flex items-center gap-2.5 rounded-control px-2.5 text-sm text-ink hover:bg-ground ${kind === "list" ? "py-2" : "h-8"}`}>
-                <span className={`size-2 shrink-0 rounded-full ${skill.approved ? "bg-primary" : "bg-second"}`} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{title(skill.name)}</span>
-                  {kind === "list" && <span className="block truncate text-xs text-muted">{skill.approved ? "Approved" : "Needs review"} · version {skill.version}</span>}
-                </span>
-              </Link>
-            ))}
-          </div>
-        )}
-        {kind === "list" && <div className="border-t border-line pt-3">{pages}</div>}
-        {rail && <span className="flex-1" />}
       </aside>
       <div className="min-w-0 flex-1">{children}</div>
     </div>

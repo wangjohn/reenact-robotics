@@ -5,16 +5,15 @@ import { useState, useSyncExternalStore } from "react";
 import { Button, Card } from "./ui";
 
 /**
- * The trial layouts, in the order they are offered. Each has a block of the same name in app/looks.css
- * for its colors and button shapes, and says here which navigation and which Skills page it uses.
+ * The trial versions of the layout with skills down the side, in the order they are offered. They share
+ * one look (app/looks.css) and differ in what the sidebar lists and what Home is (components/SessionViews.tsx).
  */
 export const LOOKS = {
-  current: { label: "Current", line: "As the site is today", shell: "side", skills: "cards" },
-  workbench: { label: "Workbench", line: "Linear: dense sidebar with your skills, skills as a table", shell: "dense", skills: "rows" },
-  composer: { label: "Composer", line: "v0: top bar, Home is one big teach box", shell: "top", skills: "cards" },
-  sessions: { label: "Sessions", line: "Devin: skills listed down the side, one skill featured", shell: "list", skills: "feature" },
-  gallery: { label: "Gallery", line: "Icon rail, large picture tiles, big pill buttons", shell: "rail", skills: "tiles" },
-  console: { label: "Console", line: "Top tabs, counts strip, ruled table, block buttons", shell: "top", skills: "rows" },
+  current: { label: "Current", line: "As the site is today" },
+  queue: { label: "A. Queue", line: "Sessions by what they need from you. Home is the teach box." },
+  library: { label: "B. Library", line: "Skills, not sessions, in a fixed order. Home features one." },
+  robot: { label: "C. Robot", line: "What the robot knows and is learning. Home is the robot." },
+  board: { label: "D. Board", line: "Short sidebar. Home is three columns: taught, review, approved." },
 } as const;
 export type Look = keyof typeof LOOKS;
 
