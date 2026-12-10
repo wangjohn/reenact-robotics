@@ -436,3 +436,10 @@ def test_a_thing_the_fingers_cannot_get_around_stops_the_run_without_trying_agai
     result = run_skill(skill, World(crowded(0.008, length=0.04)), verification=True)
     assert result.status == "stopped" and result.reason.startswith("The fingers cannot get around middle: the arm would touch")
     assert [e["attempt"] for e in result.events if e["type"] == "step_failed"] == [1]
+
+
+def test_building_a_scene_tells_the_model_which_things_the_fingers_cannot_get_around():
+    from reenact.agent.loop import no_room
+
+    assert no_room(crowded(0.03)) == ""
+    assert "middle (the arm would touch" in no_room(crowded(0.008))
