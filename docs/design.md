@@ -2,7 +2,7 @@
 
 Written 2026-12-04, cut down 2026-12-05. This is an early sketch of the product, not a spec. The
 backend is still changing, so this file says nothing about how the code is laid out; [architecture.md](architecture.md)
-covers that. `research-and-requirements.md` holds the survey, market and product requirements.
+covers that.
 
 ## 1. What it is
 

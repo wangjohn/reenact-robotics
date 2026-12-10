@@ -22,7 +22,7 @@ is in two places only: your password manager and one GitHub secret.
 - A server: Ubuntu 24.04, 4 to 8 vCPUs, 8 to 16 GB of memory, 80 GB of disk. No GPU.
 - A domain name, with two A records that point at the server's address: one for the name itself
   (`example.com`, which is what goes in `DOMAIN`) and one for `www`. The `www` address redirects.
-- An Anthropic API key made only for this server, with a spend limit.
+- A Claude API key made only for this server, with a spend limit.
 - A [Resend](https://resend.com) key with your domain verified, and
   GitHub and Google OAuth apps if you want those sign-in buttons.
 
