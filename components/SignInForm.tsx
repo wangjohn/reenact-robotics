@@ -23,11 +23,12 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
   const params = useSearchParams();
   const token = params.get("token"); // present when arriving from a password reset email
   const next = samePage(params.get("next"));
-  const [mode, setMode] = useState<Mode>(token ? "Choose a new password" : "Sign in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const joining = params.get("join") === "1"; // arrived from a reviewer's link, /join/CODE (app/join)
+  const [mode, setMode] = useState<Mode>(token ? "Choose a new password" : joining ? "Create account" : "Sign in");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -54,7 +55,7 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
       setNotice(
         unconfirmed
           ? `Confirm your email first. We sent a code to ${email}.`
-          : `We sent a code to ${email}. Reenact is invite-only for now, so no code arrives unless this address was invited. If it was and nothing comes, go back to Sign in and reset your password.`,
+          : `We sent a code to ${email}. Reenact is invite-only for now, so no code arrives unless this address was invited or you came from a join link. If nothing comes, go back to Sign in and reset your password.`,
       );
     } else if (result.error) setError(mode === "Enter your code" ? "That code is wrong or too old. Sign in again to get a new one." : (result.error.message ?? "Something went wrong."));
     else if (mode === "Sign in" || mode === "Enter your code") router.push(next);
@@ -76,7 +77,7 @@ export function SignInForm({ github, google }: { github: boolean; google: boolea
   );
 
   return (
-    <Entry title={mode} line={mode === "Sign in" ? "Reenact is invite-only for now." : undefined}>
+    <Entry title={mode} line={mode === "Sign in" ? "Reenact is invite-only for now." : mode === "Create account" && joining ? "You're invited. Create an account to look around." : undefined}>
       {(mode === "Sign in" || mode === "Create account") && (github || google) && (
         <>
           <div className="flex flex-col gap-3">

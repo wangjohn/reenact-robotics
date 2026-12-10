@@ -23,6 +23,7 @@ services:
       - AUTH_DATABASE_URL=postgres://reenact:${POSTGRES_PASSWORD}@db/reenact
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in deploy/.env}
       - SIGNUP_ALLOWED
+      - SIGNUP_CODES
       - GITHUB_CLIENT_ID
       - GITHUB_CLIENT_SECRET
       - GOOGLE_CLIENT_ID

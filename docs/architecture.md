@@ -40,7 +40,9 @@ Sign-in is [Better Auth](https://better-auth.com), configured in `lib/auth.ts` a
 at `/api/auth`. People sign up with GitHub, Google or email, get a personal organization, and can
 invite people to it from Settings (`/settings`). Accounts are by invitation: an address can
 sign up only if it has a pending invitation or is listed in `SIGNUP_ALLOWED` (put your own address
-there to create the first account, or `*` locally).
+there to create the first account, or `*` locally), or arrives by a join link, `/join/CODE`, with a code from `SIGNUP_CODES`.
+The link keeps the code in a cookie that the sign-up check reads, so it works for GitHub and Google
+sign-ups too. Reviewers get one.
 
 Only the homepage (`app/welcome`, shown at `/` to a signed-out visitor) and signing in are public.
 `proxy.ts` sends a signed-out visitor to `/sign-in` from every other page, and turns

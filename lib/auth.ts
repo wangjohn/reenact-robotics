@@ -44,6 +44,26 @@ function mayJoin(email: string): boolean {
   return allowed.some((entry) => entry === "*" || entry === email || (entry.startsWith("@") && email.endsWith(entry)));
 }
 
+/** SIGNUP_CODES lists access codes that let anyone create an account, such as one given to reviewers. A code is
+ * given as a link, /join/CODE, which keeps it in the `reenact_access` cookie (app/join), so the sign-up check below
+ * finds it whether the account is made with email, GitHub or Google. */
+export function isAccessCode(code: string): boolean {
+  const codes = (env.SIGNUP_CODES ?? "").split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean);
+  return codes.includes(code.trim().toLowerCase());
+}
+
+export const ACCESS_COOKIE = "reenact_access";
+
+function hasAccessCode(headers?: Headers | null): boolean {
+  const given = new RegExp(`(?:^|;\\s*)${ACCESS_COOKIE}=([^;]*)`).exec(headers?.get("cookie") ?? "")?.[1];
+  if (!given) return false;
+  try {
+    return isAccessCode(decodeURIComponent(given));
+  } catch {
+    return false; // a cookie that is not valid percent-encoding
+  }
+}
+
 /** The organization a token may name: the session's active one, but only while the user still belongs to it. */
 async function memberOrganization(userId: string, organizationId?: string | null): Promise<string | null> {
   if (!organizationId) return null;
@@ -75,7 +95,8 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        // Accounts are by invitation: the address must be listed in SIGNUP_ALLOWED or hold a pending invitation.
+        // Accounts are by invitation: the address must be listed in SIGNUP_ALLOWED, hold a pending invitation,
+        // or come with an access code from SIGNUP_CODES.
         before: async (user, ctx) => {
           const email = user.email.toLowerCase();
           // Sign-up runs inside a database transaction, so ask for the adapter that is part of it.
@@ -88,7 +109,7 @@ export const auth = betterAuth({
             ],
           });
           const invited = !!invitation && new Date(invitation.expiresAt) > new Date();
-          if (!invited && !mayJoin(email)) throw new APIError("FORBIDDEN", { message: "Reenact is invite-only for now. Ask for an invitation." });
+          if (!invited && !mayJoin(email) && !hasAccessCode(ctx?.headers ?? ctx?.request?.headers)) throw new APIError("FORBIDDEN", { message: "Reenact is invite-only for now. Ask for an invitation." });
         },
         // Everyone gets a personal organization, so nobody starts in an empty state.
         after: async (user, ctx) => {

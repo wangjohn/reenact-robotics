@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decodeJwt } from "jose";
+import { NextRequest } from "next/server";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 process.env.REENACT_DATA_DIR = mkdtempSync(join(tmpdir(), "reenact-auth-"));
@@ -22,6 +23,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   process.env.SIGNUP_ALLOWED = "";
+  delete process.env.SIGNUP_CODES;
   emails.length = 0;
 });
 
@@ -58,6 +60,34 @@ test("nobody can create an account unless SIGNUP_ALLOWED lists them", async () =
   process.env.SIGNUP_ALLOWED = "*";
   expect(await joins("anyone@anywhere.net")).toBe(true);
   expect(emails).toHaveLength(3);
+});
+
+test("an access code from SIGNUP_CODES, kept in the join link's cookie, lets any address join", async () => {
+  process.env.SIGNUP_CODES = "Review-2026, other";
+  const withCookie = (cookie: string) => new Headers({ cookie });
+  const joinsWith = async (email: string, cookie: string) => {
+    await auth.api.signUpEmail({ body: { name: "Ada", email, password }, headers: withCookie(cookie) });
+    return !!(await (await auth.$context).adapter.findOne({ model: "user", where: [{ field: "email", value: email } ] }));
+  };
+  expect(await joinsWith("wrong@example.com", "reenact_access=nope")).toBe(false);
+  expect(await joinsWith("bad@example.com", "reenact_access=%E0%A4%A")).toBe(false); // not valid encoding
+  expect(await joinsWith("other-cookie@example.com", "x_reenact_access=other")).toBe(false);
+  expect(await joinsWith("reviewer@example.com", "theme=dark; reenact_access=review-2026")).toBe(true); // case ignored
+  process.env.SIGNUP_CODES = "";
+  expect(await joinsWith("late@example.com", "reenact_access=")).toBe(false);
+  expect(await joinsWith("later@example.com", "reenact_access=other")).toBe(false); // a removed code stops working
+});
+
+test("a join link keeps a right code in a cookie and opens Create account; a wrong one goes to plain sign-in", async () => {
+  process.env.SIGNUP_CODES = "review-2026";
+  const { GET } = await import("@/app/join/[code]/route");
+  const visit = (code: string) => GET(new NextRequest(`https://reenactrobotics.com/join/${code}`), { params: Promise.resolve({ code }) });
+  const right = await visit("Review-2026");
+  expect(right.headers.get("location")).toBe("https://reenactrobotics.com/sign-in?join=1");
+  expect(right.cookies.get("reenact_access")).toMatchObject({ value: "Review-2026", httpOnly: true, secure: true, sameSite: "lax" });
+  const wrong = await visit("guess");
+  expect(wrong.headers.get("location")).toBe("https://reenactrobotics.com/sign-in");
+  expect(wrong.cookies.get("reenact_access")).toBeUndefined();
 });
 
 test("a new account must confirm its email, then gets its own organization and a token that names it", async () => {
