@@ -230,8 +230,9 @@ export const api = {
   scenePose: (id: number) => floats(`/scenes/${id}/pose`),
   skills: () => json<Skill[]>("/skills"),
   skill: (id: number) => json<Skill>(`/skills/${id}`),
-  /** A skill as a file to save: its Agent Skills folder, zipped, or a run in its own scene as URScript for a UR5e. */
-  skillFile: (id: number, format: "folder" | "urscript") => request(`/skills/${id}/${format === "folder" ? "download" : "urscript"}`).then((r) => r.blob()),
+  /** A skill as a file to save: its Agent Skills folder, zipped, or its path on a scene as URScript for a UR5e. */
+  skillFile: (id: number, format: "folder" | "urscript", sceneId: number) =>
+    request(`/skills/${id}/${format === "folder" ? "download" : `urscript?scene_id=${sceneId}`}`).then((r) => r.blob()),
   approve: (id: number) => post<Skill>(`/skills/${id}/approve`),
   startSimulation: (body: { skill_id: number; scene_id?: number; policy_noise?: number; slip?: string }) => post<Simulation>("/simulations", body),
   simulation: (id: number, afterEvent = 0) => json<Simulation>(`/simulations/${id}?after_event=${afterEvent}`),

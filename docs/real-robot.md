@@ -43,9 +43,10 @@ Nothing in it is a coordinate or a joint angle. "item", "basket" and "blocks" ar
 finds what plays each role when a run starts. That is why the same skill runs on a shuffled table, and why
 it is the part that carries over to a real arm.
 
-**URScript for a UR5e (.script)** is the opposite: one run, written out as joint angles. Reenact runs the
-skill once more in the scene it was taught on, and if every goal is met, writes what the arm was told to do
-as a program a Universal Robots controller understands:
+**URScript for a UR5e (.script)** is one plan for one table. Reenact takes the table as it is on Review
+(as taught, shuffled, or with a thing dragged somewhere new), runs the skill on it once more, and if every
+goal is met writes what the arm was told to do as a program a Universal Robots controller understands. The
+file's header lists the position of each thing the path was planned for:
 
 ```
 def reenact_pink_then_blue_v1():
@@ -61,8 +62,11 @@ end
 
 It is there to show the last step concretely, and it has hard limits:
 
-- It replays positions from `scene.json`. If a block sits two centimeters from where the scene has it, the
-  arm closes on air. It does not look at the table, check a goal, retry or recover.
+- It is right only for the positions in its header. If a block sits two centimeters from there, the arm
+  closes on air. It does not look at the table, check a goal, retry or recover.
+- The fix for a moved block is to plan again, not to edit the file: shuffle the table on Review and download
+  again, and the path is different. `GET /api/skills/{id}/urscript?scene_id=` takes any scene, so the one
+  missing piece is something that writes a scene from a camera (see below).
 - The gripper calls set a tool digital output. A real gripper needs its own two calls there.
 - It has not been run, on a real arm or in URSim (UR's free offline simulator). A test checks that every line
   is one of five known calls and that the path stays inside a UR5e's joint ranges and under its joint speed
@@ -111,6 +115,11 @@ table it has to be measured, before the run and after each move:
   calibration), so those poses are in the frame the arm moves in.
 - **State during the run**: is the block in the fingers, did it land in the basket. `checks.json` is
   already written as questions of this kind.
+
+What perception has to produce is small and already has a format: a scene, which is a list of things with a
+name, size, position and turn. Fiducial tags on the things and a camera over the table would fill it, and so
+would a vision model. Given that list, everything after it exists: the skill binds its roles to the things,
+the driver plans a path for where they are, and the export writes it out.
 
 The teaching side has a first piece of this: Reenact measures where things sit in the teacher's video from a
 sheet of paper of known size (`backend/reenact/agent/ground.py`). The run side has none. This is the gap

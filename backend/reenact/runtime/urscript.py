@@ -1,8 +1,9 @@
 """Writes a run's arm commands out as URScript, the language a Universal Robots controller runs.
 
-This is a replay, not the skill: it holds the joint angles the simulated UR5e was told to follow on one table,
-so it is only right where the real things sit where the scene's things sat. Finding them on a new table is
-perception, which is not built. See docs/real-robot.md.
+The skill names things by role, and the path is planned afresh for wherever a scene says they are. So this file is
+one plan for one table: right where the real things sit where that scene has them. Give the export another scene
+(a shuffled one, or positions measured by a camera) and it plans another path. Measuring them is perception, which
+is not built. See docs/real-robot.md.
 """
 
 from __future__ import annotations
@@ -18,8 +19,9 @@ HEADER = """\
 # {title}
 # Written by Reenact (reenactrobotics.com) from a run in simulation that met every goal.
 #
-# It replays the joint angles of that run. Things must sit where they sat in the skill's scene.json,
-# with the robot's base at the scene's origin. It does not look at the table.
+# The path was planned for the positions below (meters from the robot's base: x to its right, y away from it).
+# It does not look at the table: if a thing has moved, export again with its new position.
+{things}
 # Not run on a real arm or in URSim. Try it in URSim first, then at reduced speed with the table clear.
 #
 # To run: send this file to the controller's port 30002, for example
@@ -38,7 +40,7 @@ def {name}():
 """
 
 
-def urscript(title: str, commands: list[tuple[np.ndarray, float]], fps: int) -> str:
+def urscript(title: str, commands: list[tuple[np.ndarray, float]], fps: int, things=()) -> str:
     """A URScript program that follows the commands of a run (see world.Recording.commands): each frame's joint
     angles and finger position. Frames where the arm holds still become one sleep, and a change of the fingers
     becomes a gripper call."""
@@ -65,4 +67,5 @@ def urscript(title: str, commands: list[tuple[np.ndarray, float]], fps: int) -> 
             lines.append(f"  servoj({joints(next_q)}, 0, 0, {1 / fps:.4f}, 0.1, 300)")
         q, grip = next_q, next_grip
     rest()
-    return HEADER.format(title=title, name=name) + "\n".join(lines) + "\n  stopj(2.0)\nend\n"
+    where = "\n".join(f"#   {t.name}: x {t.pos[0]:.3f}, y {t.pos[1]:.3f}, turned {t.yaw:g} degrees" for t in things)
+    return HEADER.format(title=title, name=name, things=where) + "\n".join(lines) + "\n  stopj(2.0)\nend\n"

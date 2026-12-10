@@ -154,6 +154,13 @@ def test_a_skill_downloads_as_urscript_a_ur5e_could_follow(client):
     assert len(path) > 300 and np.abs(path).max() < 2 * np.pi
     assert np.abs(np.diff(path, axis=0)).max() * 30 < np.pi
 
+    # The path is planned for where things are: the same skill on a shuffled table gives another path, and says for where.
+    shuffled = client.post(f"/api/scenes/{skill['scene_id']}/shuffle").json()
+    moved = client.get(f"/api/skills/{skill['id']}/urscript?scene_id={shuffled['id']}").text
+    places = lambda text: [line for line in text.splitlines() if re.match(r"#   \w+: x ", line)]
+    assert len(places(moved)) == len(shuffled["spec"]["things"]) and places(moved) != places(response.text)
+    assert [line for line in moved.splitlines() if "servoj" in line] != [line for line in response.text.splitlines() if "servoj" in line]
+
     # A skill that does not pass in simulation has no path worth writing out.
     idle, scene = example("stack-blocks")
     idle = idle.model_copy(update={"name": "stack-nothing", "program": idle.program.model_copy(update={"steps": idle.program.steps[:1]})})

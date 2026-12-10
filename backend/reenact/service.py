@@ -229,10 +229,11 @@ def skill_zip(s, row: db.Skill) -> bytes:
                                    approval=(row.approved_by, utc_iso(row.approved_at)) if row.approved else None))
 
 
-def skill_urscript(s, row: db.Skill) -> str:
-    """The skill as a URScript program for a real UR5e: the joints the arm was told to follow on a fresh run in the
-    scene it was taught on, with no model. Only a run that meets every goal is written out."""
-    skill, scene = skill_input(row), scene_spec(row.scene_id)
+def skill_urscript(s, row: db.Skill, scene_id: int | None = None) -> str:
+    """The skill as a URScript program for a real UR5e: the joints the arm was told to follow on a fresh run, with no
+    model, on the given scene (the table as it is now: shuffled, dragged or measured) or the one it was taught on.
+    The path is planned for where that scene's things are. Only a run that meets every goal is written out."""
+    skill, scene = skill_input(row), scene_spec(scene_id or row.scene_id)
     problems = validate_skill(skill, scene)
     if problems:
         raise Invalid(cannot_run(problems))
@@ -240,7 +241,7 @@ def skill_urscript(s, row: db.Skill) -> str:
     result = run_skill(skill, world, verification=True)
     if result.status != "completed" or not all(g["met"] for g in result.goals):
         raise Invalid("This skill did not pass a run in simulation just now, so there is no path to write out. Run it on Review to see why.")
-    return urscript(f"{row.name} v{row.version}", world.recording.commands, world.recording.fps)
+    return urscript(f"{row.name} v{row.version}", world.recording.commands, world.recording.fps, scene.things)
 
 
 def latest_skills() -> list[db.Skill]:

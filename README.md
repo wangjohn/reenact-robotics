@@ -66,8 +66,9 @@ Reenact has only run in simulation. Where a skill stands on the way to a real ar
   camera, a camera-to-robot calibration, and each role's pose measured before and during a run. None of
   that is built.
 
-To make the last step concrete, Review can also write one passing run out as URScript, the language a UR
-controller runs. It replays the positions of the scene it was taught on and does not look at the table,
+To make the last step concrete, Review can also write the arm's path out as URScript, the language a UR
+controller runs. The path is planned for the table as it is on Review, so a shuffled table gives a different
+file; on a real table those positions would come from a camera. The file does not look at the table itself,
 and it has not been tried on a real arm or in URSim. [docs/real-robot.md](docs/real-robot.md) has the
 file formats, the driver interface and what perception must supply.
 

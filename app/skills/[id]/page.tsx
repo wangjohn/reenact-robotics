@@ -127,12 +127,13 @@ function Review({ skillId }: { skillId: number }) {
     });
     return moved;
   };
-  // The URScript is written from a fresh run in simulation, which takes a few seconds, so the file is fetched first and then saved.
+  // The URScript is planned for the table as it is now (shuffled or dragged) by a fresh run in simulation, which takes a few
+  // seconds, so the file is fetched first and then saved.
   const download = (format: "folder" | "urscript") =>
     act(async () => {
       setPreparing(true);
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(await api.skillFile(s.id, format));
+      link.href = URL.createObjectURL(await api.skillFile(s.id, format, scene ?? 0));
       link.download = `${s.name}-v${s.version}.${format === "folder" ? "zip" : "script"}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000); // not at once: the browser may not have started saving it yet
@@ -302,7 +303,7 @@ function Review({ skillId }: { skillId: number }) {
               },
               {
                 title: "URScript for a UR5e (.script)",
-                detail: "One run as joint moves. Replays this scene and does not look at the table.",
+                detail: "The arm's path for the table as it is now. It does not look at the table.",
                 onSelect: () => download("urscript"),
               },
             ]}
