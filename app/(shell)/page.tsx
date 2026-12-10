@@ -64,7 +64,7 @@ function Latest({ skill }: { skill: Skill }) {
             <Button disabled={busy || player.playing} onClick={() => void watch()}>
               {player.playing ? "Running…" : "Watch it run"}
             </Button>
-            <ButtonLink href={`/review?skill=${skill.id}`} variant="primary">
+            <ButtonLink href={`/skills/${skill.id}`} variant="primary">
               {skill.approved ? "Open" : "Review"}
             </ButtonLink>
           </div>
@@ -111,7 +111,7 @@ function FirstVisit() {
 /** A finished session, played back on the progress page: the quickest way to see what Reenact does. */
 function Watch({ session, prompt }: { session: number; prompt: string }) {
   return (
-    <Link href={`/working?session=${session}&play=1`} className="group grid overflow-hidden rounded-card border border-line bg-white sm:grid-cols-2" data-testid="watch">
+    <Link href={`/sessions/${session}?play=1`} className="group grid overflow-hidden rounded-card border border-line bg-white sm:grid-cols-2" data-testid="watch">
       <div className="relative bg-code">
         <video src={api.sessionVideo(session)} muted autoPlay loop playsInline className="aspect-video size-full object-cover opacity-90" />
         <span className="absolute top-1/2 left-1/2 grid size-16 -translate-1/2 place-items-center rounded-full bg-white/95 shadow-float transition group-hover:scale-105">

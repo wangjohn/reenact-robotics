@@ -60,7 +60,7 @@ gets its own copy of the examples on its first visit, and of each recorded sessi
 Two things let someone see Reenact work without filming (`backend/reenact/examples.py`):
 example videos in `examples/videos/`, which teach through the real flow, and recorded sessions in
 `examples/recordings/`, which the progress page plays back in about a minute
-(`/working?session=<id>&play=1`). [development.md](development.md) says how to add either.
+(`/sessions/<id>?play=1`). [development.md](development.md) says how to add either.
 
 ## Spend limits
 
