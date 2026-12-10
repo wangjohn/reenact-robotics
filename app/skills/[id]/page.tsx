@@ -148,6 +148,11 @@ function Review({ skillId }: { skillId: number }) {
           <BackCard title={title(s.name)} detail={`Version ${s.version}`} example={isExample(s)}>
             {s.approved ? (
               <StatusPill tone="approved">{approval}</StatusPill>
+            ) : neverPassed ? (
+              // Nothing to approve yet: no test run of this version has passed.
+              <Button variant="primary" size="sm" title="This skill has not passed a test run" disabled={running || busy} onClick={() => void tryAgain()}>
+                Try again
+              </Button>
             ) : (
               <Button variant="primary" size="sm" disabled={running || busy} onClick={() => void approve()}>
                 Approve
@@ -181,16 +186,6 @@ function Review({ skillId }: { skillId: number }) {
               </Button>
               <Button variant="primary" size="sm" disabled={running || busy} onClick={() => void tryNewLayout()}>
                 Try a new layout
-              </Button>
-            </Card>
-          )}
-          {neverPassed && simId === null && (
-            <Card className="flex flex-wrap items-center gap-3 p-2 pl-4 shadow-float" data-testid="never-passed-card">
-              <p className="min-w-0 flex-1 basis-60 text-sm">
-                <span className="font-semibold">This skill has not passed a test run.</span> <span className="text-muted">Reenact can try again from your video and prompt.</span>
-              </p>
-              <Button variant="primary" size="sm" disabled={busy} onClick={() => void tryAgain()}>
-                Try again
               </Button>
             </Card>
           )}
