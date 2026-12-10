@@ -9,7 +9,8 @@ mostly as code, and a model is called only when a step keeps failing. The skill 
 last: as models get more reliable they can run more of its steps, and the skill stays the same.
 
 **Try it:** [reenactrobotics.com](https://reenactrobotics.com) (accounts are by invitation) ·
-**Run it locally:** [Quick start](#quick-start) · **How it is built:** [Architecture](#architecture) · **Read more:** [Documentation](#documentation)
+**Run it locally:** [Quick start](#quick-start) · **How it is built:** [Architecture](#architecture) ·
+**Read more:** [Documentation](#documentation)
 
 <img src="docs/images/review.webp" alt="The Review screen: a pen-to-tray skill in a simulated room, with its steps beside the arm">
 
@@ -18,20 +19,21 @@ last: as models get more reliable they can run more of its steps, and the skill 
 1. **Show.** Upload a phone video of a tabletop task and say what you want, such as "put the pen in the
    tray". Or start from an example clip.
 2. **Reenact works.** It measures the table from the video, builds a matching scene, asks if something
-   is unclear, writes the skill, and runs it in simulation until it passes. Every step shows as it happens.
-3. **Review.** Watch the run, then try to break it. Approve the skill, or download it as an
-   [Agent Skills](https://agentskills.io) folder.
+   is unclear, writes the skill, and runs it in simulation until it passes. You can watch each step as it
+   happens.
+3. **Review.** Watch the run, then try to break it. When you are happy with it, approve the skill or
+   download it as an [Agent Skills](https://agentskills.io) folder.
 
-On Review you can:
+Trying to break it is the point of Review. You can:
 
-- **Shuffle** the table or **stress-test** the skill across many layouts.
-- **Make a step fail** to watch the recovery.
-- **Drag a thing** to correct the scene, or **say what to change**.
-- **See each move checked** against the video frame that shows it.
+- shuffle the table, or stress-test the skill across many layouts
+- make a step fail and watch how it recovers
+- drag a thing to correct the scene, or say in words what to change
+- check each move against the video frame that shows it
 
 ## What a skill is
 
-Plain files you can read:
+A skill is a folder of plain files you can read:
 
 ```
 pen-to-tray/
@@ -41,28 +43,29 @@ pen-to-tray/
   scene.json     the table it was taught on
 ```
 
-- **Named by role.** Things are "pen" and "tray", never coordinates, so a skill still works on a
-  rearranged table.
-- **Four ready-made moves.** `pick`, `place`, `push` and `draw` plan the arm's path and check their own
-  result.
-- **Smaller steps when those do not fit.** `move`, `grip` and `wait`, with wrist tilt and
-  move-until-touch, which a program can group into its own routines.
-- **Loops and branches.** For "every block" and "if it is pink".
+Things are named by role, never by coordinates. The program says "pen" and "tray", so the skill still
+works when the table is rearranged.
+
+A program is built from four ready-made moves: `pick`, `place`, `push` and `draw`. Each one plans the
+arm's path and checks its own result. When those do not fit, a program can use the smaller steps they are
+made of (`move`, `grip`, `wait`) and group them into its own routines. Loops and branches cover "every
+block" and "if it is pink".
 
 [skill_format.md](backend/reenact/runtime/skill_format.md) is the whole format.
 
 ## Code today, model later
 
-- **Today an approved skill runs mostly as code.** The program does the routine steps.
-- **A model is called at one point.** If a step fails and its retries run out, Reenact asks Claude to
-  choose a recovery from a fixed list: retry, put it back and skip it, or stop and call a person. Claude
-  cannot move the arm or change the program.
-- **The skill is the part meant to last.** It records the intent, the things by role, the checks and what
-  to do on failure. None of that depends on who carries a step out.
-- **Steps are meant to move to the model.** A step moves once the model passes its checks as often as the
-  code does, with the program kept as the fallback. That handover is not built yet.
+Today an approved skill runs mostly as code. The program does the routine steps, and a model is called
+at one point: when a step fails and its retries run out, Reenact asks Claude to choose a recovery from a
+fixed list (retry, put it back and skip it, or stop and call a person). Claude cannot move the arm or
+change the program.
 
-[docs/architecture.md](docs/architecture.md#code-today-model-later) says more.
+That is where the build stands, not where it is meant to stay. The skill is the part meant to last,
+because nothing in it depends on who carries a step out. The plan is for a step to move from the program
+to the model once the model passes that step's checks as often as the code does, with the program kept as
+the fallback. That handover is not built yet.
+
+[docs/architecture.md](docs/architecture.md#code-today-model-later) has the longer version.
 
 ## Quick start
 
@@ -75,34 +78,35 @@ export ANTHROPIC_API_KEY=sk-ant-...   # optional: needed only to teach new skill
 make dev                              # http://localhost:3000
 ```
 
-Then create an account on the sign-in page. The confirmation code is printed in the terminal.
+`make dev` installs the Python and Node packages, fetches the UR5e arm model once, writes `.env.local`,
+and starts the backend (port 8000) and the frontend together. Create an account on the sign-in page. The
+confirmation code is printed in the terminal.
 
-- **What `make dev` does.** It installs the Python and Node packages, fetches the UR5e arm model once,
-  writes `.env.local`, and starts the backend (port 8000) and the frontend together.
-- **Four examples come with it**, each taught from a real phone clip: a block tower, pink then blue into
-  a bin, dominoes, and a smiley face.
-- **Without an API key** you can play back how each example was taught, then run, shuffle and
-  stress-test the skill.
-- **With an API key** you can teach from those same clips or your own.
+Four examples come with it, each taught from a real phone clip: a block tower, pink then blue into a bin,
+dominoes, and a smiley face.
+
+- Without an API key, you can play back how each one was taught, then run, shuffle and stress-test the
+  skill.
+- With an API key, you can teach from those same clips or from your own.
 
 ### Development
 
-| To do this | Use |
-| --- | --- |
-| Run what CI runs (lint, tests, type check, build) before a pull request | `make check` |
-| Change settings, the database tables or the recordings | [docs/development.md](docs/development.md) |
-| Grade taught skills against goals a person wrote (live API, costs money, run by hand) | [evals/README.md](evals/README.md) |
+Run `make check` before a pull request. It runs the same lint, tests, type check and build as CI.
+[docs/development.md](docs/development.md) covers settings, database changes and recordings.
+
+The [evals](evals/README.md) teach a set of cases with the live API and grade each skill against goals a
+person wrote. They cost money, so they run by hand.
 
 ## Deploy
 
-Production is one Ubuntu server running Docker Compose. No GPU is needed.
+Production is one Ubuntu server running Docker Compose: Caddy for HTTPS, the Next.js app, the Python
+backend and Postgres. No GPU is needed.
 
-- **Four containers.** Caddy (HTTPS), the Next.js app, the Python backend and Postgres.
-- **Secrets are in the repo, encrypted.** `deploy/secrets.enc.env`, with [sops](https://getsops.io) and
-  [age](https://age-encryption.org).
-- **Every merge to `main` deploys.** After CI passes, a GitHub Actions job decrypts the settings, copies
-  the code to the server and runs `docker compose up -d --build --wait`.
-- **Migrations run on start.** The backend applies database changes when it starts.
+- Every merge to `main` deploys. After CI passes, a GitHub Actions job copies the code to the server and
+  runs `docker compose up -d --build --wait`.
+- Settings and secrets live in the repo, encrypted, in `deploy/secrets.enc.env`
+  ([sops](https://getsops.io) and [age](https://age-encryption.org)).
+- Database changes are applied when the backend starts.
 
 [docs/deploy.md](docs/deploy.md) walks through setting up a server from scratch.
 
