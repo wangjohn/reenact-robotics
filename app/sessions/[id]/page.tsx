@@ -2,7 +2,7 @@
 
 import { ArrowUp, X } from "lucide-react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { CheckLine, ProgressRail } from "@/components/ProgressRail";
@@ -37,6 +37,7 @@ function ById() {
  */
 function Working({ sessionId }: { sessionId: number }) {
   const params = useSearchParams();
+  const router = useRouter();
   const [loaded, setSession] = useState<TeachingSession | null>(null);
   // ?play=1 plays a finished session back from the start, as if it were happening now.
   const playback = usePlayback(loaded, params.get("play") === "1");
@@ -259,6 +260,7 @@ function Working({ sessionId }: { sessionId: number }) {
           setSeen(line);
         }}
         onStop={playback.playing ? playback.skip : () => act(api.stopSession(session.id))}
+        onRetry={() => act(api.retrySkill(session.skill_id!, view.live).then((next) => router.push(`/sessions/${next.id}`)))}
         question={asking && <QuestionCard {...asking} onAnswer={(text) => act(api.answer(session.id, text))} />}
       />
     </main>

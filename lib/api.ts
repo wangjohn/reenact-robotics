@@ -237,6 +237,13 @@ export const api = {
   rerun: (id: number) => post<Simulation>(`/simulations/${id}/rerun`),
   stress: (body: { skill_id: number; scene_id?: number; policy_noise: number; runs?: number }) => post<StressResult>("/stress", body),
   createSession: (form: FormData) => json<TeachingSession>("/sessions", { method: "POST", body: form }),
+  /** Teaches a skill again from its video and prompt, as its next version. `why` is what went wrong last time, as a sentence. */
+  retrySkill: (skillId: number, why: string) => {
+    const form = new FormData();
+    form.set("skill_id", String(skillId));
+    form.set("correction", `Try again from the video. ${why}`.trim());
+    return json<TeachingSession>("/sessions", { method: "POST", body: form });
+  },
   session: (id: number, after = 0) => json<TeachingSession>(`/sessions/${id}?after=${after}`),
   answer: (id: number, text: string) => post(`/sessions/${id}/answer`, { text }),
   note: (id: number, text: string) => post(`/sessions/${id}/note`, { text }),

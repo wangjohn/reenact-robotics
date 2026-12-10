@@ -79,15 +79,14 @@ export function Tag({ kind = "neutral", children }: { kind?: keyof typeof TAG; c
   return <span className={cx("rounded-md px-1.5 py-0.5 text-xs font-medium", TAG[kind])}>{children}</span>;
 }
 
-export function StatusPill({ tone, children }: { tone: "approved" | "pending"; children: ReactNode }) {
+const PILL = { approved: ["bg-primary-soft text-primary-ink", "bg-primary"], pending: ["bg-second-soft text-second-ink", "bg-second"], failed: ["bg-fail-soft text-fail", "bg-fail"] };
+
+export function StatusPill({ tone, children }: { tone: keyof typeof PILL; children: ReactNode }) {
   return (
     <span
-      className={cx(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
-        tone === "approved" ? "bg-primary-soft text-primary-ink" : "bg-second-soft text-second-ink",
-      )}
+      className={cx("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap", PILL[tone][0])}
     >
-      <span className={cx("size-1.5 rounded-full", tone === "approved" ? "bg-primary" : "bg-second")} />
+      <span className={cx("size-1.5 rounded-full", PILL[tone][1])} />
       {children}
     </span>
   );

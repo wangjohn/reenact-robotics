@@ -108,6 +108,13 @@ function Review({ skillId }: { skillId: number }) {
       if (scene) form.set("scene_id", String(scene));
       router.push(`/sessions/${(await api.createSession(form)).id}`);
     });
+  // A skill that has been tested but never passed, as it is now, can be taught again from its video.
+  const tested = (runs.data ?? []).filter((r) => r.skill_id === s.id && r.status !== "running");
+  const neverPassed = !s.approved && tested.length > 0 && !tested.some((r) => r.status === "completed" && r.result?.score.met === r.result?.score.total);
+  // What its newest run came to: "0 of 2 goals met. The gripper is not holding something that marks."
+  const last = tested[0]?.result;
+  const failure = neverPassed ? `The last test run failed: ${[last && `${last.score.met} of ${last.score.total} goals met`, last?.reason?.replace(/\.$/, "")].filter(Boolean).join(". ") || "it stopped early"}.` : "";
+  const tryAgain = () => act(async () => router.push(`/sessions/${(await api.retrySkill(s.id, failure)).id}`));
   // A dragged thing saves the scene with it moved, so a run shows the change, and says so in the request.
   const move = async (m: Move) => {
     let moved = false;
@@ -140,6 +147,25 @@ function Review({ skillId }: { skillId: number }) {
           <BackCard title={title(s.name)} detail={`Version ${s.version}`} example={isExample(s)}>
             {s.approved ? (
               <StatusPill tone="approved">{approval}</StatusPill>
+            ) : neverPassed ? (
+              // Nothing to approve yet. The status opens the run that failed, so the reason is one press away.
+              <>
+                <button
+                  type="button"
+                  className="shrink-0"
+                  title={failure}
+                  aria-label="Did not pass. See the run that failed"
+                  onClick={() => {
+                    setView("Runs");
+                    setSimId(tested[0].id);
+                  }}
+                >
+                  <StatusPill tone="failed">Did not pass</StatusPill>
+                </button>
+                <Button variant="primary" size="sm" className="shrink-0 whitespace-nowrap" disabled={running || busy} onClick={() => void tryAgain()}>
+                  Try again
+                </Button>
+              </>
             ) : (
               <Button variant="primary" size="sm" disabled={running || busy} onClick={() => void approve()}>
                 Approve
@@ -255,8 +281,8 @@ function Review({ skillId }: { skillId: number }) {
 
         <footer className="flex min-h-14 items-center justify-between gap-2 border-t border-line pr-3 pl-5">
           <span className="flex items-center gap-2 text-sm text-muted" data-testid="review-status">
-            <span className={`size-1.5 rounded-full ${s.approved ? "bg-primary" : "bg-second"}`} />
-            {s.approved ? approval : "Needs review"}
+            <span className={`size-1.5 rounded-full ${s.approved ? "bg-primary" : neverPassed ? "bg-fail" : "bg-second"}`} />
+            {s.approved ? approval : neverPassed ? "Did not pass its last test run" : "Needs review"}
           </span>
           <Button variant="ghost" size="sm" onClick={download}>
             <Download className="size-4" />
