@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import load_only
 
-from . import db, examples, service, spend, viewer
+from . import db, examples, monitor, service, spend, viewer
 from .agent import loop as agent
 from .runtime.executor import policy_recover
 from .runtime.skill import RECOVERIES, RECOVERY_LABELS
@@ -72,11 +72,13 @@ async def as_organization(request: Request) -> None:
 async def lifespan(_: FastAPI):
     service.close_open_runs()
     threading.Thread(target=agent.keep_sessions_alive, daemon=True, name="sessions").start()
+    threading.Thread(target=monitor.keep_reporting, daemon=True, name="reports").start()
     yield
     agent.release()  # so the next server picks our sessions up at once
 
 
 app = FastAPI(title="Reenact", lifespan=lifespan, dependencies=[Depends(as_organization)])
+app.add_middleware(monitor.Watch)  # saves every 5xx and emails about it
 
 
 @app.exception_handler(service.NotFound)
@@ -102,6 +104,8 @@ def get_spend() -> dict:
 
 @app.get("/api/health")
 def health() -> dict:
+    with db.SessionLocal() as s:  # the uptime check calls this, so it must fail when the database is away
+        s.execute(select(1))
     return {"ok": True, "driver": REFERENCE, "recoveries": [{"id": r, "label": RECOVERY_LABELS[r]} for r in RECOVERIES]}
 
 

@@ -43,6 +43,11 @@ services:
       - ANTHROPIC_API_KEY
       - ORG_BUDGET_USD
       - SITE_BUDGET_USD
+      - DOMAIN # the rest are for the emails about errors and the daily summary (reenact/monitor.py)
+      - RESEND_API_KEY
+      - EMAIL_FROM
+      - ALERT_EMAIL
+      - REPORT_HOUR_UTC
     volumes:
       - data:/data # uploaded videos and keyframes
     depends_on:
