@@ -1,7 +1,7 @@
 /** The plain words shown for program steps and run events. */
 import { expect, test } from "vitest";
-import type { RunEvent, Skill } from "@/lib/api";
-import { approvalLine, brokenBy, describeEvent, describeGoal, describeStep, isExample, goalDetail, lastLearnedPath, moveNote, recoveryStory, skillGroups, statusLine, stepDetail, title } from "@/lib/describe";
+import type { RunEvent, Simulation, Skill } from "@/lib/api";
+import { approvalLine, brokenBy, describeEvent, describeGoal, describeStep, isExample, goalDetail, lastLearnedPath, moveNote, neverPassed, recoveryStory, skillGroups, statusLine, stepDetail, title } from "@/lib/describe";
 
 const event = (type: RunEvent["type"], more: Partial<RunEvent> = {}): RunEvent => ({ type, frame: 0, ...more });
 
@@ -168,6 +168,16 @@ test("a skill is called broken only once it was run again on the new driver and 
   expect(brokenBy({ retest: true, evidence: { recheck } })).toBe(recheck.reason);
   expect(brokenBy({ retest: true, evidence: {} })).toBeNull(); // not run again yet
   expect(brokenBy({ retest: false, evidence: { recheck } })).toBeNull(); // a later run met every goal
+});
+
+test("a skill has not passed while it has test runs and none of them met every goal", () => {
+  const run = (status: string, met: number, skill_id = 1) => ({ skill_id, status, result: { score: { met, total: 2 } } }) as unknown as Simulation;
+  const skill = { id: 1, approved: false };
+  expect(neverPassed(skill, [run("stopped", 0), run("completed", 1)])).toBe(true);
+  expect(neverPassed(skill, [run("stopped", 0), run("completed", 2)])).toBe(false);
+  expect(neverPassed(skill, [])).toBe(false); // not tested yet
+  expect(neverPassed(skill, [run("running", 0), run("stopped", 0, 9)])).toBe(false); // still running, and another version's run
+  expect(neverPassed({ id: 1, approved: true }, [run("stopped", 0)])).toBe(false);
 });
 
 test("an approval says who gave it and when, as far as it is known", () => {

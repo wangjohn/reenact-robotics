@@ -138,6 +138,14 @@ def move_thing(scene_id: int, name: str, pos: tuple[float, float]) -> db.Scene:
 # --- skills --------------------------------------------------------------------
 
 
+def cannot_run(problems: list[str]) -> str:
+    """Why a skill cannot run on a scene, for a person. The problems are written for the model that writes skills
+    ('draw: nothing in the scene can write. Build the scene again with ...'), so this keeps what is wrong in the first
+    one and leaves out its step name and the fix, which a person makes by teaching the skill again."""
+    what = problems[0].partition(": ")[2] or problems[0]
+    return f"This skill can't run on this scene: {what.partition('. ')[0].rstrip('.')}. Teach it again to fix it."
+
+
 def save_skill(skill: SkillInput, scene_id: int, *, evidence: dict | None = None, session_id: int | None = None,
                version_of: int | None = None) -> db.Skill:
     """Save a skill: a new version of the skill with id `version_of` (any of its versions), or else a new skill.
@@ -269,7 +277,7 @@ def start_simulation(
         scene = SceneSpec(**get(s, db.Scene, scene_id, "scene").spec)
     problems = validate_skill(skill, scene)
     if problems:
-        raise Invalid("This skill does not fit this scene:\n" + "\n".join(f"- {p}" for p in problems))
+        raise Invalid(cannot_run(problems))
     world = World.restore(initial_state, record=True) if initial_state else World(scene, record=True)
     with db.SessionLocal() as s:
         row = db.Simulation(skill_id=skill_id, scene_id=scene_id, kind=kind, initial_state=world.snapshot(), n_bodies=world.model.nbody,
@@ -370,7 +378,7 @@ def stress_test(skill_id: int, scene_id: int | None, *, policy_noise: float, run
         skill, scene = skill_input(row), scene_spec(scene_id or row.scene_id)
     problems = validate_skill(skill, scene)
     if problems:
-        raise Invalid("This skill does not fit this scene:\n" + "\n".join(f"- {p}" for p in problems))
+        raise Invalid(cannot_run(problems))
     skill, scene = skill.model_dump_json(by_alias=True), scene.model_dump_json()
     jobs = [(skill, scene, policy_noise, seed, checks) for seed in range(1, runs + 1) for checks in (True, False)]
     totals = {key: {"met": 0, "total": 0, "perfect_runs": 0} for key in ("with_checks", "without_checks")}

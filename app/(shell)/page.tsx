@@ -7,7 +7,7 @@ import { BenchView } from "@/components/BenchView";
 import { SkillStatus } from "@/components/SkillCard";
 import { Button, ButtonLink, Card, Note, Page, PageHeader } from "@/components/ui";
 import { api, type Skill } from "@/lib/api";
-import { isExample, statusLine, title } from "@/lib/describe";
+import { isExample, neverPassed, statusLine, title } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
 
@@ -39,6 +39,8 @@ function Latest({ skill }: { skill: Skill }) {
   const { busy, error, act } = useAction();
   const [runId, setRunId] = useState<number | null>(null);
   const player = useSimulationPlayer(runId, skill.scene_id);
+  // A skill that has not passed a test run has nothing to watch: Review shows why and offers to try again.
+  const failed = neverPassed(skill, useLoad(() => api.simulations(skill.id), [skill.id]).data ?? []);
   const watch = () => act(async () => setRunId((await api.startSimulation({ skill_id: skill.id })).id));
 
   return (
@@ -56,14 +58,16 @@ function Latest({ skill }: { skill: Skill }) {
           <div className="flex min-w-60 flex-1 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-base font-semibold">{title(skill.name)}</h2>
-              <SkillStatus skill={skill} />
+              <SkillStatus skill={skill} failed={failed} />
             </div>
             <p className="text-sm text-muted">{runId === null ? skill.description : statusLine(player.events)}</p>
           </div>
           <div className="flex gap-2">
-            <Button disabled={busy || player.playing} onClick={() => void watch()}>
-              {player.playing ? "Running…" : "Watch it run"}
-            </Button>
+            {!failed && (
+              <Button disabled={busy || player.playing} onClick={() => void watch()}>
+                {player.playing ? "Running…" : "Watch it run"}
+              </Button>
+            )}
             <ButtonLink href={`/skills/${skill.id}`} variant="primary">
               {skill.approved ? "Open" : "Review"}
             </ButtonLink>

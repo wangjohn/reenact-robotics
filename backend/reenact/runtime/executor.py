@@ -434,7 +434,7 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
             elif s.op == "draw" and s.on not in params and (scene.thing(s.on) is None or scene.thing(s.on).shape != "sheet"):
                 problems.append(f'draw: "{s.on}" is not a sheet in the scene')
             elif s.op == "draw" and not any(t.marks for t in scene.things):
-                problems.append('draw: nothing in the scene writes. Build the scene again with "marks": true on the pen or pencil')
+                problems.append('draw: nothing in the scene can write. Build the scene again with "marks": true on the pen or pencil')
             elif s.op == "draw" and held is not None and not held.marks:
                 problems.append(f'draw: "{held.name}" does not write. Pick up a thing that has "marks": true in the scene')
             elif s.op == "move" and s.to is not None:
