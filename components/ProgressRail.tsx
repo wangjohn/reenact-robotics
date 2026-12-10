@@ -57,6 +57,10 @@ export function ProgressRail({ session, view, skill, runStatus, replaying, onRep
               Review the skill
             </ButtonLink>
           </>
+        ) : session.status === "failed" && session.skill_id ? (
+          <ButtonLink className="mt-4 w-full" href={`/skills/${session.skill_id}`}>
+            See what it wrote
+          </ButtonLink>
         ) : (
           <div className="mt-4 flex gap-1" role="img" aria-label={`Stage ${view.stages.findIndex((s) => s.state !== "done") + 1} of ${view.stages.length}`}>
             {view.stages.map((stage) => (

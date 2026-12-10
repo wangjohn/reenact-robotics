@@ -84,6 +84,12 @@ def summary() -> dict:
         return {"spent": _spent(s, db.Usage.org == org), "limit": _limit(s, org), "paused": _paused(s, org)}
 
 
+def session_spent(session_id: int) -> float:
+    """Dollars one teaching session has cost so far."""
+    with db.SessionLocal() as s:
+        return s.scalar(select(func.coalesce(func.sum(db.Usage.dollars), 0.0)).where(db.Usage.session_id == session_id))
+
+
 def check(grace: float = 0) -> None:
     """Raises OverBudget when the organization or the whole site has no money left this month."""
     with db.SessionLocal() as s:

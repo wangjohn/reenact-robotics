@@ -38,6 +38,9 @@ from . import frames, ground
 from .prompt import AGENT_SYSTEM, CHANGE_SYSTEM, MATCH_SYSTEM, MODEL, RECOVER_SYSTEM, TOOLS
 
 MAX_TURNS = 40
+# A session that cannot get its skill to pass must not go round forever. A usual one takes a few minutes and under a dollar.
+SESSION_MINUTES = 10  # of work: time spent waiting for the teacher's answer does not count
+SESSION_DOLLARS = 2.0
 EFFORT = os.environ.get("REENACT_EFFORT", "high")  # for teaching; the evals compare others
 ANSWER_WAIT = 600  # seconds Claude waits for an answer before carrying on with its best guess
 POLL = 1.0  # seconds between looks at the row while waiting for that answer
@@ -114,6 +117,8 @@ class AgentSession:
         self.video_checks: dict[str, dict] = state.get("video_checks", {})  # "start" and "end": whether the simulation matched the video there
         self.video_times: dict[str, float] = state.get("video_times", {})  # "start" and "end": the moments Claude chose to be checked against
         self.images = state.get("images", 0)
+        self.last_run: dict | None = state.get("last_run")  # how the newest test run went; None once the scene or skill changed after it
+        self.waited: float = state.get("waited", 0)  # seconds spent waiting for the teacher's answers
         self.notes_read = 0  # how much of the inbox this step has used; the checkpoint clears that much
         self.answer_read = False
         self.entry = 0  # the log line of the tool that is running
@@ -282,7 +287,7 @@ class AgentSession:
         self.scene_id = service.save_scene(scene, str(args.get("name") or "Scene from video")).id
         self._update(scene_id=self.scene_id)
         views = self.views(world)
-        self.video_checks = {}  # the old scene's checks say nothing about this one
+        self.video_checks, self.last_run = {}, None  # the old scene's checks and runs say nothing about this one
         if args.get("video_time_s") is not None:
             self.video_times["start"] = float(args["video_time_s"])
         check, checked = self.check_against_video("start", world, views)
@@ -304,10 +309,13 @@ class AgentSession:
             with self.row() as row:
                 if row.inbox.get("stop"):
                     raise Stopped
+                waited = min(time.time() - row.question["asked_at"], ANSWER_WAIT) if row.question else 0
                 if "answer" in row.inbox:
                     answer, self.answer_read = row.inbox["answer"], True
+                    self.waited += waited
                     break
-                if row.question.get("assumed") or time.time() - row.question["asked_at"] >= ANSWER_WAIT:
+                if row.question.get("assumed") or waited >= ANSWER_WAIT:
+                    self.waited += waited
                     # The question stays open. A later answer reaches Claude the way a note does.
                     row.question = {**row.question, "assumed": True}
                     return [_text(f"No answer after {ANSWER_WAIT // 60} minutes. Carry on with your best guess and say in the skill's Clarifications that it is an assumption. "
@@ -327,7 +335,7 @@ class AgentSession:
             raise ToolError(f"The skill is not valid:\n{problems}") from error
         except service.Invalid as error:
             raise ToolError(f"The skill does not fit the scene:\n{error}") from error
-        self.skill_id, self.skill_scene = row.id, self.scene_id
+        self.skill_id, self.skill_scene, self.last_run = row.id, self.scene_id, None
         self.video_checks.pop("end", None)  # that check was of the skill this one replaces
         self._update(skill_id=row.id)
         return [_text(f"Saved {row.name}, version {row.version}.")], f"{row.name} v{row.version}", {}
@@ -355,6 +363,7 @@ class AgentSession:
         score = result["score"]
         passed = result["status"] == "completed" and score["met"] == score["total"]
         summary = f"{score['met']} of {score['total']} goals met" + (f". {result['reason']}" if result["reason"] else "")
+        self.last_run = {"passed": passed, "summary": summary}
         return content, summary, {"passed": passed, **self.picture(views), **checked}
 
     # --- the loop ----------------------------------------------------------------
@@ -415,6 +424,8 @@ class AgentSession:
         messages: list[dict] = self._restore() or [{"role": "user", "content": self.kickoff()}]
         for _ in range(MAX_TURNS):
             self.stop_if_asked()
+            if cap := self.over_cap():
+                return self._finish(None, cap)
             spend.check(spend.GRACE)  # a session that has started may finish, unless it goes far over
             response = api.beta.messages.create(
                 model=MODEL,
@@ -468,19 +479,37 @@ class AgentSession:
             results += [_text(f"Note from the teacher: {text}") for text in notes]
             messages.append({"role": "user", "content": results})
             self._checkpoint(messages)
-        raise RuntimeError(f"Stopped after {MAX_TURNS} turns without finishing.")
+        self._finish(None, f"Reenact stopped after {MAX_TURNS} steps.")
 
-    def _finish(self, verdict: str | None) -> None:
-        if not self.skill_id:
+    def over_cap(self) -> str | None:
+        """Why the session must end now, when it has worked too long or cost too much."""
+        with self.row() as row:
+            worked = since_start(row) - self.waited
+        if worked >= SESSION_MINUTES * 60:
+            return f"Reenact stopped after {SESSION_MINUTES} minutes of work."
+        if spend.session_spent(self.id) >= SESSION_DOLLARS:
+            return f"Reenact stopped after spending ${SESSION_DOLLARS:.2f} on this session."
+        return None
+
+    def _finish(self, verdict: str | None, cap: str | None = None) -> None:
+        """Ends the session: ready only when the skill it wrote passed its newest test run. `cap` says why it was cut short."""
+        if not self.skill_id and not cap:
             self.log("done", "Stopped without writing a skill")  # Claude's last note says why
             self._update(status="declined")
             return
-        with db.SessionLocal() as s:
-            skill = s.get(db.Skill, self.skill_id)
-            skill.evidence = {**skill.evidence, "verdict": verdict, "video_checks": self.video_checks}
-            s.commit()
-        self.log("done", "Ready for you to review")
-        self._update(status="ready")
+        if self.skill_scene is None:  # nothing written here: a skill the teacher asked to change may be right as it is
+            problem = "It had not written a skill." if cap else None
+        elif not self.last_run:
+            problem = "The skill was not tested after its last change."
+        else:
+            problem = None if self.last_run["passed"] else f"The last test run failed: {self.last_run['summary']}."
+        if self.skill_id:
+            with db.SessionLocal() as s:
+                skill = s.get(db.Skill, self.skill_id)
+                skill.evidence = {**skill.evidence, "verdict": verdict, "video_checks": self.video_checks}
+                s.commit()
+        self.log("done", " ".join(filter(None, [cap, problem])) if problem else "Ready for you to review")
+        self._update(status="failed" if problem else "ready")
 
     # --- carrying on after a restart -------------------------------------------------
 
@@ -506,7 +535,8 @@ class AgentSession:
         transcript = keep(messages)
         with self.row() as row:
             row.transcript = transcript
-            row.state = {"skill_scene": self.skill_scene, "video_checks": self.video_checks, "video_times": self.video_times, "images": self.images, "n_log": len(row.log)}
+            row.state = {"skill_scene": self.skill_scene, "video_checks": self.video_checks, "video_times": self.video_times, "images": self.images,
+                         "last_run": self.last_run, "waited": self.waited, "n_log": len(row.log)}
             # What this step read from the teacher is now part of the conversation, so it can leave the inbox.
             inbox = {**row.inbox, "notes": row.inbox.get("notes", [])[self.notes_read:]}
             if self.answer_read:

@@ -92,6 +92,10 @@ describe("progress", () => {
     expect([stopped.headline, stopped.live]).toEqual(["Something went wrong", ""]);
     expect(stopped.stages.map((s) => s.state)).toEqual(["done", "stopped"]);
     expect(stopped.stages[1].lines.at(-1)).toEqual({ id: "5", mark: "failed", label: "Could not reach the Claude API." });
+    // No passing run: it says so, with the reason from the closing line, and never "Ready".
+    const failed = progress(session([...WHOLE.slice(0, 9), { id: 10, t: 60, kind: "done", text: "The last test run failed: 2 of 3 goals met. green_block fell." }], { status: "failed" }));
+    expect([failed.headline, failed.live]).toEqual(["Couldn't get this to pass", "The last test run failed: 2 of 3 goals met. green_block fell."]);
+    expect(failed.stages.at(-1)?.state).toBe("stopped");
     // A session from before lines carried times or tool names still shows, without times.
     const old = progress(session([{ id: 1, kind: "tool", text: "Building the scene", status: "ok", detail: "5 things" }], { status: "ready" }));
     expect(old.stages.map((s) => [s.state, s.seconds, s.lines[0]?.label])).toEqual([["done", null, "Building the scene"]]);

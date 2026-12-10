@@ -193,7 +193,7 @@ def test_a_session_with_no_video_has_none_to_serve(client, claude):
 
 
 def test_a_correction_reopens_the_skill_with_its_video_and_the_teachers_words(client, claude, tmp_path):
-    claude(use("build_scene", build_scene=SCENE), use("write_skill", write_skill=SKILL), say("Written."))
+    claude(use("build_scene", build_scene=SCENE), use("write_skill", write_skill=SKILL), use("run_simulation"), say("Written."))
     make_video(tmp_path / "demo.mp4")
     with open(tmp_path / "demo.mp4", "rb") as video:
         photo = io.BytesIO()
@@ -203,7 +203,7 @@ def test_a_correction_reopens_the_skill_with_its_video_and_the_teachers_words(cl
     first = wait_until(client, first["id"])
     assert first["status"] == "ready"
 
-    seen = claude(use("write_skill", write_skill={**SKILL, "name": "cube-on-plate-gently"}), say("Renamed and changed."))
+    seen = claude(use("write_skill", write_skill={**SKILL, "name": "cube-on-plate-gently"}), use("run_simulation"), say("Renamed and changed."))
     second = client.post("/api/sessions", data={"skill_id": first["skill_id"], "correction": "Place it more gently."}).json()
     assert second["has_video"] and second["prompt"] == "Cube on the plate." and second["scene_id"] == first["scene_id"]
     assert second["correction"] == "Place it more gently."
@@ -261,7 +261,35 @@ def test_a_session_that_never_finishes_is_cut_off(client, claude, monkeypatch):
     claude(*[use("look_at_scene")] * 3)
     session = client.post("/api/sessions", data={"prompt": "Do it.", "scene_id": scene_id(client)}).json()
     state = wait_until(client, session["id"])
-    assert state["status"] == "error" and state["log"][-1]["text"] == "Stopped after 3 turns without finishing."
+    assert state["status"] == "failed" and state["log"][-1]["text"] == "Reenact stopped after 3 steps. It had not written a skill."
+
+
+def test_a_session_without_a_passing_run_does_not_end_ready(client, claude, monkeypatch):
+    def teach(*script):
+        claude(*script)
+        session = client.post("/api/sessions", data={"prompt": "Put the cube on the plate."}).json()
+        state = wait_until(client, session["id"])
+        return state["status"], state["log"][-1]["text"]
+
+    missed = SKILL | {"program": {"steps": [{"op": "pick", "object": "cube"}]}}
+    written = [use("build_scene", build_scene=SCENE), use("write_skill", write_skill=missed), use("run_simulation")]
+    # Claude gives up after a failed run: the page must not say the skill is ready.
+    assert teach(*written, say("I could not get it to pass.")) == ("failed", "The last test run failed: 0 of 1 goals met.")
+    # A skill changed after its last run was never tested as it is.
+    assert teach(*written, use("write_skill", write_skill=SKILL), say("Done.")) == ("failed", "The skill was not tested after its last change.")
+    assert teach(*written, use("write_skill", write_skill=SKILL), use("run_simulation"), say("Done.")) == ("ready", "Ready for you to review")
+
+    # A session that costs too much is cut short, and so is one that works too long. Waiting for an answer is not work.
+    costly = use("look_at_scene").model_copy(update={"usage": Tokens(input_tokens=1000, output_tokens=1000)})  # 3 cents
+    monkeypatch.setattr(loop, "SESSION_DOLLARS", 0.02)
+    assert teach(costly, say("Never reached.")) == ("failed", "Reenact stopped after spending $0.02 on this session. It had not written a skill.")
+    monkeypatch.setattr(loop, "SESSION_DOLLARS", 2)
+    monkeypatch.setattr(loop, "SESSION_MINUTES", 0.02)
+    monkeypatch.setattr(loop, "ANSWER_WAIT", 1.5)
+    assert teach(use("ask_teacher", ask_teacher={"question": "Which one?"}), say("Nothing to do.")) == ("declined", "Stopped without writing a skill")
+    monkeypatch.setattr(loop, "SESSION_MINUTES", 10)
+    out_of_time = lambda _: monkeypatch.setattr(loop, "SESSION_MINUTES", 0) or use("look_at_scene")
+    assert teach(*written, out_of_time, say("Never reached.")) == ("failed", "Reenact stopped after 0 minutes of work. The last test run failed: 0 of 1 goals met.")
 
 
 def recover_request(item="block_a"):

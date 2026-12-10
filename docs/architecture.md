@@ -69,6 +69,10 @@ Each call to Claude is priced and saved (`backend/reenact/spend.py`). An organiz
 new teaching is refused until the 1st and runs fall back to the fixed recovery policy. A session that
 has already started may finish, up to $1 over (`spend.GRACE`). Settings shows an organization its usage.
 
+One session may work for `SESSION_MINUTES` (10, not counting the wait for an answer) and spend
+`SESSION_DOLLARS` (2), both in `agent/loop.py`. A session that ends, or is cut short, without a passing
+test run of the skill it wrote ends as `failed` with the reason, never as ready.
+
 ## Why one backend process
 
 The backend keeps runs in progress in memory and uses a process lock in place of row locks, so it runs
