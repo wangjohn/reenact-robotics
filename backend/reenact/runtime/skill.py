@@ -1,4 +1,4 @@
-"""The skill: a readable folder holding the intent (SKILL.md), a deterministic
+"""The skill: a readable folder holding the intent (SKILL.md), a
 program (program.json), the goals that say when it worked (checks.json) and evidence."""
 
 from __future__ import annotations
@@ -206,7 +206,7 @@ def export_files(skill: SkillInput, evidence: dict | None = None, scene: dict | 
         "references/FORMAT.md": FORMAT_GUIDE,
     }
     guide = [
-        "- `program.json`: the steps the robot runs, with no model in the loop.",
+        "- `program.json`: the steps the robot runs, as code.",
         "- `checks.json`: where each thing must rest when the task is done. Checked after every place and at the end of a run.",
     ]
     if scene is not None:

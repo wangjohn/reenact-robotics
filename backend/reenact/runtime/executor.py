@@ -1,4 +1,4 @@
-"""Runs program.json step by step. No model is in the loop: the only way out to
+"""Runs program.json step by step, as code. Today the only way out to
 Claude is the `recover` callback, and it is only called after a step's retries are
 spent. A recovery is a choice from a fixed list."""
 

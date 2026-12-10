@@ -145,8 +145,9 @@ Answer: that is an argument for Labs building it, and the take-home asks for an 
 7. Human approval before any hardware run.
 
 **Run**
-8. An approved skill runs as a fixed program with no model in the loop. The model is called only on an
-   unhandled exception.
+8. Today an approved skill runs mostly as a program, and the model is called only on an unhandled
+   exception. As models get reliable, steps move from the program to the model, with the program as the
+   fallback. The skill's checks decide when a step moves.
 9. Graduated autonomy: simulation only, then step-through at reduced speed, then unattended.
 
 **Answers to the six questions the EM will ask**
@@ -158,9 +159,9 @@ Answer: that is an argument for Labs building it, and the take-home asks for an 
 | Between slow model calls | The existing motion planner and servo loop. Models run at about 0.3 Hz against about 83 Hz needed, and MHS code files exist for this reason. |
 | Safety and responsibility | Limits are enforced by the device (the MHS reference file), not the model. A human approves a readable program. The deployer keeps the risk assessment. |
 | Sim-to-real | Simulation checks logic (order, objects, end state), not contact physics. First real runs are supervised and slow. |
-| Why not an action model | No robot data, an inspectable and deterministic artifact, available by public API today. Use an action model as one primitive where dexterity needs it. |
+| Why not an action model | No robot data, an inspectable artifact, available by public API today. Use an action model as one primitive where dexterity needs it. The skill does not change when a model takes over more of its steps. |
 | Isn't this just MHS plus a prompt? | The new parts are video as the specification and checking the result against the demonstration. MHS's own page names text and images as Claude's only window on the physical world. |
-| Where is revenue if skills run without the model? | A per-seat or per-cell teaching tool; value recurs with every task change. |
+| Where is revenue if skills use few tokens today? | Per bench per month to start; value recurs with every task change. Usage grows as the model runs more of each skill. |
 | What if Google ships it first? | Likely on Gemini-partnered arms. The defense is a vendor-neutral standard and a readable output a site can approve and keep. |
 
 ## 6. Prototype requirements (4–6 hours)

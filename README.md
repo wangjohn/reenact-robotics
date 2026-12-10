@@ -4,8 +4,9 @@
 
 **Teach a robot arm a task by showing it a video.** Reenact watches the video, rebuilds the table in
 simulation, asks about anything unclear, and writes a skill: a short program and the goals that say
-when it worked. It tests the skill in simulation, and a person approves it. An approved skill runs as
-plain code. A model is called only when a step keeps failing, and then only to choose a recovery.
+when it worked. It tests the skill in simulation, and a person approves it. Today an approved skill runs
+mostly as code, and a model is called only when a step keeps failing. The skill is the part meant to
+last: as models get more reliable they can run more of its steps, and the skill stays the same.
 
 **Try it:** [reenactrobotics.com](https://reenactrobotics.com) (accounts are by invitation) ·
 **Run it locally:** [Quick start](#quick-start) · **How it is built:** [Architecture](#architecture)
@@ -41,9 +42,16 @@ and check their own result. Where those do not fit, it drops down to the steps t
 branches cover "every block" and "if it is pink".
 [skill_format.md](backend/reenact/runtime/skill_format.md) is the whole format.
 
-An approved skill runs without a model. If a step fails and its retries run out, Reenact asks Claude to
-choose a recovery from a fixed list: retry, put it back and skip it, or stop and call a person. Claude
-cannot move the arm or change the program.
+Today an approved skill runs mostly as code. The program does the routine steps, and a model is called at
+one point: if a step fails and its retries run out, Reenact asks Claude to choose a recovery from a fixed
+list (retry, put it back and skip it, or stop and call a person). Claude cannot move the arm or change the
+program.
+
+That split is where the build stands, not where it is meant to stay. A skill records what the task is: the
+intent, the things by role, the checks that say it worked, and what to do when it did not. None of that
+depends on who carries a step out. The plan is for steps to move from the program to the model as models
+get reliable, with the program kept as the fallback and the skill's checks deciding when: a step moves once
+the model passes its checks as often as the code does. That handover is not built yet.
 
 ## Quick start
 
@@ -99,7 +107,7 @@ flowchart LR
 | --- | --- | --- |
 | Teaching loop | `backend/reenact/agent/` | Claude with tools to sample frames, measure the table, build the scene, ask the teacher, write the skill and run it. Each step is saved, so a session survives a restart. |
 | Simulator | `backend/reenact/sim/` | A scene is a list of things kept as plain data and compiled to a MuJoCo model. Only `driver.py` moves the arm: it plans each path and refuses motion outside its limits. |
-| Executor | `backend/reenact/runtime/` | Runs a skill's steps and checks its goals, with no model. After a step's retries run out it calls Claude, only to choose a recovery. |
+| Executor | `backend/reenact/runtime/` | Runs a skill's steps as code and checks its goals. Today its one call to a model comes after a step's retries run out, when Claude chooses a recovery. |
 | API and storage | `backend/reenact/api.py`, `service.py`, `db.py` | Scenes, skills, runs and sessions, each owned by an organization. Every run is saved and can be replayed. |
 | Web app | `app/`, `components/`, `lib/` | Home, Skills, the three teaching screens (Teach, Working, Review), Settings. The browser simulates nothing. |
 | Accounts | `lib/auth.ts`, `proxy.ts` | [Better Auth](https://better-auth.com) with organizations and invitations. The backend checks a short-lived token on every call. |
