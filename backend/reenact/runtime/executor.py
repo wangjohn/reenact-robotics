@@ -412,6 +412,8 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
                 problems.append('place: "table" needs an offset, the point on the table')
             elif s.op == "draw" and s.on not in params and (scene.thing(s.on) is None or scene.thing(s.on).shape != "sheet"):
                 problems.append(f'draw: "{s.on}" is not a sheet in the scene')
+            elif s.op == "draw" and not any(t.marks for t in scene.things):
+                problems.append('draw: nothing in the scene writes. Build the scene again with "marks": true on the pen or pencil')
             elif s.op == "move" and s.to is not None:
                 if s.to.partition(".")[0] == "item" and not looping:
                     problems.append('move to "item" needs a for_each or an each')

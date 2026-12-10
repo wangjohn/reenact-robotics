@@ -282,6 +282,15 @@ def test_a_drawing_is_checked_against_where_its_strokes_should_be():
     assert again.ink == world.ink and goal_met(SMILEY.goals[0], again)
 
 
+def test_a_drawing_skill_needs_something_that_writes():
+    scene = SceneSpec(things=[t.model_copy(update={"marks": False}) for t in SMILEY_SCENE.things])
+    assert '"marks": true' in validate_skill(SMILEY, scene)[0]  # caught when the skill is saved, with the fix
+    result = run_skill(SMILEY, World(scene), verification=True)
+    assert result.status == "stopped" and 'pencil does not write: draw needs a held thing that has "marks": true' in result.reason
+    with pytest.raises(DriverError, match="The gripper is empty"):
+        Driver(World(scene)).draw("paper", [])
+
+
 def test_a_thing_that_must_stay_out_counts_against_the_run_when_it_goes_in():
     skill = PINK_BLUE.model_copy(deep=True)
     skill.program.steps[1].steps[0].if_ = "item.color != pink"  # the second pass takes every other color

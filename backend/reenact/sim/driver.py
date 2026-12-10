@@ -593,7 +593,8 @@ class Driver:
         w = self.world
         name = w.held
         if name is None or not w.thing(name).marks:
-            raise DriverError("no_marker", "The gripper is not holding something that marks")
+            holding = f"{name} does not write" if name else "The gripper is empty"
+            raise DriverError("no_marker", f'{holding}: draw needs a held thing that has "marks": true in the scene')
         if w.thing(sheet).shape != "sheet":
             raise DriverError("not_paper", f"{sheet} is not a sheet to draw on")
         held_end = self._hold_near_end()

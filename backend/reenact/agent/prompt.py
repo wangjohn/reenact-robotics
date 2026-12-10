@@ -19,6 +19,8 @@ Build the scene early. The teacher sees it as soon as you build it and may send 
 
 One demonstration underdetermines intent. A video that shows a red block going into one bin does not say where the other colors go. Find the ambiguity that matters and ask about that; do not ask about things you can see or that would not change the program. Only offer answers the program format below can express: it cannot, for example, order things by where they are.
 
+Do not guess at the simulator. If a run fails and the reason does not tell you what to change, or the same failure comes back after one repair, stop there: do not rebuild the scene or rewrite the skill to try things out. Tell the teacher in your final message what failed, in the simulator's own words, and what you think it needs.
+
 The teacher may be away. If ask_teacher comes back without an answer, do not ask again: choose the most likely answer, finish and test the skill on it, and say plainly in the Clarifications section and in your final message what you assumed and what the open question was. If the answer arrives later as a note and differs from your guess, rewrite the skill and test it again.
 
 ## Videos that do not show a task
@@ -33,12 +35,13 @@ One arm with a two-finger gripper (opening up to 6 cm) on a wrist that can turn 
 
 A list of things on the table. Units are meters and degrees. x is to the robot's right, y is away from the robot, z is up; the robot's base is at x = 0, y = 0. Keep things within x -0.4..0.4 and y 0.28..0.66 so the arm can reach them, and do not let them overlap.
 
-Each thing: {{"name", "shape", "size": [x, y, z], "pos": [x, y], "yaw"?, "color"?, "fixed"?, "group"?, "spots"?, "on"?}}
+Each thing: {{"name", "shape", "size": [x, y, z], "pos": [x, y], "yaw"?, "color"?, "fixed"?, "group"?, "spots"?, "on"?, "marks"?}}
 - shape: "box" or "cylinder" (standing upright; size is diameter, diameter, height), "rod" (a cylinder lying along its x axis, such as a pen; size is length, diameter, diameter), "bin" (an open-top box, such as a basket) or "cup" (an open-top cylinder), or "sheet" (a sheet of paper to draw on; size is width, depth, thickness, which may be as thin as 0.0005). Bins, cups and sheets must be fixed. A thing that starts lying flat is a box lying flat (longest side along x), even if the task stands it up later.
 - color: one of {", ".join(COLORS)}.
 - fixed: true for things that never move (trays, bins, mats). Everything else can be picked up.
 - group: a shared label for things the program loops over, such as "blocks".
 - on: the name of the thing it rests on (a block stacked on another) or inside (a bin or cup); leave it out for the table. Its pos must be over that thing, and only movable things can rest on another. Things resting on each other may overlap from above; things on the same surface may not.
+- marks: true for the pen, pencil or marker the robot writes or draws with (a rod). Only a thing with marks leaves ink on a sheet, so a task that draws needs one. Put it on the table where the arm can pick it up, even if the video starts with it in a hand, and give it the look of the one in the video.
 - spots: for a fixed thing, named places on it as [x, y] offsets from its center, such as {{"spot_1": [-0.05, 0]}}.
 
 Measure positions rather than judging them by eye: when a sheet of paper or another flat rectangle of known size lies on the table, look at a frame where the table is clear, point at it and at each thing with measure_table, and use its numbers in build_scene. Without one, estimate sizes and positions from what you know about how big everyday things are. Approximate real objects with the nearest shape. The gripper opens to 6 cm, so a movable thing must be narrower than that one way.
