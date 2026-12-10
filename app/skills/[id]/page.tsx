@@ -111,11 +111,10 @@ function Review({ skillId }: { skillId: number }) {
   // A skill that has been tested but never passed, as it is now, can be taught again from its video.
   const tested = (runs.data ?? []).filter((r) => r.skill_id === s.id && r.status !== "running");
   const neverPassed = !s.approved && tested.length > 0 && !tested.some((r) => r.status === "completed" && r.result?.score.met === r.result?.score.total);
-  const tryAgain = () =>
-    act(async () => {
-      const reason = tested[0].result?.reason?.replace(/\.$/, "");
-      router.push(`/sessions/${(await api.retrySkill(s.id, reason ? `The last test run failed: ${reason}.` : "It has not passed a test run.")).id}`);
-    });
+  // What its newest run came to: "0 of 2 goals met. The gripper is not holding something that marks."
+  const last = tested[0]?.result;
+  const failure = neverPassed ? `The last test run failed: ${[last && `${last.score.met} of ${last.score.total} goals met`, last?.reason?.replace(/\.$/, "")].filter(Boolean).join(". ") || "it stopped early"}.` : "";
+  const tryAgain = () => act(async () => router.push(`/sessions/${(await api.retrySkill(s.id, failure)).id}`));
   // A dragged thing saves the scene with it moved, so a run shows the change, and says so in the request.
   const move = async (m: Move) => {
     let moved = false;
@@ -188,6 +187,11 @@ function Review({ skillId }: { skillId: number }) {
                 Try a new layout
               </Button>
             </Card>
+          )}
+          {neverPassed && simId === null && (
+            <Note className="shadow-float">
+              <span className="font-semibold">This skill has not passed a test run.</span> {failure}
+            </Note>
           )}
           {simId !== null && <RecoveryCard events={player.events} />}
           {simId !== null && (
@@ -268,8 +272,8 @@ function Review({ skillId }: { skillId: number }) {
 
         <footer className="flex min-h-14 items-center justify-between gap-2 border-t border-line pr-3 pl-5">
           <span className="flex items-center gap-2 text-sm text-muted" data-testid="review-status">
-            <span className={`size-1.5 rounded-full ${s.approved ? "bg-primary" : "bg-second"}`} />
-            {s.approved ? approval : "Needs review"}
+            <span className={`size-1.5 rounded-full ${s.approved ? "bg-primary" : neverPassed ? "bg-fail" : "bg-second"}`} />
+            {s.approved ? approval : neverPassed ? "Has not passed a test run" : "Needs review"}
           </span>
           <Button variant="ghost" size="sm" onClick={download}>
             <Download className="size-4" />
