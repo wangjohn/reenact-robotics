@@ -39,3 +39,25 @@ test("the account menu at the foot of the sidebar leads to Settings, with the si
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole("menu", { name: "Account" })).toBeHidden();
 });
+
+test("the Review checklist opens one line at a time, and a long list takes the panel until you go back", async ({ page }) => {
+  await page.route("**/api/scenes/**", (route) => route.abort()); // this is about the panel: drawing the 3D scene makes every click here take seconds
+  await page.goto("/skills");
+  await page.locator('a[href^="/skills/"]').first().click();
+  const panel = page.getByTestId("panel");
+  await panel.locator("summary", { hasText: "Understood the task" }).click();
+  const steps = panel.getByRole("button", { name: /See the \d+ steps/ });
+  await expect(steps).toBeVisible();
+  await panel.locator("summary", { hasText: "Passes in the simulator" }).click();
+  await expect(steps).toBeHidden(); // opening one line closed the other
+
+  await panel.getByRole("button", { name: /See the \d+ goals/ }).click();
+  await expect(panel.getByTestId("goals")).toBeVisible();
+  await expect(panel.getByTestId("checklist")).toBeHidden();
+  await panel.getByRole("button", { name: "Back to the checklist" }).click();
+  await expect(panel.getByTestId("checklist")).toBeVisible();
+
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Stress test" }).click();
+  await expect(panel.getByRole("button", { name: "Run 10 times each way" })).toBeVisible();
+});
