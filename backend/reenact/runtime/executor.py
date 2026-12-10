@@ -226,12 +226,15 @@ class _Run:
         reason = ""
         for attempt in range(1, attempts + 1):
             self.emit("step_start", path=path, op=step.op, attempt=attempt, attempts=attempts)
+            start = self.driver.joints
             try:
                 self.emit("step_ok", path=path, op=step.op, detail=self.attempt(step, again=attempt > 1, slip=slip))
                 return
             except (StepFailure, DriverError, KeyError) as error:
                 reason = str(error).strip('"')
                 self.emit("step_failed", path=path, op=step.op, attempt=attempt, reason=reason, forced=slip)
+                if np.array_equal(self.driver.joints, start):
+                    break  # the arm was never moved (the driver refused the move, say), so the same try would fail the same way
         if self.checks:  # a bare policy carries on regardless
             self.escalate(step, path, reason)
 

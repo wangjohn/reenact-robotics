@@ -413,3 +413,33 @@ def test_fingertips_must_reach_down_a_things_sides_to_hold_it():
     assert world.between_fingers() is None
     driver.travel_to([x, y, top - 0.004])
     assert world.between_fingers() == "block_a"
+
+
+def crowded(gap: float, length: float = 0.075) -> SceneSpec:
+    """A block lying between two others, `gap` meters from each along its whole length."""
+    block = {"shape": "box", "size": [length, 0.025, 0.015]}
+    return SceneSpec(things=[Thing(name="middle", pos=[0.0, 0.4], **block), Thing(name="near", pos=[0.0, 0.375 - gap], **block),
+                             Thing(name="far", pos=[0.0, 0.425 + gap], **block)])
+
+
+def test_a_thing_with_little_room_beside_it_is_grasped_with_the_fingers_opened_less():
+    world = World(crowded(0.016))  # too close for the usual opening
+    Driver(world).pick("middle")
+    assert world.held == "middle"
+    assert world.position("near")[1] == pytest.approx(0.359, abs=0.001)  # its neighbors stay put
+
+
+def test_a_thing_the_fingers_cannot_get_around_stops_the_run_without_trying_again():
+    skill = SkillInput(name="take-middle", description="d", intent="i",
+                       program={"steps": [{"op": "move", "to": "table", "offset": [0.2, 0.4], "height": 0.1}, {"op": "pick", "object": "middle", "retries": 2}, {"op": "place", "on": "table", "offset": [0.2, 0.4]}]},
+                       goals=[{"object": "middle", "on": "table", "offset": [0.2, 0.4]}])
+    result = run_skill(skill, World(crowded(0.008, length=0.04)), verification=True)
+    assert result.status == "stopped" and result.reason.startswith("The fingers cannot get around middle: the arm would touch")
+    assert [e["attempt"] for e in result.events if e["type"] == "step_failed"] == [1]
+
+
+def test_building_a_scene_tells_the_model_which_things_the_fingers_cannot_get_around():
+    from reenact.agent.loop import no_room
+
+    assert no_room(crowded(0.03)) == ""
+    assert "middle (the arm would touch" in no_room(crowded(0.008))
