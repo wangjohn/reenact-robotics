@@ -52,6 +52,8 @@ export type Skill = {
     video?: string | null; prompt?: string; keyframes?: number[]; verdict?: string | null; taught_by?: string; session_id?: number;
     /** Whether the scene matched the video before the task (start), and whether a run made the same change as the video (end). */
     video_checks?: Partial<Record<"start" | "end", { matches: boolean; differences: string }>>;
+    /** Run again by itself after the arm's driver changed, without meeting every goal: why. */
+    recheck?: { driver_version: number; reason: string } | null;
     /** Taught in a recorded session that ships with the app, not by this organization. */
     recorded?: boolean;
   };

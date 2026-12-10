@@ -1,7 +1,7 @@
 import { CircleCheck } from "lucide-react";
 import Link from "next/link";
 import type { Skill } from "@/lib/api";
-import { isExample, title } from "@/lib/describe";
+import { brokenBy, isExample, title } from "@/lib/describe";
 import { ScenePicture } from "./ScenePicture";
 import { StatusPill } from "./ui";
 
@@ -9,8 +9,9 @@ export function SkillStatus({ skill }: { skill: Skill }) {
   return <StatusPill tone={skill.approved ? "approved" : "pending"}>{skill.approved ? "Approved" : "Needs review"}</StatusPill>;
 }
 
-/** What a gallery card says beside the name: a check once approved, the next thing to do for one of yours, nothing for an untouched example. */
+/** What a gallery card says beside the name: a check once approved, a red line when Reenact ran it again and it did not pass, the next thing to do for one of yours, nothing for an untouched example. */
 function Mark({ skill }: { skill: Skill }) {
+  if (brokenBy(skill)) return <span className="shrink-0 text-xs font-medium text-fail">Did not pass</span>;
   if (skill.approved)
     return (
       <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-primary-ink">

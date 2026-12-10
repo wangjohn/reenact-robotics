@@ -15,7 +15,7 @@ from reenact import db, service
 from reenact.examples import RECORDINGS_DIR
 from reenact.runtime.reference import example
 from reenact.runtime.skill import SkillInput, import_files
-from reenact.sim.driver import REFERENCE
+from reenact.sim.driver import REFERENCE, Driver, DriverError
 from reenact.sim.scene import SceneSpec
 from reenact.sim.world import World
 
@@ -193,8 +193,19 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
     assert not taught["retest"]
     monkeypatch.setitem(REFERENCE, "version", REFERENCE["version"] + 1)  # the driver changes: what it tested may no longer run
     assert client.get(f"/api/skills/{state['skill_id']}").json()["retest"]
-    service.start_simulation(state["skill_id"], wait=True)  # a run that meets every goal on the new driver settles it
+    service.recheck_skills()  # only approved skills are run again by themselves
+    assert client.get(f"/api/skills/{state['skill_id']}").json()["retest"]
+    assert client.post(f"/api/skills/{state['skill_id']}/approve").status_code == 200
+    service.recheck_skills()  # as on the next start: a run that meets every goal on the new driver settles it
     assert not client.get(f"/api/skills/{state['skill_id']}").json()["retest"]
+    monkeypatch.setitem(REFERENCE, "version", REFERENCE["version"] + 1)  # and again, to one that no longer runs this skill
+    monkeypatch.setattr(Driver, "pick", lambda *_, **__: (_ for _ in ()).throw(DriverError("no_room", "The fingers cannot get around cube")))
+    for _ in range(2):  # the second time it is not run again
+        service.recheck_skills()
+    broken = client.get(f"/api/skills/{state['skill_id']}").json()
+    assert broken["retest"] and broken["evidence"]["recheck"]["reason"] == "The fingers cannot get around cube"
+    assert len(client.get(f"/api/simulations?skill_id={state['skill_id']}").json()) == 4  # two while teaching, two rechecks
+    monkeypatch.undo()
     assert state["scene_id"] and evidence["verdict"] == "It works."
     assert evidence["video_checks"] == {"start": {"matches": False, "differences": "plate is further left"}, "end": {"matches": True, "differences": "None"}}
     assert "before the task:\nplate is further left" in seen[4]["content"][0]["content"][-1]["text"]  # Claude is told, so it can fix the scene

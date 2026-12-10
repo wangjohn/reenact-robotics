@@ -6,7 +6,7 @@ import { StepRows } from "@/components/StepRows";
 import { Prose, sections } from "@/components/Prose";
 import { Button, Card, CodeBlock, Disclosure, Note, Row, Section, Tag } from "@/components/ui";
 import { api, type Goal, type RunEvent, type Simulation, type Skill, type StressResult } from "@/lib/api";
-import { describeEvent, describeGoal, goalDetail, recoveryStory, words } from "@/lib/describe";
+import { brokenBy, describeEvent, describeGoal, goalDetail, recoveryStory, words } from "@/lib/describe";
 import { useAction } from "@/lib/hooks";
 
 /** The side panels of the Review screen. Each one shows a different view of the same skill. */
@@ -134,7 +134,13 @@ export function EvidencePanel({ skill }: { skill: Skill }) {
           )
         }
       >
-        {skill.retest && <p className="text-sm text-fail">No run has met every goal since the arm&apos;s driver last changed. Run it to see that it still works.</p>}
+        {skill.retest && (
+          <p className="text-sm text-fail">
+            {brokenBy(skill)
+              ? `Reenact ran this again after the arm's driver changed, and it did not pass: ${brokenBy(skill)}`
+              : "No run has met every goal since the arm's driver last changed. Run it to see that it still works."}
+          </p>
+        )}
         {e.verdict ? <Prose>{all ? e.verdict : verdict[0]}</Prose> : <p className="text-sm text-muted">None. A person wrote this version.</p>}
       </Section>
       {understood.length > 0 && (

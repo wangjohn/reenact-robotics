@@ -72,6 +72,7 @@ async def as_organization(request: Request) -> None:
 async def lifespan(_: FastAPI):
     service.close_open_runs()
     threading.Thread(target=agent.keep_sessions_alive, daemon=True, name="sessions").start()
+    threading.Thread(target=service.recheck_skills, daemon=True, name="recheck").start()
     threading.Thread(target=monitor.keep_reporting, daemon=True, name="reports").start()
     yield
     agent.release()  # so the next server picks our sessions up at once
