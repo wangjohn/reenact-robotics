@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 from pydantic import ValidationError
 
@@ -415,25 +416,37 @@ def test_fingertips_must_reach_down_a_things_sides_to_hold_it():
     assert world.between_fingers() == "block_a"
 
 
-def crowded(gap: float, length: float = 0.075) -> SceneSpec:
-    """A block lying between two others, `gap` meters from each along its whole length."""
+def crowded(gap: float, length: float = 0.075, fixed: bool = False, shift: float = 0.0) -> SceneSpec:
+    """A block lying between two others, `gap` meters from each, which between them cover its whole length. With
+    `shift` each of the two sticks out past one of its ends."""
     block = {"shape": "box", "size": [length, 0.025, 0.015]}
-    return SceneSpec(things=[Thing(name="middle", pos=[0.0, 0.4], **block), Thing(name="near", pos=[0.0, 0.375 - gap], **block),
-                             Thing(name="far", pos=[0.0, 0.425 + gap], **block)])
+    return SceneSpec(things=[Thing(name="middle", pos=[0.0, 0.4], **block), Thing(name="near", pos=[shift, 0.375 - gap], fixed=fixed, **block),
+                             Thing(name="far", pos=[-shift, 0.425 + gap], fixed=fixed, **block)])
+
+
+TAKE_MIDDLE = SkillInput(name="take-middle", description="d", intent="i", goals=[{"object": "middle", "on": "table", "offset": [0.2, 0.4]}],
+                         program={"steps": [{"op": "move", "to": "table", "offset": [0.2, 0.4], "height": 0.1},
+                                            {"op": "pick", "object": "middle", "retries": 2}, {"op": "place", "on": "table", "offset": [0.2, 0.4]}]})
 
 
 def test_a_thing_with_little_room_beside_it_is_grasped_with_the_fingers_opened_less():
     world = World(crowded(0.016))  # too close for the usual opening
-    Driver(world).pick("middle")
+    assert Driver(world).pick("middle") == []
     assert world.held == "middle"
     assert world.position("near")[1] == pytest.approx(0.359, abs=0.001)  # its neighbors stay put
 
 
-def test_a_thing_the_fingers_cannot_get_around_stops_the_run_without_trying_again():
-    skill = SkillInput(name="take-middle", description="d", intent="i",
-                       program={"steps": [{"op": "move", "to": "table", "offset": [0.2, 0.4], "height": 0.1}, {"op": "pick", "object": "middle", "retries": 2}, {"op": "place", "on": "table", "offset": [0.2, 0.4]}]},
-                       goals=[{"object": "middle", "on": "table", "offset": [0.2, 0.4]}])
-    result = run_skill(skill, World(crowded(0.008, length=0.04)), verification=True)
+def test_a_thing_the_fingers_cannot_get_around_is_reached_by_moving_its_neighbor_out_of_the_way():
+    world = World(crowded(0.008, shift=0.04))  # only the ends of its neighbors that stick out past it have room
+    result = run_skill(TAKE_MIDDLE, world, verification=True)
+    assert result.status == "completed" and score(result)["met"] == 1
+    assert [e["detail"] for e in result.events if e["type"] == "step_ok" and e["op"] == "pick"] == ["middle, after moving far out of the way"]
+    aside = world.position("far")[:2]  # clear of the others and of where the task puts things
+    assert all(np.linalg.norm(aside - spot) > 0.07 for spot in ([0.2, 0.4], world.position("near")[:2], world.position("middle")[:2]))
+
+
+def test_a_thing_between_fixed_things_stops_the_run_without_trying_again():
+    result = run_skill(TAKE_MIDDLE, World(crowded(0.008, length=0.04, fixed=True)), verification=True)
     assert result.status == "stopped" and result.reason.startswith("The fingers cannot get around middle: the arm would touch")
     assert [e["attempt"] for e in result.events if e["type"] == "step_failed"] == [1]
 
