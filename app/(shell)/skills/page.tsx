@@ -6,7 +6,7 @@ import { api, type Skill } from "@/lib/api";
 import { skillGroups } from "@/lib/describe";
 import { useLoad } from "@/lib/hooks";
 
-/** Skills: everything the robot has been taught, as pictures, grouped by where each stands. A skill that is the only one gets the page's width. */
+/** Skills: everything the robot has been taught, as pictures, grouped by where each stands. */
 export default function SkillsPage() {
   const skills = useLoad(api.skills, []);
   const { review, approved, examples } = skillGroups(skills.data ?? []);
@@ -21,15 +21,15 @@ export default function SkillsPage() {
       </PageHeader>
       {skills.error && <Note>{skills.error}</Note>}
       {skills.data?.length === 0 && <p className="text-sm text-muted">No skills yet. Teach the first one.</p>}
-      <Group name="Approved" skills={approved} large={taught === 1} />
-      <Group name="Needs review" skills={review} large={taught === 1} delay={approved.length} />
-      <Group name={taught > 0 ? "Examples" : undefined} skills={examples} large={!taught && examples.length === 1} delay={taught} />
+      <Group name="Approved" skills={approved} />
+      <Group name="Needs review" skills={review} delay={approved.length} />
+      <Group name={taught > 0 ? "Examples" : undefined} skills={examples} delay={taught} />
     </Page>
   );
 }
 
 /** One group of cards under its name and count. Nothing when the group is empty. */
-function Group({ name, skills, large, delay = 0 }: { name?: string; skills: Skill[]; large: boolean; delay?: number }) {
+function Group({ name, skills, delay = 0 }: { name?: string; skills: Skill[]; delay?: number }) {
   if (!skills.length) return null;
   return (
     <section className="flex flex-col gap-3">
@@ -38,9 +38,9 @@ function Group({ name, skills, large, delay = 0 }: { name?: string; skills: Skil
           {name} <span className="ml-1 font-medium text-muted">{skills.length}</span>
         </h2>
       )}
-      <div className={large ? undefined : "grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4"}>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
         {skills.map((skill, i) => (
-          <SkillCard key={skill.id} skill={skill} large={large} delay={(delay + i) * 60} />
+          <SkillCard key={skill.id} skill={skill} delay={(delay + i) * 60} />
         ))}
       </div>
     </section>
