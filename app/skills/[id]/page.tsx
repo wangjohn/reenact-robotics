@@ -2,7 +2,8 @@
 
 import { ArrowUp, Clapperboard, Download, FlaskConical, Shuffle, X, Zap } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { MockPanel, RunBar, type MockBag } from "@/components/ReviewMocks";
 import { Suspense, useEffect, useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { CheckLine } from "@/components/ProgressRail";
@@ -40,6 +41,7 @@ function ById() {
  */
 function Review({ skillId }: { skillId: number }) {
   const router = useRouter();
+  const mock = useSearchParams().get("mock");
   const skill = useLoad(() => api.skill(skillId), [skillId]);
   const [sceneId, setSceneId] = useState<number | null>(null);
   const [simId, setSimId] = useState<number | null>(null);
@@ -137,6 +139,7 @@ function Review({ skillId }: { skillId: number }) {
   const runningPath = runningStep?.path ?? null;
   const stageScene = player.simulation?.scene_id ?? scene;
   const checks = s.evidence.video_checks;
+  const bag: MockBag = { skill: s, runs: runs.data ?? [], events: player.events, simId, running, runningPath, lastGoals: running ? undefined : player.simulation?.result?.goals, onReplay: setSimId, onApprove: () => void approve() };
 
   return (
     <main className="flex min-h-dvh flex-col gap-4 p-4 lg:h-dvh lg:flex-row lg:gap-6 lg:p-6">
@@ -166,6 +169,8 @@ function Review({ skillId }: { skillId: number }) {
                   Try again
                 </Button>
               </>
+            ) : mock === "d" ? (
+              <StatusPill tone="pending">Needs review</StatusPill>
             ) : (
               <Button variant="primary" size="sm" disabled={running || busy} onClick={() => void approve()}>
                 Approve
@@ -203,7 +208,8 @@ function Review({ skillId }: { skillId: number }) {
             </Card>
           )}
           {simId !== null && <RecoveryCard events={player.events} />}
-          {simId !== null && (
+          {simId !== null && mock === "c" && <RunBar bag={bag} total={16} onStop={() => void api.stop(simId)} onClose={() => setSimId(null)} />}
+          {simId !== null && mock !== "c" && (
             // Only once there is a run: before that there is nothing to report, and "Ready" beside Approve read like a status.
             <Card className="flex items-center gap-3 p-2 pl-4 shadow-float" data-testid="status-line">
               <p className="min-w-0 flex-1 truncate text-sm">
@@ -256,6 +262,7 @@ function Review({ skillId }: { skillId: number }) {
           </div>
         </header>
 
+        {mock ? <MockPanel mock={mock} bag={bag} /> : <>
         {view === "Stress test" ? (
           <div className="flex min-h-12 items-center justify-between border-b border-line px-5 text-sm font-semibold">
             <h2>Stress test</h2>
@@ -278,6 +285,8 @@ function Review({ skillId }: { skillId: number }) {
           )}
           {view === "Stress test" && <StressPanel skill={s} sceneId={scene} noise={noise} setNoise={setNoise} />}
         </div>
+
+        </>}
 
         <footer className="flex min-h-14 items-center justify-between gap-2 border-t border-line pr-3 pl-5">
           <span className="flex items-center gap-2 text-sm text-muted" data-testid="review-status">
