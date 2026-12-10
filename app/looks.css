@@ -1,5 +1,5 @@
 /*
- * Trial looks for the design system. Nothing here applies until <html> has data-look, which only the
+ * Trial layouts for the design system. Nothing here applies until <html> has data-look, which only the
  * picker (components/LookPicker.tsx, turned on by ?looks) sets. Each look restates the tokens of
  * globals.css and adds a few rules for what tokens cannot say (density, pills, the sidebar).
  * When one is chosen, its values move into globals.css and the kit, and this file is deleted.
@@ -32,8 +32,7 @@ html[data-look] .hover\:bg-white:hover {
 html[data-look] aside.bg-white {
   background-color: var(--color-side);
 }
-html[data-look] aside nav a[aria-current="page"],
-html[data-look] header nav a[aria-current="page"] {
+html[data-look] aside nav a[aria-current="page"] {
   background-color: var(--color-nav);
   color: var(--color-nav-ink);
 }
@@ -47,11 +46,11 @@ html[data-look] .bg-primary.text-white:hover:not(:disabled) {
 html[data-look] .bg-ink.text-white {
   color: var(--color-on-ink);
 }
-html[data-look] .rounded-full.bg-primary-soft {
+html[data-look] span.rounded-full.bg-primary-soft {
   background-color: var(--color-ok-soft);
   color: var(--color-ok-ink);
 }
-html[data-look] .rounded-full.bg-primary-soft > .bg-primary {
+html[data-look] span.rounded-full.bg-primary-soft > .bg-primary {
   background-color: var(--color-ok);
 }
 html[data-look] h1 {
@@ -60,35 +59,30 @@ html[data-look] h1 {
   font-weight: var(--weight-title);
   letter-spacing: var(--track-title);
 }
+/* Review's panel keeps a small title whatever the pages do. */
+html[data-look] [data-testid="panel"] h1 {
+  font-size: 1.15rem;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
 /* Buttons: the kit's are the only centered inline-flex with the control radius. */
 html[data-look] .rounded-control.inline-flex.justify-center {
   border-radius: var(--radius-button);
 }
 
-/* 1. Tidy: today's look with the drift taken out. Ink is the action, green only means approved or passed. */
-html[data-look="tidy"] {
-  --color-ground: #f5f5f4;
-  --color-line: #e5e5e3;
-  --color-action: #111113;
-  --color-action-hover: #2a2a2e;
-  --color-nav: #ececea;
-  --color-nav-ink: #111113;
-  --track-title: -0.015em;
-  --radius-card: 12px;
-  --radius-control: 8px;
+/* Shared by the trial layouts. `B` below is the kit's button: the only centered inline-flex with the control radius. */
+html[data-look] [data-wide] {
+  justify-content: flex-start;
 }
 
-/* 2. Linear light: everything a size smaller, hairlines, a gray sidebar, one indigo. */
-html[data-look="linear"],
-html[data-look="linear-dark"] {
+/* 1. Workbench (Linear): everything a size smaller, full-width pages under a ruled header, short buttons. */
+html[data-look="workbench"] {
   font-size: 14px;
   --radius-card: 8px;
   --radius-control: 6px;
-  --size-title: 1.3rem;
-  --track-title: -0.012em;
+  --size-title: 1.15rem;
+  --track-title: -0.01em;
   --shadow-float: 0 4px 24px rgb(0 0 0 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.04);
-}
-html[data-look="linear"] {
   --color-ground: #fcfcfc;
   --color-side: #f5f5f5;
   --color-ink: #1b1b1f;
@@ -102,60 +96,30 @@ html[data-look="linear"] {
   --color-nav: #e8e8ea;
   --color-nav-ink: #1b1b1f;
 }
-html[data-look="linear"] aside nav a,
-html[data-look="linear-dark"] aside nav a {
+html[data-look="workbench"] main.max-w-5xl {
+  max-width: none;
+  padding: 0 0 2rem;
+  gap: 1.25rem;
+}
+html[data-look="workbench"] main.max-w-5xl > * {
+  margin-inline: 1.75rem;
+}
+html[data-look="workbench"] main.max-w-5xl > :first-child {
+  margin: 0;
+  padding: 0.7rem 1.75rem;
+  border-bottom: 1px solid var(--color-line);
+  align-items: center;
+  background: var(--color-panel);
+}
+html[data-look="workbench"] .rounded-control.inline-flex.justify-center.h-10 {
   height: 2.15rem;
-}
-html[data-look="linear"] aside nav a svg,
-html[data-look="linear-dark"] aside nav a svg {
-  width: 1.15rem;
-  height: 1.15rem;
+  padding-inline: 0.85rem;
 }
 
-/* The two dark looks share what dark needs. */
-html[data-look="linear-dark"],
-html[data-look="night"] {
-  color-scheme: dark;
-  --color-on-ink: #111;
-  --color-ok: #4cc38a;
-  --color-ok-soft: #12352a;
-  --color-ok-ink: #7be0b0;
-  --color-second: #f5a44a;
-  --color-second-soft: #3a2a12;
-  --color-second-ink: #f5c078;
-  --color-third: #6ea8e6;
-  --color-third-soft: #152a40;
-  --color-third-ink: #9cc6f2;
-  --color-fail: #f87171;
-  --color-fail-soft: #3a1717;
-  --shadow-float: 0 8px 30px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.06);
-}
-
-/* 3. Linear dark. */
-html[data-look="linear-dark"] {
-  --color-ground: #0f1011;
-  --color-panel: #17181a;
-  --color-side: #0f1011;
-  --color-studio: #1c1d1f;
-  --color-ink: #f7f8f8;
-  --color-muted: #8a8f98;
-  --color-line: #26282b;
-  --color-code: #0a0a0b;
-  --color-primary: #7c86e6;
-  --color-primary-soft: #23253a;
-  --color-primary-ink: #b4bbff;
-  --color-action: #e6e6e6;
-  --color-action-hover: #fff;
-  --color-on-action: #111;
-  --color-nav: #1e2023;
-  --color-nav-ink: #f7f8f8;
-}
-
-/* 4. Mono (v0): black on white, hairlines, no color but status. */
-html[data-look="mono"] {
+/* 2. Composer (v0): black on white, a top bar, and the teach box alone in the middle of the page. */
+html[data-look="composer"] {
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --color-ground: #fff;
-  --color-side: #fafafa;
   --color-ink: #000;
   --color-muted: #666;
   --color-line: #eaeaea;
@@ -170,9 +134,53 @@ html[data-look="mono"] {
   --track-title: -0.03em;
   --shadow-float: 0 4px 12px rgb(0 0 0 / 0.08);
 }
+html[data-look="composer"] main:has(textarea) {
+  max-width: 46rem;
+  padding-top: 5.5rem;
+  gap: 1.75rem;
+}
+html[data-look="composer"] main:has(textarea) > :first-child {
+  text-align: center;
+}
+html[data-look="composer"] main:has(textarea) h1 {
+  font-size: 2.6rem;
+  line-height: 1.1;
+}
+html[data-look="composer"] main:has(textarea) > .rounded-card {
+  border: 0;
+  padding: 0;
+  background: none;
+  flex-direction: column-reverse; /* the words first, the video under them */
+}
+html[data-look="composer"] main:has(textarea) .rounded-card:has(> textarea) {
+  border-radius: 18px;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.07);
+  background: var(--color-panel);
+}
+html[data-look="composer"] main:has(textarea) label.border-dashed {
+  height: 4rem;
+  flex-direction: row;
+  border-radius: 999px;
+  background: none;
+}
+html[data-look="composer"] main:has(textarea) label.border-dashed > .size-14 {
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+}
+html[data-look="composer"] main:has(textarea) label.border-dashed > .size-14 svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+html[data-look="composer"] main:has(textarea) label.border-dashed .text-base {
+  font-size: 0.875rem;
+}
+html[data-look="composer"] main:has(textarea) .size-8.bg-primary {
+  border-radius: 999px;
+}
 
-/* 5. Soft (Devin): white cards float on a warm gray with no outlines, every button is a pill. */
-html[data-look="soft"] {
+/* 3. Sessions (Devin): skills down the side like conversations, white cards floating on warm gray, every button a pill. */
+html[data-look="sessions"] {
   --color-ground: #f4f4f1;
   --color-side: #f4f4f1;
   --color-ink: #1a1a19;
@@ -183,6 +191,9 @@ html[data-look="soft"] {
   --color-primary-ink: #1554b8;
   --color-action: #1a1a19;
   --color-action-hover: #33332f;
+  --color-ok: #1f6feb;
+  --color-ok-soft: #e6f0fe;
+  --color-ok-ink: #1554b8;
   --color-nav: #fff;
   --color-nav-ink: #1a1a19;
   --radius-card: 20px;
@@ -193,16 +204,22 @@ html[data-look="soft"] {
   --track-title: -0.02em;
   --shadow-float: 0 12px 40px rgb(26 26 25 / 0.1), 0 1px 2px rgb(26 26 25 / 0.05);
 }
-html[data-look="soft"] .rounded-card.border {
+html[data-look="sessions"] .rounded-card.border {
   border-color: transparent;
   box-shadow: 0 1px 2px rgb(26 26 25 / 0.05), 0 6px 20px rgb(26 26 25 / 0.05);
 }
-html[data-look="soft"] aside {
+html[data-look="sessions"] aside {
   border-color: transparent;
 }
+html[data-look="sessions"] aside a:hover {
+  background-color: var(--color-panel);
+}
+html[data-look="sessions"] main.lg\:flex-row {
+  flex-direction: row-reverse; /* Review: the skill on the left, the scene on the right */
+}
 
-/* 6. Studio: the homepage's gray everywhere, large quiet titles, ink pills, one orange. */
-html[data-look="studio"] {
+/* 4. Gallery: the homepage's gray, an icon rail, very large titles and buttons, pictures do the talking. */
+html[data-look="gallery"] {
   --color-ground: #f0f0f0;
   --color-panel: #fafafa;
   --color-side: #f0f0f0;
@@ -214,106 +231,108 @@ html[data-look="studio"] {
   --color-primary-ink: #a83c11;
   --color-action: #141414;
   --color-action-hover: #333;
-  --color-nav: #e2e2df;
-  --color-nav-ink: #141414;
-  --radius-card: 14px;
+  --color-nav: #141414;
+  --color-nav-ink: #fff;
+  --radius-card: 22px;
   --radius-button: 999px;
   --weight-title: 500;
-  --size-title: 2.25rem;
-  --track-title: -0.03em;
+  --size-title: 3.25rem;
+  --track-title: -0.04em;
+}
+html[data-look="gallery"] aside {
+  border-color: transparent;
+}
+html[data-look="gallery"] main.max-w-5xl {
+  max-width: 76rem;
+  padding: 3.5rem 3rem;
+  gap: 2.5rem;
+}
+html[data-look="gallery"] main.max-w-5xl h1 {
+  line-height: 1;
+}
+html[data-look="gallery"] .rounded-control.inline-flex.justify-center.h-10 {
+  height: 3.25rem;
+  padding-inline: 1.75rem;
+  font-size: 1rem;
+}
+html[data-look="gallery"] main.lg\:flex-row {
+  padding: 0;
+  gap: 0;
+}
+html[data-look="gallery"] main.lg\:flex-row > * {
+  border-radius: 0;
+  border-width: 0 0 0 1px;
 }
 
-/* 7. Blueprint (Standard Bots, Intrinsic): square corners, small mono capitals for labels, one blue. */
-html[data-look="blueprint"] {
+/* 5. Console (Standard Bots, Intrinsic): square, ruled, small mono capitals, wide block buttons with an arrow. */
+html[data-look="console"] {
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --color-ground: #f8f6f0;
-  --color-side: #f8f6f0;
   --color-ink: #16161a;
   --color-muted: #5d5c57;
-  --color-line: #d6d2c6;
+  --color-line: #cfcabd;
   --color-primary: #1f3fff;
   --color-primary-soft: #e6eaff;
   --color-primary-ink: #1630c9;
   --color-action: #1f3fff;
   --color-action-hover: #1630c9;
-  --color-nav: #16161a;
-  --color-nav-ink: #fff;
-  --radius-card: 2px;
-  --radius-control: 2px;
+  --radius-card: 0px;
+  --radius-control: 0px;
   --weight-title: 500;
-  --size-title: 1.9rem;
-  --track-title: -0.025em;
+  --size-title: 2.5rem;
+  --track-title: -0.03em;
   --shadow-float: 4px 4px 0 rgb(22 22 26 / 0.12);
 }
-html[data-look="blueprint"] h2.text-sm,
-html[data-look="blueprint"] h3.text-xs,
-html[data-look="blueprint"] aside nav a,
-html[data-look="blueprint"] [role="tab"],
-html[data-look="blueprint"] .rounded-control.inline-flex.justify-center {
+html[data-look="console"] main.max-w-5xl {
+  max-width: none;
+  padding: 2.5rem 3rem;
+}
+html[data-look="console"] h2.text-sm,
+html[data-look="console"] h3.text-xs,
+html[data-look="console"] dt,
+html[data-look="console"] [data-testid="rows"] > div:first-child,
+html[data-look="console"] [data-shell] > header nav a,
+html[data-look="console"] [role="tab"],
+html[data-look="console"] .rounded-control.inline-flex.justify-center {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-html[data-look="blueprint"] .rounded-full:not(.size-1\.5) {
-  border-radius: 2px;
+html[data-look="console"] .rounded-full:not(.size-1\.5),
+html[data-look="console"] .rounded-md,
+html[data-look="console"] .rounded-xl {
+  border-radius: 0;
 }
-
-/* 8. Paper (Claude): warm paper, serif titles, a clay accent. */
-html[data-look="paper"] {
-  --color-ground: #f5f1e8;
-  --color-panel: #fffdf8;
-  --color-side: #efeadf;
-  --color-studio: #ece8df;
-  --color-ink: #1f1e1d;
-  --color-muted: #6b665c;
-  --color-line: #e2dbcb;
-  --color-primary: #c2613f;
-  --color-primary-soft: #f6e4dc;
-  --color-primary-ink: #96452a;
-  --color-action: #1f1e1d;
-  --color-action-hover: #3a3836;
-  --color-nav: #e3dccd;
-  --color-nav-ink: #1f1e1d;
-  --radius-card: 14px;
-  --radius-control: 9px;
-  --font-title: var(--font-newsreader), Georgia, serif;
-  --weight-title: 500;
-  --size-title: 2.1rem;
-  --track-title: -0.01em;
+html[data-look="console"] main.max-w-5xl .rounded-control.inline-flex.justify-center.h-10 {
+  height: 3rem;
+  min-width: 13rem;
+  padding-inline: 1.1rem;
+  justify-content: space-between;
 }
-html[data-look="paper"] h2.text-xl,
-html[data-look="paper"] h2.text-base {
-  font-family: var(--font-title);
-  font-weight: 500;
-  font-size: 1.35rem;
+html[data-look="console"] main.max-w-5xl .rounded-control.inline-flex.justify-center.h-10::after,
+html[data-look="console"] [data-shell] > header .rounded-control.inline-flex.justify-center::after {
+  content: "\2197";
+  font-size: 1rem;
 }
-
-/* 9. Night (Foxglove): deep navy with one violet. */
-html[data-look="night"] {
-  --color-ground: #0c0e1d;
-  --color-panel: #14182c;
-  --color-side: #0c0e1d;
-  --color-studio: #1a1e36;
-  --color-ink: #f2f3fa;
-  --color-muted: #8f95b5;
-  --color-line: #262b47;
-  --color-code: #080a16;
-  --color-primary: #8b7cf6;
-  --color-primary-soft: #26234a;
-  --color-primary-ink: #c0b6ff;
-  --color-action: #7c6cf2;
-  --color-action-hover: #9385ff;
-  --color-nav: #1c2140;
-  --color-nav-ink: #f2f3fa;
-  --radius-card: 12px;
-  --radius-control: 8px;
-  --track-title: -0.015em;
+html[data-look="console"] [data-shell] > header {
+  height: 4rem;
+  padding-inline: 3rem;
 }
-
-/* The logo is drawn in ink, so the dark looks turn it over. */
-html[data-look="linear-dark"] img[src^="/brand/"],
-html[data-look="night"] img[src^="/brand/"] {
-  filter: invert(1) hue-rotate(180deg);
+html[data-look="console"] [data-shell] > header .rounded-control.inline-flex.justify-center {
+  height: 100%;
+  margin-right: -3rem;
+  padding-inline: 1.5rem;
+  gap: 1.5rem;
+}
+html[data-look="console"] [data-shell] > header .rounded-control.inline-flex.justify-center > svg {
+  display: none;
+}
+html[data-look="console"] [data-shell] > header nav a[aria-current="page"] {
+  border-color: var(--color-primary);
+}
+/* A video with square corners is drawn through another path in Chromium, which leaves a white box under it in headless captures. */
+html[data-look="console"] video {
+  border-radius: 1px;
 }

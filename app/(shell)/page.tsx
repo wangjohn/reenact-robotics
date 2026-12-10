@@ -4,12 +4,15 @@ import { Play } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { BenchView } from "@/components/BenchView";
+import { useLook } from "@/components/LookPicker";
+import { SkillCard } from "@/components/SkillCard";
 import { SkillStatus } from "@/components/SkillCard";
 import { Button, ButtonLink, Card, Note, Page, PageHeader } from "@/components/ui";
 import { api, type Skill } from "@/lib/api";
 import { isExample, statusLine, title } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
+import ShowPage from "./teach/page";
 
 const STEPS = [
   ["You show", "A short video of the task and a sentence about what matters."],
@@ -20,6 +23,19 @@ const STEPS = [
 /** Home: the robot, and the last skill you taught it. Before the first skill, how to teach one. */
 export default function HomePage() {
   const skills = useLoad(api.skills, []);
+  const look = useLook();
+  // The Composer layout: Home is the teach box itself, with what has been taught under it.
+  if (look === "composer") {
+    return (
+      <>
+        <ShowPage />
+        <section className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-6 pb-16">
+          <h2 className="text-sm font-semibold">Skills</h2>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4">{skills.data?.map((skill) => <SkillCard key={skill.id} skill={skill} />)}</div>
+        </section>
+      </>
+    );
+  }
   if (skills.error) {
     return (
       <Page>
