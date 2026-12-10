@@ -1,6 +1,7 @@
 """Teaching sessions: what the teacher can do while Claude works, and how a session ends when something goes wrong.
 Claude's replies are scripted, so every tool and route runs for real."""
 
+import io
 import json
 import time
 from datetime import UTC, datetime, timedelta
@@ -11,6 +12,7 @@ import httpx
 import numpy as np
 import pytest
 from conftest import Block, Reply, Tokens
+from PIL import Image
 from test_frames import make_video
 
 from reenact import db, spend
@@ -125,45 +127,57 @@ def test_stop_ends_a_session_that_is_waiting_on_a_question(client, claude):
 def test_a_tool_that_cannot_run_tells_claude_why(client, claude):
     """Nothing here crashes the session: each problem goes back to Claude as an error it can act on."""
     seen = claude(
-        use("sample_frames", "look_at_frame", "read_document", "look_at_scene", "write_skill", "run_simulation", "fly",
+        use("sample_frames", "look_at_frame", "look_at_scene", "write_skill", "run_simulation", "fly",
             look_at_frame={"time_s": 1}, write_skill=SKILL),
         say("I need a video."),
     )
     session = client.post("/api/sessions", data={"prompt": "Do it."}).json()
     state = wait_until(client, session["id"])
     results = seen[1]["content"]
-    assert all(r["is_error"] for r in results) and len(results) == 7
+    assert all(r["is_error"] for r in results) and len(results) == 6
     assert [r["content"][0]["text"].split(".")[0] for r in results] == [
-        "No video was provided", "No video was provided", "No written protocol was uploaded", "There is no scene yet",
+        "No video was provided", "No video was provided", "There is no scene yet",
         "There is no scene yet", "There is no skill yet", 'Unknown tool "fly"']
-    assert [e["status"] for e in state["log"] if e["kind"] == "tool"] == ["failed"] * 7
+    assert [e["status"] for e in state["log"] if e["kind"] == "tool"] == ["failed"] * 6
 
 
-def test_claude_reads_the_video_the_protocol_and_a_chosen_scene(client, claude, tmp_path):
-    seen = claude(use("read_document", "look_at_scene", "look_at_frame", look_at_frame={"time_s": 3}),
+def test_claude_reads_the_video_what_was_attached_and_a_chosen_scene(client, claude, tmp_path):
+    seen = claude(use("look_at_scene", "look_at_frame", look_at_frame={"time_s": 3}),
                   use("look_at_frame", look_at_frame={"time_s": 1, "end_s": 3, "count": 3}),
                   Reply(content=[Block(type="thinking", thinking="Gray, then white."), Block(type="text", text="Nothing to do.")], stop_reason="end_turn"))
     make_video(tmp_path / "demo.MP4")
+    photo = io.BytesIO()
+    Image.new("RGB", (3000, 1500), "white").save(photo, "PNG")
     with open(tmp_path / "demo.MP4", "rb") as video:
-        session = client.post("/api/sessions", data={"prompt": "Stack them.", "scene_id": scene_id(client)},
-                              files={"video": video, "protocol": ("protocol.txt", b"Stack A on B.")}).json()
+        session = client.post("/api/sessions", data={"prompt": "Stack them.", "scene_id": scene_id(client)}, files=[
+            ("video", video), ("attachments", ("steps.txt", b"Stack A on B.", "text/plain")), ("attachments", ("bench.png", photo.getvalue(), "image/png"))]).json()
     assert session["has_video"] and session["has_protocol"] and session["video_name"] == "demo.MP4"
     state = wait_until(client, session["id"])
-    assert "Call look_at_scene" in seen[0]["content"] and "written protocol" in seen[0]["content"]
-    protocol, scene, frame = (r["content"] for r in seen[1]["content"])
-    assert protocol[0]["text"] == "Stack A on B." and "block_a" in scene[0]["text"] and frame[1]["type"] == "image"
+    # The notes and the picture arrive with the prompt, the picture no bigger than Claude reads at full detail.
+    words, label, picture = seen[0]["content"]
+    assert "Call look_at_scene" in words["text"] and "Stack them.\n\nNotes they attached:\nsteps.txt:\nStack A on B." in words["text"]
+    assert label["text"] == "Pictures they attached:" and picture["type"] == "image"
+    assert Image.open(db.DATA_DIR / "sessions" / str(session["id"]) / "attached-1.jpg").size == (1568, 784)
+    scene, frame = (r["content"] for r in seen[1]["content"])
+    assert "block_a" in scene[0]["text"] and frame[1]["type"] == "image"
     closer = seen[2]["content"][0]["content"]  # a time range comes back as one labeled grid
     assert closer[0]["text"].startswith("3 moments from 1.0 s to 3.0 s, each with its time") and closer[1]["type"] == "image"
-    assert [e["kind"] for e in state["log"]] == ["tool", "tool", "tool", "tool", "thinking", "note", "done"]
+    assert [e["kind"] for e in state["log"]] == ["tool", "tool", "tool", "thinking", "note", "done"]
 
     # The picture Claude looked at and the video are served; nothing else in the folder is.
-    image = state["log"][2]["image"]
+    image = state["log"][1]["image"]
     assert client.get(f"/api/sessions/{session['id']}/images/{image}").headers["content-type"] == "image/jpeg"
     assert client.get(f"/api/sessions/{session['id']}/video").status_code == 200
     for name in ("usage.jsonl", "video.mp4", "missing.jpg", "..%2F..%2Freenact.db"):
         assert client.get(f"/api/sessions/{session['id']}/images/{name}").status_code == 404, name
     transcript = str(loop.db.SessionLocal().get(loop.db.Session, session["id"]).transcript)
     assert "'file': 'sent-" in transcript and "base64" not in transcript  # each picture is kept as a file
+
+
+def test_an_attachment_that_is_neither_a_picture_nor_text_is_turned_down(client):
+    for file in (("clip.pdf", b"%PDF\0", "application/pdf"), ("photo.heic", b"not a picture", "image/heic")):
+        reply = client.post("/api/sessions", data={"prompt": "Do it."}, files={"attachments": file})
+        assert reply.status_code == 400 and file[0] in reply.json()["detail"]
 
 
 def test_a_session_with_no_video_has_none_to_serve(client, claude):

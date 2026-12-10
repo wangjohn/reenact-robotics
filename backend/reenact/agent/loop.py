@@ -23,6 +23,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import anthropic
+from PIL import Image
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import or_, select, update
 
@@ -49,7 +50,6 @@ running: set[int] = set()  # the sessions with a thread in this process
 TOOL_LABELS = {
     "sample_frames": "Picking keyframes from the video",
     "look_at_frame": "Looking closely at the video",
-    "read_document": "Reading the protocol",
     "measure_table": "Measuring where things are",
     "build_scene": "Building the scene",
     "look_at_scene": "Looking at the scene",
@@ -273,11 +273,6 @@ class AgentSession:
         return [_text(f"The frame at t = {t:.1f} s with your points marked. Check each one sits where its thing touches the table:"),
                 _image(marked), _text(found)], f"{len(found)} things", {"image": self.save_image(marked)}
 
-    def tool_read_document(self, args: dict) -> ToolResult:
-        if not self.protocol:
-            raise ToolError("No written protocol was uploaded.")
-        return [_text(self.protocol)], f"{len(self.protocol)} characters", {}
-
     def tool_build_scene(self, args: dict) -> ToolResult:
         try:
             scene = SceneSpec.model_validate({"things": args.get("things")})
@@ -364,12 +359,13 @@ class AgentSession:
 
     # --- the loop ----------------------------------------------------------------
 
-    def kickoff(self) -> str:
+    def kickoff(self) -> str | list[dict]:
+        """The first message: what the teacher asked for, with the notes and pictures they attached."""
         parts = [
             "The teacher chose an existing scene. Call look_at_scene to see it." if self.scene_id else "There is no scene yet. Build one from the video.",
             f"The teacher gave a video: {self.video_name}." if self.video else "The teacher gave no video.",
-            "They also uploaded a written protocol." if self.protocol else "There is no written protocol.",
             f"What they asked for:\n{self.prompt}" if self.prompt else "",
+            f"Notes they attached:\n{self.protocol}" if self.protocol else "",
         ]
         if self.skill_id and self.correction:
             with db.SessionLocal() as s:
@@ -380,7 +376,11 @@ class AgentSession:
                     f"Its goals:\n{json.dumps(skill.goals, indent=2)}",
                     f"The teacher reviewed it and wants this changed:\n{self.correction}",
                 ]
-        return "\n\n".join(p for p in parts if p)
+        text = "\n\n".join(p for p in parts if p)
+        pictures = sorted(self.dir.glob("attached-*.jpg"))
+        if not pictures:
+            return text
+        return [_text(text), _text("Pictures they attached:"), *(_image(Image.open(p)) for p in pictures)]
 
     def run(self) -> None:
         try:

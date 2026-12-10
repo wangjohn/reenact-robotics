@@ -120,7 +120,6 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
-    {"name": "read_document", "description": "Returns the text of the written protocol the teacher uploaded, if there is one.", "input_schema": _NO_INPUT},
     {
         "name": "build_scene",
         "description": "Builds the simulated scene from a list of things and shows it to the teacher. Returns pictures of it from the front and from above, with the video before the task and whether the two match. Call it again to replace the scene. See the system prompt for the format of a thing.",
