@@ -48,6 +48,7 @@ class Base(DeclarativeBase):
 # The organization the current request (or teaching thread) is working for. Every scene, skill, run and
 # session belongs to one organization, and nothing is shared between them. None only when AUTH_DISABLED=1.
 current_org: ContextVar[str | None] = ContextVar("current_org", default=None)
+current_user: ContextVar[str | None] = ContextVar("current_user", default=None)  # the signed-in member's user id
 
 
 def _org() -> Mapped[str | None]:
@@ -83,6 +84,8 @@ class Skill(Base):
     scene_id: Mapped[int | None] = mapped_column(ForeignKey("scenes.id"), nullable=True)  # the scene it was written for
     evidence: Mapped[dict] = mapped_column(JSON, default=dict)
     approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    approved_by: Mapped[str | None] = mapped_column(String(64), nullable=True)  # the user id of who approved it
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     session_id: Mapped[int | None] = mapped_column(ForeignKey("sessions.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 

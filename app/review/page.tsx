@@ -9,7 +9,8 @@ import { CheckLine } from "@/components/ProgressRail";
 import { EvidencePanel, LogPanel, RecoveryCard, RunsPanel, SkillPanel, StressPanel } from "@/components/ReviewPanels";
 import { BackCard, Button, Card, Input, Logo, Menu, Note, StatusPill, Tabs } from "@/components/ui";
 import { api } from "@/lib/api";
-import { isExample, lastLearnedPath, moveNote, statusLine, title, type Move } from "@/lib/describe";
+import { authClient } from "@/lib/auth-client";
+import { approvalLine, isExample, lastLearnedPath, moveNote, statusLine, title, type Move } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
 
@@ -39,6 +40,8 @@ function Review() {
   const [cinematic, setCinematic] = useState(false);
   const [noise, setNoise] = useState(0.5);
   const [correction, setCorrection] = useState("");
+  const [justApproved, setJustApproved] = useState(false); // offers a run on a new layout, once
+  const members = authClient.useActiveOrganization().data?.members;
   const { busy, error, act } = useAction();
 
   const scene = sceneId ?? skill.data?.scene_id ?? null; // the scene the skill was written for, until shuffled
@@ -73,7 +76,20 @@ function Review() {
       setSimId(null);
       setSceneId(next.id);
     });
-  const approve = () => act(async () => skill.set(await api.approve(s.id)));
+  const approve = () =>
+    act(async () => {
+      skill.set(await api.approve(s.id));
+      setJustApproved(true);
+    });
+  // The payoff of approving: the same skill on a table it has not seen.
+  const tryNewLayout = () =>
+    act(async () => {
+      const next = await api.shuffleScene(scene ?? s.scene_id);
+      setSceneId(next.id);
+      setSimId((await api.startSimulation({ skill_id: s.id, scene_id: next.id, policy_noise: noise })).id);
+      setJustApproved(false);
+    });
+  const approval = approvalLine(s, members?.find((member) => member.userId === s.approved_by)?.user.name);
   const requestChange = () =>
     act(async () => {
       const form = new FormData();
@@ -113,7 +129,7 @@ function Review() {
         <div className="absolute top-4 left-4 max-w-[calc(100%-2rem)]">
           <BackCard title={title(s.name)} detail={`Version ${s.version}`} example={isExample(s)}>
             {s.approved ? (
-              <StatusPill tone="approved">Approved</StatusPill>
+              <StatusPill tone="approved">{approval}</StatusPill>
             ) : (
               <Button variant="primary" size="sm" disabled={running || busy} onClick={() => void approve()}>
                 Approve
@@ -137,6 +153,19 @@ function Review() {
 
         <div className="absolute inset-x-4 bottom-4 flex flex-col gap-2">
           {(error || player.error) && <Note className="shadow-float">{error ?? player.error}</Note>}
+          {justApproved && (
+            <Card className="flex flex-wrap items-center gap-3 border-primary p-2 pl-4 shadow-float" data-testid="approved-card">
+              <p className="min-w-0 flex-1 basis-60 text-sm">
+                <span className="font-semibold">Approved.</span> <span className="text-muted">See it work on a layout it has not seen.</span>
+              </p>
+              <Button size="sm" onClick={() => setJustApproved(false)}>
+                Not now
+              </Button>
+              <Button variant="primary" size="sm" disabled={running || busy} onClick={() => void tryNewLayout()}>
+                Try a new layout
+              </Button>
+            </Card>
+          )}
           {simId !== null && <RecoveryCard events={player.events} />}
           {simId !== null && (
             // Only once there is a run: before that there is nothing to report, and "Ready" beside Approve read like a status.
@@ -217,7 +246,7 @@ function Review() {
         <footer className="flex min-h-14 items-center justify-between gap-2 border-t border-line pr-3 pl-5">
           <span className="flex items-center gap-2 text-sm text-muted" data-testid="review-status">
             <span className={`size-1.5 rounded-full ${s.approved ? "bg-primary" : "bg-second"}`} />
-            {s.approved ? "Approved" : "Needs review"}
+            {s.approved ? approval : "Needs review"}
           </span>
           <Button variant="ghost" size="sm" onClick={download}>
             <Download className="size-4" />

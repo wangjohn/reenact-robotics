@@ -9,6 +9,7 @@ import threading
 import zlib
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 import numpy as np
 from sqlalchemy import func, select, update
@@ -158,6 +159,11 @@ def save_skill(skill: SkillInput, scene_id: int, *, evidence: dict | None = None
         return row
 
 
+def utc_iso(when: datetime | None) -> str | None:
+    """A saved time as text that says it is UTC. SQLite hands times back without their zone."""
+    return when and (when if when.tzinfo else when.replace(tzinfo=UTC)).isoformat()
+
+
 def skill_input(row: db.Skill) -> SkillInput:
     return SkillInput.model_validate(
         {"name": row.name, "description": row.description, "intent": row.intent, "program": row.program, "goals": row.goals}
@@ -168,14 +174,16 @@ def skill_json(row: db.Skill) -> dict:
     return {
         "id": row.id, "root_id": row.root_id, "name": row.name, "version": row.version, "description": row.description,
         "intent": row.intent, "program": row.program, "goals": row.goals, "scene_id": row.scene_id, "evidence": row.evidence,
-        "approved": row.approved, "session_id": row.session_id, "created_at": row.created_at.isoformat(),
+        "approved": row.approved, "approved_by": row.approved_by,
+        "approved_at": utc_iso(row.approved_at), "session_id": row.session_id, "created_at": row.created_at.isoformat(),
     }
 
 
 def skill_zip(s, row: db.Skill) -> bytes:
     """The skill's folder, zipped: SKILL.md, the program, the checks, its scene and how it was taught."""
     scene = s.get(db.Scene, row.scene_id) if row.scene_id else None
-    return export_zip(export_files(skill_input(row), row.evidence, scene.spec if scene else None, row.version))
+    return export_zip(export_files(skill_input(row), row.evidence, scene.spec if scene else None, row.version,
+                                   approval=(row.approved_by, utc_iso(row.approved_at)) if row.approved else None))
 
 
 def latest_skills() -> list[db.Skill]:

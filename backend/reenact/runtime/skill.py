@@ -196,8 +196,10 @@ FORMAT_GUIDE = (Path(__file__).parent / "skill_format.md").read_text()
 FILES_HEADING = "## Files in this folder"
 
 
-def export_files(skill: SkillInput, evidence: dict | None = None, scene: dict | None = None, version: int | None = None) -> dict[str, str]:
-    """The skill as an Agent Skills folder, keyed by path. It holds everything needed to run it again."""
+def export_files(skill: SkillInput, evidence: dict | None = None, scene: dict | None = None, version: int | None = None,
+                 approval: tuple[str | None, str | None] | None = None) -> dict[str, str]:
+    """The skill as an Agent Skills folder, keyed by path. It holds everything needed to run it again.
+    `approval` is who approved this version (a user id) and when, for a version a person has approved."""
     files = {
         "program.json": json.dumps(skill.program.to_json(), indent=2) + "\n",
         "checks.json": json.dumps([g.dump() for g in skill.goals], indent=2) + "\n",
@@ -215,8 +217,11 @@ def export_files(skill: SkillInput, evidence: dict | None = None, scene: dict | 
         guide.append("- `evidence/evidence.json`: how it was taught: the video, the prompt, the keyframes looked at and the test verdict.")
     guide.append("- `references/FORMAT.md`: how to read and edit `program.json` and `checks.json`.")
     more = 'compatibility: Runs on Reenact (reenactrobotics.com) with one arm and a top-down two-finger gripper.\n'
-    if version is not None:
-        more += f'metadata:\n  reenact-version: "{version}"\n'
+    metadata = {"reenact-version": version}
+    if approval is not None:
+        metadata |= {"reenact-approved": "true", "reenact-approved-by": approval[0], "reenact-approved-at": approval[1]}
+    if lines := [f'  {key}: "{value}"\n' for key, value in metadata.items() if value is not None]:
+        more += "metadata:\n" + "".join(lines)
     body = f"{skill.intent.strip()}\n\n{FILES_HEADING}\n" + "\n".join(guide)
     files["SKILL.md"] = skill_markdown(skill.name, skill.description, body, more)
     return {f"{skill.name}/{path}": files[path] for path in sorted(files, key=lambda p: (p != "SKILL.md", p))}
