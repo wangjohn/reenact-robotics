@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { WelcomeScene } from "@/components/WelcomeScene";
 import { TALL, WIDE, type View } from "@/components/welcomeViews";
+import { LegalLinks } from "@/components/Legal";
 import { ButtonLink, Logo } from "@/components/ui";
 import clip from "./clip.json"; // written by backend/scripts/bake_welcome_clip.py
 import sketch from "./sketch.json"; // written by backend/scripts/bake_welcome_still.py, with the stills in public/welcome
@@ -54,7 +55,10 @@ export default function WelcomePage() {
         </div>
 
         <footer className="portrait:mt-auto landscape:mt-12 flex items-center justify-between text-sm text-muted">
-          <span>© 2026 Reenact Robotics</span>
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            © 2026 Reenact Robotics
+            <LegalLinks />
+          </span>
           <span className="font-mono text-xs opacity-0 transition-opacity duration-500 max-sm:hidden [[data-scene=live]_&]:opacity-100">
             Skill running in simulation. Drag to look around.
           </span>

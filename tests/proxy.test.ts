@@ -18,7 +18,7 @@ beforeEach(() => {
 test("a visitor who is not signed in is sent to sign in, and brought back afterwards", async () => {
   expect((await visit("/review?skill=3")).headers.get("location")).toBe("https://reenactrobotics.com/sign-in?next=%2Freview%3Fskill%3D3");
   expect((await visit("/welcome")).headers.get("location")).toBe("https://reenactrobotics.com/sign-in?next=%2Fwelcome"); // only "/" shows the homepage
-  for (const open of ["/sign-in", "/accept-invitation/inv_1"]) expect((await visit(open)).headers.get("location")).toBeNull();
+  for (const open of ["/sign-in", "/privacy", "/terms", "/accept-invitation/inv_1"]) expect((await visit(open)).headers.get("location")).toBeNull();
   expect((await visit("/review", { cookie })).headers.get("location")).toBeNull();
 });
 
