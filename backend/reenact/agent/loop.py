@@ -18,6 +18,7 @@ import logging
 import os
 import threading
 import time
+import traceback
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -27,7 +28,7 @@ from PIL import Image
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import or_, select, update
 
-from .. import db, service, spend
+from .. import db, monitor, service, spend
 from ..runtime.executor import RecoverRequest, policy_recover
 from ..runtime.skill import RECOVERIES, RECOVERY_LABELS, Recovery, SkillInput, skill_markdown
 from ..sim.driver import REFERENCE
@@ -409,6 +410,7 @@ class AgentSession:
     def _fail(self, message: str) -> None:
         self.log("error", message)
         self._update(status="error")
+        monitor.alert(f"Teaching session {self.id} failed", f"{message}\n\nOrganization {db.current_org.get()}.\n\n{traceback.format_exc()[-6000:]}")
 
     def _loop(self) -> None:
         api = client()

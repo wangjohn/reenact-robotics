@@ -104,6 +104,14 @@ Run these on the server in `~/reenact/deploy`.
 - Spending: `docker compose exec backend uv run --no-dev --no-sync python -m reenact.spend` lists what each
   organization spent on Claude this month. Add `ORGANIZATION_ID DOLLARS` to give one its own monthly limit.
   `ORG_BUDGET_USD` and `SITE_BUDGET_USD` in the settings file change the usual limit and the limit for everyone.
+- Knowing when something breaks: set `ALERT_EMAIL` in the settings file (it needs `RESEND_API_KEY`). The backend
+  then emails that address when a request ends in a server error or a teaching session fails (at most one
+  email every ten minutes), and once a day, at 15:00 UTC, a summary of the last 24 hours: new accounts,
+  teaching sessions, runs, server errors, spending and free disk.
+  `docker compose exec backend uv run --no-dev --no-sync python -m reenact.monitor` prints the summary; add
+  `send` to email it now. Server errors are kept in the `errors` table.
+- Is the site up: the `Uptime` workflow asks the site every hour from GitHub. When it gets no answer it opens
+  an issue assigned to the repository's owner, whom GitHub then emails, and closes it when the site is back.
 - Back up the database: `docker compose exec -T db pg_dump -U reenact reenact > ~/backup.sql`. Keep files
   of your own outside `~/reenact`: a deploy deletes anything there that is not in the repository.
 - Roll back: revert the commit on `main`. The deploy runs again.
