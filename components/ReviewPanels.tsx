@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, LifeBuoy, Loader2, Play, RotateCcw, Square, X } from "lucide-react";
-import { useState } from "react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, LifeBuoy, Loader2, Play, RotateCcw, Square, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { StepRows } from "@/components/StepRows";
 import { Prose, sections } from "@/components/Prose";
 import { Button, Card, CodeBlock, Disclosure, Note, Row, Section, Tag } from "@/components/ui";
@@ -9,46 +9,194 @@ import { api, type Goal, type RunEvent, type Simulation, type Skill, type Stress
 import { brokenBy, describeEvent, describeGoal, goalDetail, recoveryStory, words } from "@/lib/describe";
 import { useAction } from "@/lib/hooks";
 
-/** The side panels of the Review screen. Each one shows a different view of the same skill. */
+/**
+ * The side panel of the Review screen: the four things a reviewer checks before approving, one line each.
+ * One line is open at a time and says its answer in a sentence. A long list (steps, goals, runs, the log)
+ * opens from a line under it and takes the panel until you go back.
+ */
 
-export function SkillPanel({ skill, runningPath, within, lastGoals }: { skill: Skill; runningPath: string | null; within?: string[]; lastGoals?: Goal[] }) {
+export const DETAILS = ["Steps", "What Reenact understood", "Goals", "Runs", "Log", "Stress test"] as const;
+export type Detail = (typeof DETAILS)[number];
+
+type Props = {
+  skill: Skill;
+  /** Every saved run, newest first. */
+  runs: Simulation[];
+  /** The run on the stage, if there is one: its id, its events so far, whether it is still going. */
+  current: number | null;
+  events: RunEvent[];
+  running: boolean;
+  runningPath: string | null;
+  within?: string[];
+  /** The goals as the run on the stage left them. */
+  lastGoals?: Goal[];
+  sceneId: number | null;
+  noise: number;
+  setNoise: (n: number) => void;
+  detail: Detail | null;
+  setDetail: (detail: Detail | null) => void;
+  onReplay: (id: number) => void;
+  onRerun: (id: number) => void;
+  /** Approves the skill. Left out when there is nothing to approve. */
+  onApprove?: () => void;
+  busy: boolean;
+};
+
+const passed = (run: Simulation) => run.status === "completed" && !!run.result && run.result.score.met === run.result.score.total;
+const percent = (n: number, total: number) => `${Math.round((100 * n) / total)}%`;
+
+export function ReviewChecklist(props: Props) {
+  const { skill, detail, setDetail } = props;
   const [code, setCode] = useState(false);
-  return (
-    <div className="flex flex-col gap-6">
-      <Section
-        label="Steps"
-        action={
-          <Button variant="ghost" size="sm" className="-mr-3" aria-pressed={code} onClick={() => setCode(!code)}>
-            {code ? "Show the steps" : "Show the code"}
+  const [stats, setStats] = useState<StressResult | null>(null);
+  const e = skill.evidence;
+  const steps = skill.program.steps.length;
+  const checks = (["start", "end"] as const).flatMap((moment) => (e.video_checks?.[moment] ? [{ moment, ...e.video_checks[moment] }] : []));
+  const matches = checks.length ? checks.every((check) => check.matches) : undefined;
+  const latest = props.runs.find((run) => run.skill_id === skill.id && run.status !== "running");
+  const score = latest?.result?.score;
+  const missed = (latest?.result?.goals ?? []).filter((goal) => goal.met === false);
+  const broken = brokenBy(skill);
+  const goals = props.lastGoals ?? latest?.result?.goals ?? skill.goals;
+
+  if (detail)
+    return (
+      <div className="flex flex-1 flex-col lg:overflow-hidden" data-testid="detail">
+        <div className="flex min-h-12 items-center gap-1 border-y border-line pr-3 pl-3 text-sm font-semibold">
+          <Button variant="ghost" size="icon-sm" aria-label="Back to the checklist" onClick={() => setDetail(null)}>
+            <ChevronLeft className="size-4" />
           </Button>
-        }
-      >
-        {code ? <CodeBlock>{JSON.stringify(skill.program, null, 2)}</CodeBlock> : <StepRows program={skill.program} runningPath={runningPath} within={within} />}
-      </Section>
-      <Section label="Goals">
-        <ul data-testid="goals">
-          {(lastGoals ?? skill.goals).map((goal, i) => (
-            <li key={i}>
-              <Row
-                lead={<Mark state={goal.met} />}
-                detail={
-                  <>
-                    {goalDetail(goal)}
-                    {goal.out_of_order?.length ? <span className="block text-fail">Done too soon, before the {goal.out_of_order.map((name) => words(name)).join(" and the ")}</span> : null}
-                  </>
-                }
-              >
-                {describeGoal(goal)}
-              </Row>
-            </li>
-          ))}
-        </ul>
-        <p className="text-sm text-muted">Checked in the simulator when a run ends, and after every place to decide whether to retry.</p>
-      </Section>
-      <Section label="If retries run out">
-        <p className="text-sm text-muted">Reenact may only pick it up again and retry, put it back where it was and skip it, or stop and call a person.</p>
-      </Section>
+          <h2 className="flex-1">{detail}</h2>
+          {detail === "Steps" && (
+            <Button variant="ghost" size="sm" aria-pressed={code} onClick={() => setCode(!code)}>
+              {code ? "Show the steps" : "Show the code"}
+            </Button>
+          )}
+        </div>
+        <div className="flex flex-1 flex-col gap-4 p-5 lg:overflow-y-auto">
+          {detail === "Steps" && (
+            <>
+              {code ? <CodeBlock>{JSON.stringify(skill.program, null, 2)}</CodeBlock> : <StepRows program={skill.program} runningPath={props.runningPath} within={props.within} />}
+              <p className="text-sm text-muted">If retries run out, Reenact may only pick it up again and retry, put it back where it was and skip it, or stop and call a person.</p>
+            </>
+          )}
+          {detail === "What Reenact understood" && <Understood skill={skill} />}
+          {detail === "Goals" && (
+            <>
+              <ul data-testid="goals">
+                {goals.map((goal, i) => (
+                  <li key={i}>
+                    <Row
+                      lead={<Mark state={goal.met} />}
+                      detail={
+                        <>
+                          {goalDetail(goal)}
+                          {goal.out_of_order?.length ? <span className="block text-fail">Done too soon, before the {goal.out_of_order.map((name) => words(name)).join(" and the ")}</span> : null}
+                        </>
+                      }
+                    >
+                      {describeGoal(goal)}
+                    </Row>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm text-muted">Checked in the simulator when a run ends, and after every place to decide whether to retry.</p>
+            </>
+          )}
+          {detail === "Runs" && <RunsPanel runs={props.runs} current={props.current} onReplay={props.onReplay} onRerun={props.onRerun} />}
+          {detail === "Log" && <LogPanel events={props.events} />}
+          {detail === "Stress test" && <StressPanel skill={skill} sceneId={props.sceneId} noise={props.noise} setNoise={props.setNoise} stats={stats} setStats={setStats} />}
+        </div>
+      </div>
+    );
+
+  return (
+    <div className="flex flex-1 flex-col lg:overflow-hidden">
+      <div className="flex-1 px-5 pb-5 lg:overflow-y-auto" data-testid="checklist">
+        <div className="border-t border-line">
+          <Line lead={<Mark state={e.verdict ? true : undefined} />} label="Understood the task">
+            <p className="text-sm text-muted">
+              {[e.prompt ? `From ${e.video ? "your video and " : ""}“${e.prompt}”` : e.video ? "From your video." : "A person wrote this version.", e.keyframes?.length && `Reenact looked at ${e.keyframes.length} frames of the video.`, e.taught_by]
+                .filter(Boolean)
+                .join(" ")}
+            </p>
+            <More onClick={() => setDetail("Steps")}>See the {steps} steps</More>
+            {(skill.intent || e.verdict) && <More onClick={() => setDetail("What Reenact understood")}>What Reenact understood</More>}
+          </Line>
+          <Line lead={<Mark state={matches} />} label="Matches your video" answer={matches === undefined ? "Not checked" : matches ? undefined : "Differs"} fail={matches === false}>
+            {checks.length === 0 && <p className="text-sm text-muted">There is no video to check against.</p>}
+            {matches && <p className="text-sm text-muted">It starts where your video starts and ends where it ends.</p>}
+            {matches === false &&
+              checks.map((check) => (
+                <div key={check.moment} className="text-sm text-muted">
+                  <p className={check.matches ? "" : "text-fail"}>{CHECKS[check.moment][check.matches ? 0 : 1]}.</p>
+                  {!check.matches && check.differences && <Prose>{check.differences}</Prose>}
+                </div>
+              ))}
+          </Line>
+          <Line
+            lead={props.running ? <Loader2 className="size-4 animate-spin text-second" /> : <Mark state={skill.retest ? false : latest ? passed(latest) : undefined} />}
+            label="Passes in the simulator"
+            answer={props.running ? "Running" : score ? `${score.met} of ${score.total} goals` : "Not run"}
+            fail={!props.running && (skill.retest || (!!latest && !passed(latest)))}
+          >
+            {skill.retest && (
+              <p className="text-sm text-fail">
+                {broken ? `Reenact ran this again after the arm's driver changed, and it did not pass: ${broken}` : "No run has met every goal since the arm's driver last changed. Run it to see that it still works."}
+              </p>
+            )}
+            {latest ? (
+              <p className="text-sm text-muted">
+                Run {latest.id}, {new Date(latest.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.{" "}
+                {missed.length ? `Missed: ${missed.slice(0, 2).map(describeGoal).join("; ")}${missed.length > 2 ? `, and ${missed.length - 2} more` : ""}.` : passed(latest) ? "Every goal was met." : (latest.result?.reason ?? "It stopped early.")}
+              </p>
+            ) : (
+              <p className="text-sm text-muted">No saved runs yet. Press Run to start one.</p>
+            )}
+            {latest && <More onClick={() => props.onReplay(latest.id)}>Replay this run</More>}
+            {props.current !== null && <More onClick={() => setDetail("Log")}>See what happened in run {props.current}</More>}
+            <More onClick={() => setDetail("Goals")}>See the {goals.length} goals</More>
+            {props.runs.length > 0 && <More onClick={() => setDetail("Runs")}>See all {props.runs.length} runs</More>}
+          </Line>
+          <Line lead={<Mark state={stats ? stats.with_checks.perfect_runs === stats.runs : undefined} />} label="Holds up when placing is less exact" answer={stats ? `${percent(stats.with_checks.met, stats.with_checks.total)} of goals` : "Not tested"}>
+            <p className="text-sm text-muted">Runs the skill 10 times with checks and 10 times without, with its learned steps made less exact.</p>
+            <More onClick={() => setDetail("Stress test")}>Open the stress test</More>
+          </Line>
+        </div>
+      </div>
+      {props.onApprove && (
+        <div className="border-t border-line p-3">
+          <Button variant="primary" className="w-full" disabled={props.running || props.busy} onClick={props.onApprove}>
+            Approve
+          </Button>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** One line of the checklist: a mark, what was checked, and its answer. Opening one closes the others. */
+function Line({ lead, label, answer, fail, children }: { lead: ReactNode; label: string; answer?: string; fail?: boolean; children: ReactNode }) {
+  return (
+    <details name="review-checklist" className="group border-b border-line last:border-b-0">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+        <span className="flex size-5 shrink-0 items-center">{lead}</span>
+        <span className="min-w-0 flex-1 font-medium">{label}</span>
+        {answer && <span className={`shrink-0 ${fail ? "text-fail" : "text-muted"}`}>{answer}</span>}
+        <ChevronDown className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="flex flex-col gap-1 pb-3">{children}</div>
+    </details>
+  );
+}
+
+/** A line that leads to a full list, which takes the panel until you go back. */
+function More({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return (
+    <button type="button" className="-mx-2 flex h-9 w-[calc(100%+1rem)] items-center justify-between rounded-control px-2 text-left text-sm text-muted hover:bg-ground hover:text-ink" onClick={onClick}>
+      {children}
+      <ChevronRight className="size-4" />
+    </button>
   );
 }
 
@@ -83,68 +231,14 @@ const CHECKS = {
   end: ["The run changed what the video changed", "The run did not change what the video changed"],
 } as const;
 
-/** Where the skill came from, in the order a reviewer asks: what was it shown, does it match, what does Reenact say, what did it understand. */
-export function EvidencePanel({ skill }: { skill: Skill }) {
-  const e = skill.evidence;
-  const [all, setAll] = useState(false);
-  const checks = (["start", "end"] as const).flatMap((moment) => (e.video_checks?.[moment] ? [{ moment, ...e.video_checks[moment] }] : []));
-  const frames = e.keyframes?.length;
-  const source = [e.video ? "A video" : "", e.prompt ? "this instruction" : ""].filter(Boolean).join(" and ");
-  const verdict = (e.verdict ?? "").split(/\n\s*\n/);
+/** What Reenact said when it finished, then what it understood of the task, part by part. */
+function Understood({ skill }: { skill: Skill }) {
   const understood = sections(skill.intent ?? "");
   return (
     <div className="flex flex-col gap-6">
-      <Section label="Taught from">
-        {e.prompt && <p className="text-sm">“{e.prompt}”</p>}
-        <p className="text-sm text-muted">{[source && `${source}.`, frames && `Reenact looked at ${frames} frames of the video.`, e.taught_by].filter(Boolean).join(" ") || "No video."}</p>
-      </Section>
-      {checks.length > 0 && (
-        <Section label="Checked against the video">
-          <ul>
-            {checks.map((check) => (
-              <li key={check.moment}>
-                <Row
-                  lead={check.matches ? <Check className="size-4 text-primary" aria-label="Pass" /> : <X className="size-4 text-fail" aria-label="Fail" />}
-                  detail={
-                    !check.matches &&
-                    check.differences && (
-                      <details>
-                        <summary className="cursor-pointer underline-offset-2 hover:underline">What differs</summary>
-                        <div className="pt-1">
-                          <Prose>{check.differences}</Prose>
-                        </div>
-                      </details>
-                    )
-                  }
-                >
-                  {CHECKS[check.moment][check.matches ? 0 : 1]}
-                </Row>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-      <Section
-        label="Reenact's summary"
-        action={
-          verdict.length > 1 && (
-            <Button variant="ghost" size="sm" className="-mr-3" aria-pressed={all} onClick={() => setAll(!all)}>
-              {all ? "Show less" : "Show all"}
-            </Button>
-          )
-        }
-      >
-        {skill.retest && (
-          <p className="text-sm text-fail">
-            {brokenBy(skill)
-              ? `Reenact ran this again after the arm's driver changed, and it did not pass: ${brokenBy(skill)}`
-              : "No run has met every goal since the arm's driver last changed. Run it to see that it still works."}
-          </p>
-        )}
-        {e.verdict ? <Prose>{all ? e.verdict : verdict[0]}</Prose> : <p className="text-sm text-muted">None. A person wrote this version.</p>}
-      </Section>
+      <Section label="Reenact's summary">{skill.evidence.verdict ? <Prose>{skill.evidence.verdict}</Prose> : <p className="text-sm text-muted">None. A person wrote this version.</p>}</Section>
       {understood.length > 0 && (
-        <Section label="What Reenact understood">
+        <Section label="The task">
           {understood.length === 1 ? (
             <Prose>{understood[0].body}</Prose>
           ) : (
@@ -162,22 +256,28 @@ export function EvidencePanel({ skill }: { skill: Skill }) {
   );
 }
 
-export function LogPanel({ events }: { events: RunEvent[] }) {
+/** What happened in the run on the stage, one line per event. */
+function LogPanel({ events }: { events: RunEvent[] }) {
   const lines = events.map(describeEvent).filter((line): line is string => line !== null);
   if (lines.length === 0) return <p className="text-sm text-muted">Press Run, or replay a saved run, to see events here.</p>;
   return (
-    <ol className="flex flex-col gap-1 font-mono text-xs">
-      {lines.map((line, i) => (
-        <li key={i} className={line.startsWith("Failed") || line.startsWith("Stopped") ? "text-fail" : ""}>
-          {line}
-        </li>
-      ))}
+    <ol data-testid="log">
+      {lines.map((line, i) => {
+        const bad = line.startsWith("Failed") || line.startsWith("Stopped");
+        return (
+          <li key={i}>
+            <Row lead={bad ? <X className="size-4 text-fail" /> : i + 1} className={bad ? "text-fail" : ""}>
+              {line}
+            </Row>
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
 /** Every saved run of the skill, newest first, as one line each: did it pass, and what happened. */
-export function RunsPanel({ runs, current, onReplay, onRerun }: { runs: Simulation[]; current: number | null; onReplay: (id: number) => void; onRerun: (id: number) => void }) {
+function RunsPanel({ runs, current, onReplay, onRerun }: { runs: Simulation[]; current: number | null; onReplay: (id: number) => void; onRerun: (id: number) => void }) {
   if (runs.length === 0) return <p className="text-sm text-muted">No saved runs yet. Press Run to start one.</p>;
   return (
     <ul className="flex flex-col">
@@ -215,11 +315,10 @@ export function RunsPanel({ runs, current, onReplay, onRerun }: { runs: Simulati
   );
 }
 
-export function StressPanel(props: { skill: Skill; sceneId: number | null; noise: number; setNoise: (n: number) => void }) {
-  const [stats, setStats] = useState<StressResult | null>(null);
+function StressPanel(props: { skill: Skill; sceneId: number | null; noise: number; setNoise: (n: number) => void; stats: StressResult | null; setStats: (stats: StressResult) => void }) {
+  const { stats, setStats } = props;
   const { busy, error, act } = useAction();
   const runMany = () => act(async () => setStats(await api.stress({ skill_id: props.skill.id, scene_id: props.sceneId ?? undefined, policy_noise: props.noise })));
-  const percent = (n: number, total: number) => `${Math.round((100 * n) / total)}%`;
   return (
     <div className="flex flex-col gap-4 text-sm">
       <p>Some steps are done by a learned model, which is less exact. Here a script stands in for that model. This test runs the skill 10 times with checks and 10 times without.</p>
