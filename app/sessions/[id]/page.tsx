@@ -2,7 +2,7 @@
 
 import { ArrowUp, X } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { CheckLine, ProgressRail } from "@/components/ProgressRail";
@@ -17,18 +17,26 @@ import { progress, type Compare, type Line } from "@/lib/progress";
 export default function WorkingPage() {
   return (
     <Suspense>
-      <Working />
+      <ById />
     </Suspense>
   );
+}
+
+/**
+ * /sessions/6. The key gives each session its own state, so one session's log can never show on another.
+ * An id that is not a number loads session 0, which does not exist, so the page says "No such session".
+ */
+function ById() {
+  const { id } = useParams<{ id: string }>();
+  return <Working key={id} sessionId={Number(id) || 0} />;
 }
 
 /**
  * Screen 2, the progress page: the scene Reenact is building on the left, its work in stages on the right.
  * Laid out like Review, so finishing feels like the panel changing rather than a new page.
  */
-function Working() {
+function Working({ sessionId }: { sessionId: number }) {
   const params = useSearchParams();
-  const sessionId = Number(params.get("session")) || null;
   const [loaded, setSession] = useState<TeachingSession | null>(null);
   // ?play=1 plays a finished session back from the start, as if it were happening now.
   const playback = usePlayback(loaded, params.get("play") === "1");
@@ -41,7 +49,6 @@ function Working() {
   const stage = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (!sessionId) return;
     let canceled = false;
     const poll = async () => {
       while (!canceled) {
@@ -78,16 +85,20 @@ function Working() {
     if (replay || compare || seen) stage.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [replay, compare, seen]);
 
-  // Someone who switched tabs sees that Reenact is waiting for them, or is done.
+  // Someone who switched tabs sees that Reenact is waiting for them, or is done. Leaving the page puts the title back.
+  const headline = view?.headline;
   useEffect(() => {
-    if (view) document.title = `${view.headline} · Reenact`;
-  }, [view?.headline]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!headline) return;
+    const before = document.title;
+    document.title = `${headline} · Reenact`;
+    return () => void (document.title = before);
+  }, [headline]);
 
-  if (!sessionId || !session || !view) {
+  if (!session || !view) {
     return (
       <main className="mx-auto flex max-w-xl flex-col gap-4 px-6 py-10">
         <Logo />
-        {error ? <Note>{error}</Note> : <p className="text-sm text-muted">{sessionId ? "Loading…" : "Nothing in progress."}</p>}
+        {error ? <Note>{error}</Note> : <p className="text-sm text-muted">Loading…</p>}
         <p className="text-sm text-muted">
           <Link className="underline" href="/teach">Teach a skill</Link> to start.
         </p>

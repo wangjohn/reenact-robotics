@@ -1,7 +1,7 @@
 /** The plain words shown for program steps and run events. */
 import { expect, test } from "vitest";
 import type { RunEvent, Skill } from "@/lib/api";
-import { describeEvent, describeGoal, describeStep, isExample, goalDetail, lastLearnedPath, moveNote, recoveryStory, skillGroups, statusLine, stepDetail, title } from "@/lib/describe";
+import { approvalLine, describeEvent, describeGoal, describeStep, isExample, goalDetail, lastLearnedPath, moveNote, recoveryStory, skillGroups, statusLine, stepDetail, title } from "@/lib/describe";
 
 const event = (type: RunEvent["type"], more: Partial<RunEvent> = {}): RunEvent => ({ type, frame: 0, ...more });
 
@@ -157,4 +157,11 @@ test("the Skills page groups skills by where they stand, and an approved example
   expect(ids(groups.review)).toEqual([5, 3]);
   expect(ids(groups.approved)).toEqual([4, 2]);
   expect(ids(groups.examples)).toEqual([1]);
+});
+
+test("an approval says who gave it and when, as far as it is known", () => {
+  const at = "2026-12-10T18:00:00+00:00";
+  expect(approvalLine({ approved_at: at }, "Dana")).toBe("Approved by Dana, Dec 10");
+  expect(approvalLine({ approved_at: at })).toBe("Approved, Dec 10"); // the approver has left the organization
+  expect(approvalLine({ approved_at: null })).toBe("Approved"); // approved before this was kept
 });

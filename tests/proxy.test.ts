@@ -16,10 +16,19 @@ beforeEach(() => {
 });
 
 test("a visitor who is not signed in is sent to sign in, and brought back afterwards", async () => {
-  expect((await visit("/review?skill=3")).headers.get("location")).toBe("https://reenactrobotics.com/sign-in?next=%2Freview%3Fskill%3D3");
+  expect((await visit("/skills/3")).headers.get("location")).toBe("https://reenactrobotics.com/sign-in?next=%2Fskills%2F3");
   expect((await visit("/welcome")).headers.get("location")).toBe("https://reenactrobotics.com/sign-in?next=%2Fwelcome"); // only "/" shows the homepage
-  for (const open of ["/sign-in", "/accept-invitation/inv_1"]) expect((await visit(open)).headers.get("location")).toBeNull();
-  expect((await visit("/review", { cookie })).headers.get("location")).toBeNull();
+  for (const open of ["/sign-in", "/privacy", "/terms", "/accept-invitation/inv_1"]) expect((await visit(open)).headers.get("location")).toBeNull();
+  expect((await visit("/skills/3", { cookie })).headers.get("location")).toBeNull();
+});
+
+test("links from before skills and sessions had their own addresses still work", async () => {
+  const to = async (path: string) => (await visit(path, { cookie })).headers.get("location");
+  expect(await to("/review?skill=8")).toBe("https://reenactrobotics.com/skills/8");
+  expect(await to("/working?session=6&play=1")).toBe("https://reenactrobotics.com/sessions/6?play=1");
+  expect(await to("/review")).toBe("https://reenactrobotics.com/skills");
+  expect(await to("/review?skill=../settings")).toBe("https://reenactrobotics.com/skills"); // only a number is put in the address
+  expect((await visit("/working?session=6")).headers.get("location")).toBe("https://reenactrobotics.com/sessions/6"); // signed out too: the new address then asks for sign-in
 });
 
 test("the front page is the public homepage for a visitor and the app's Home once signed in", async () => {

@@ -282,6 +282,27 @@ def test_a_drawing_is_checked_against_where_its_strokes_should_be():
     assert again.ink == world.ink and goal_met(SMILEY.goals[0], again)
 
 
+def test_a_drawing_skill_needs_something_that_writes():
+    scene = SceneSpec(things=[t.model_copy(update={"marks": False}) for t in SMILEY_SCENE.things])
+    assert '"marks": true' in validate_skill(SMILEY, scene)[0]  # caught when the skill is saved, with the fix
+    result = run_skill(SMILEY, World(scene), verification=True)
+    assert result.status == "stopped" and 'pencil does not write: draw needs a held thing that has "marks": true' in result.reason
+    with pytest.raises(DriverError, match="The gripper is empty"):
+        Driver(World(scene)).draw("paper", [])
+    eraser = SMILEY_SCENE.model_copy(update={"things": [*SMILEY_SCENE.things, Thing(name="eraser", size=(0.04, 0.02, 0.02), pos=(-0.3, 0.3))]})
+    wrong = _with_program(SMILEY, {"steps": [{"op": "pick", "object": "eraser"}, SMILEY.program.steps[1].model_dump(by_alias=True)]})
+    assert '"eraser" does not write' in validate_skill(wrong, eraser)[0]  # the scene has a pencil, but that is not what is held
+
+
+def test_a_pen_that_runs_out_of_ink_stops_the_run_and_says_so():
+    world = World(SMILEY_SCENE)
+    driver = Driver(world)
+    driver.pick("pencil")
+    lines = [[world.point("paper", (x, i * 0.012 - 0.09)) for x in (-0.08, 0.08)] for i in range(8)]  # 1.3 m of line
+    with pytest.raises(DriverError, match="ran out of ink: it holds about 1 m"):
+        driver.draw("paper", lines)
+
+
 def test_a_thing_that_must_stay_out_counts_against_the_run_when_it_goes_in():
     skill = PINK_BLUE.model_copy(deep=True)
     skill.program.steps[1].steps[0].if_ = "item.color != pink"  # the second pass takes every other color

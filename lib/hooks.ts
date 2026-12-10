@@ -4,22 +4,26 @@ import { useCallback, useEffect, useState } from "react";
 import type { TeachingSession } from "./api";
 import { asOf, playbackLength, sessionTime } from "./playback";
 
-/** Loads something from the backend. `reload` fetches it again. */
+/**
+ * Loads something from the backend. `reload` fetches it again.
+ * When `deps` change (another skill's id, say), `data` is null until the new answer arrives: never what was loaded for the old ones.
+ */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): { data: T | null; error: string | null; reload: () => void; set: (value: T) => void } {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const key = JSON.stringify(deps); // what the data is for
+  const [loaded, setLoaded] = useState<{ key: string; data: T | null; error: string | null }>({ key, data: null, error: null });
   const [version, setVersion] = useState(0);
   useEffect(() => {
     let canceled = false;
     load().then(
-      (value) => !canceled && (setData(value), setError(null)),
-      (e: Error) => !canceled && setError(e.message),
+      (data) => !canceled && setLoaded({ key, data, error: null }),
+      (e: Error) => !canceled && setLoaded((was) => ({ key, data: was.key === key ? was.data : null, error: e.message })),
     );
     return () => void (canceled = true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, version]);
+  }, [key, version]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  return { data, error, reload, set: setData };
+  const current = loaded.key === key ? loaded : { data: null, error: null };
+  return { data: current.data, error: current.error, reload, set: (data) => setLoaded({ key, data, error: null }) };
 }
 
 /** Runs a button's work one at a time: `busy` while it runs, `error` if it throws. */

@@ -13,7 +13,6 @@ const STAGES = [
 const TOOLS: Record<string, { stage: number; now: string; done: string }> = {
   sample_frames: { stage: 0, now: "Picking frames from your video", done: "Picked frames" },
   look_at_frame: { stage: 0, now: "Looking closely at the video", done: "Looked closely at the video" },
-  read_document: { stage: 0, now: "Reading your protocol", done: "Read your protocol" },
   measure_table: { stage: 1, now: "Measuring where things are on the table", done: "Measured the table" },
   build_scene: { stage: 1, now: "Building the scene", done: "Built the scene" },
   look_at_scene: { stage: 1, now: "Looking at the scene", done: "Looked at the scene" },

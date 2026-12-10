@@ -1,5 +1,5 @@
-# `make dev` runs the app. `make check` runs the checks CI runs. Both need uv and Node 26.
-.PHONY: dev check check-backend check-frontend migration
+# `make dev` runs the app. `make check` runs the checks CI runs, and `make smoke` the browser test. All need uv and Node 26.
+.PHONY: dev check check-backend check-frontend smoke migration
 
 # Installs whatever is missing, then starts the backend (port 8000) and the frontend
 # (http://localhost:3000) together. Ctrl-C stops both.
@@ -35,6 +35,12 @@ check-backend:
 
 check-frontend:
 	npm run lint && npm run typecheck && npm test && npm run build
+
+# Clicks through the real app in a browser (tests/smoke), on its own ports and an empty data folder.
+# The first time, fetch the browser: npx playwright install chromium
+smoke:
+	cd backend && uv sync --quiet && ./scripts/fetch_models.sh
+	npx playwright test
 
 # After changing a table in backend/reenact/db.py: make migration m="what changed"
 # Writes a file in backend/reenact/migrations/versions. Read it, then commit it. The backend applies it on start.

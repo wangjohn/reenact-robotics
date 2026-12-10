@@ -145,14 +145,15 @@ class World:
 
     # --- ink ----------------------------------------------------------------------
 
-    def mark(self, xy) -> None:
-        """Leave ink at a point, unless the last mark is right there. Marks run out after the last dot."""
+    def mark(self, xy) -> bool:
+        """Leave ink at a point, unless the last mark is right there. False once the ink has run out: no dots are left."""
         if self.ink and math.dist(self.ink[-1], xy) < 0.002:
-            return
+            return True
         if self._ink_dot(len(self.ink)) is None:
-            return
+            return False
         self.ink.append((round(float(xy[0]), 4), round(float(xy[1]), 4)))
         self._show_ink()
+        return True
 
     def _ink_dot(self, i: int) -> int | None:
         body = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, f"ink/{i}")

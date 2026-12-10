@@ -159,6 +159,12 @@ export function describeEvent(e: RunEvent): string | null {
 /** An example ships with the app (written by hand, or a recorded session); every other skill was taught here. */
 export const isExample = (skill: Skill) => skill.session_id === null || !!skill.evidence.recorded;
 
+/** "Approved by Dana, Dec 10": who approved a skill and when, as far as it is known. `name` is the approver's, looked up from their id. */
+export function approvalLine(skill: Pick<Skill, "approved_at">, name?: string): string {
+  const day = skill.approved_at && new Date(skill.approved_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return ["Approved", name && ` by ${name}`, day && `, ${day}`].filter(Boolean).join("");
+}
+
 /** The Skills page in groups, newest first: everything approved, yours still to review, and examples nobody has approved. */
 export function skillGroups(skills: Skill[]) {
   const newest = [...skills].reverse();

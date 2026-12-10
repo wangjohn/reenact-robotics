@@ -3,18 +3,21 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import random
 import shutil
 import threading
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from functools import lru_cache
 
 import jwt
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
+from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -31,14 +34,15 @@ def _signing_keys(url: str) -> jwt.PyJWKClient:
     return jwt.PyJWKClient(url)  # fetches the sign-in service's public keys and keeps them
 
 
-def require_member(request: Request) -> str | None:
-    """Everything belongs to an organization, so every call needs a signed-in member of one. Returns its id.
+def require_member(request: Request) -> tuple[str | None, str | None]:
+    """Everything belongs to an organization, so every call needs a signed-in member of one.
+    Returns the organization's id and the member's user id.
 
     The Next.js app adds the token (see proxy.ts). AUTH_JWKS_URL says where the sign-in service's public keys
     are. AUTH_DISABLED=1 turns the check off, for tests and for running the backend alone on your own machine.
     """
     if os.environ.get("AUTH_DISABLED") == "1" or request.url.path == "/api/health":
-        return None
+        return None, None
     url = os.environ.get("AUTH_JWKS_URL", "http://127.0.0.1:3000/api/auth/jwks")
     token = request.headers.get("authorization", "").removeprefix("Bearer ")
     try:
@@ -48,7 +52,7 @@ def require_member(request: Request) -> str | None:
         raise HTTPException(401, "Sign in to do this.") from error
     if not claims.get("org"):
         raise HTTPException(403, "Choose an organization first.")
-    return claims["org"]
+    return claims["org"], claims["sub"]
 
 
 async def as_organization(request: Request) -> None:
@@ -56,7 +60,9 @@ async def as_organization(request: Request) -> None:
 
     This part is async so the setting reaches the route: a value set inside a worker thread would be lost.
     """
-    db.current_org.set(await run_in_threadpool(require_member, request))
+    org, user = await run_in_threadpool(require_member, request)
+    db.current_org.set(org)
+    db.current_user.set(user)
     if request.url.path != "/api/health":
         await run_in_threadpool(service.ensure_examples)
 
@@ -214,8 +220,9 @@ def download_skill(skill_id: int) -> Response:
 def approve_skill(skill_id: int) -> dict:
     with db.SessionLocal() as s:
         row = service.get(s, db.Skill, skill_id, "skill")
-        row.approved = True
-        s.commit()
+        if not row.approved:  # approving again keeps the first approval
+            row.approved, row.approved_by, row.approved_at = True, db.current_user.get(), datetime.now(UTC)
+            s.commit()
         return service.skill_json(row)
 
 
@@ -335,26 +342,54 @@ def own_session(session_id: int) -> None:
 mine = [Depends(own_session)]
 
 
+MAX_ATTACHED = 10  # files on one session
+MAX_NOTES = 100_000  # bytes in one text file; Claude reads all of it on every turn
+
+
+def _attached(files: list[UploadFile]) -> tuple[list[str], list[Image.Image]]:
+    """What the teacher attached, as written notes and pictures. A picture is turned upright (phones store a
+    rotation tag instead) and made small enough to send to Claude."""
+    if len(files) > MAX_ATTACHED:
+        raise HTTPException(400, f"Attach at most {MAX_ATTACHED} files.")
+    notes, pictures = [], []
+    for file in files:
+        data = file.file.read()
+        if (file.content_type or "").startswith("image/"):
+            try:
+                picture = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+            except (OSError, ValueError, Image.DecompressionBombError) as error:
+                raise HTTPException(400, f"Could not read {file.filename}. Attach a JPEG or PNG picture.") from error
+            picture.thumbnail((1568, 1568))
+            pictures.append(picture)
+        elif b"\0" in data or len(data) > MAX_NOTES:
+            raise HTTPException(400, f"Could not read {file.filename}. Attach a picture or a short text file.")
+        else:
+            notes.append(f"{file.filename}:\n{data.decode('utf-8', 'replace').strip()}")
+    return notes, pictures
+
+
 @app.post("/api/sessions")
 def create_session(
     prompt: str = Form(""),
     scene_id: int | None = Form(None),
     skill_id: int | None = Form(None),
     correction: str | None = Form(None),
-    protocol: UploadFile | None = File(None),
+    attachments: list[UploadFile] = File([]),
     video: UploadFile | None = File(None),
     example_video: str | None = Form(None),
 ) -> dict:
     """Start teaching. Without a scene, Claude builds one from the video. With skill_id and
-    correction, reopen an existing skill for a change. example_video names one of the app's videos to use."""
+    correction, reopen an existing skill for a change. example_video names one of the app's videos to use.
+    attachments are pictures and written notes, which Claude gets with the prompt."""
     spend.check()
     example = example_video and examples.video_path(example_video)
     if example_video and not example:
         raise HTTPException(404, "No such example video.")
+    notes, pictures = _attached(attachments)
+    carried = []  # pictures attached to the session a change starts from
     with db.SessionLocal() as s:
         row = db.Session(prompt=prompt, correction=correction, scene_id=scene_id, base_skill_id=skill_id,
-                         worker=agent.WORKER, heartbeat_at=db._now(),
-                         protocol=protocol.file.read().decode("utf-8", "replace") if protocol else None)
+                         worker=agent.WORKER, heartbeat_at=db._now(), protocol="\n\n".join(notes) or None)
         if scene_id:
             service.get(s, db.Scene, scene_id, "scene")
         if skill_id:  # carry the earlier session's video forward so Claude can look again
@@ -364,19 +399,22 @@ def create_session(
             if earlier and earlier.org == db.current_org.get():
                 row.video_path, row.video_name, row.protocol = earlier.video_path, earlier.video_name, row.protocol or earlier.protocol
                 row.prompt = row.prompt or earlier.prompt
+                carried = sorted((db.DATA_DIR / "sessions" / str(earlier.id)).glob("attached-*.jpg"))
         s.add(row)
         s.commit()
+        folder = db.DATA_DIR / "sessions" / str(row.id)
+        folder.mkdir(parents=True, exist_ok=True)
+        for n, picture in enumerate(pictures, 1):
+            picture.save(folder / f"attached-{n}.jpg", "JPEG", quality=85)
+        for path in [] if pictures else carried:
+            shutil.copy(path, folder)
         if video and video.filename:
-            folder = db.DATA_DIR / "sessions" / str(row.id)
-            folder.mkdir(parents=True, exist_ok=True)
             path = folder / ("video" + os.path.splitext(video.filename)[1].lower()[:8])
             with path.open("wb") as out:
                 shutil.copyfileobj(video.file, out)
             row.video_path, row.video_name = str(path), video.filename
             s.commit()
         elif example:
-            folder = db.DATA_DIR / "sessions" / str(row.id)
-            folder.mkdir(parents=True, exist_ok=True)
             row.video_path, row.video_name = str(shutil.copy(example, folder / "video.mp4")), example.name
             s.commit()
         agent.start_session(row.id)

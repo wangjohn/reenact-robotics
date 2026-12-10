@@ -83,10 +83,10 @@ test("a join link keeps a right code in a cookie and opens Create account; a wro
   const { GET } = await import("@/app/join/[code]/route");
   const visit = (code: string) => GET(new NextRequest(`https://reenactrobotics.com/join/${code}`), { params: Promise.resolve({ code }) });
   const right = await visit("Review-2026");
-  expect(right.headers.get("location")).toBe("https://reenactrobotics.com/sign-in?join=1");
+  expect(right.headers.get("location")).toBe("/sign-in?join=1"); // relative: behind the proxy the request's own address is local
   expect(right.cookies.get("reenact_access")).toMatchObject({ value: "Review-2026", httpOnly: true, secure: true, sameSite: "lax" });
   const wrong = await visit("guess");
-  expect(wrong.headers.get("location")).toBe("https://reenactrobotics.com/sign-in");
+  expect(wrong.headers.get("location")).toBe("/sign-in");
   expect(wrong.cookies.get("reenact_access")).toBeUndefined();
 });
 

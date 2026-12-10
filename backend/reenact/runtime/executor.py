@@ -405,7 +405,10 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
         return thing is not None and (not spot or spot in thing.spots)
 
     def walk(steps, item, looping: bool, params=()) -> None:
+        held = None  # the thing the step before picked up, when the program names it
         for s in steps:
+            if s.op != "draw":
+                held = scene.thing(s.object) if s.op == "pick" else None
             if s.op in ("pick", "push"):
                 if s.object == "item" and not looping:
                     problems.append(f'{s.op} "item" needs a for_each or an each')
@@ -417,6 +420,10 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
                 problems.append('place: "table" needs an offset, the point on the table')
             elif s.op == "draw" and s.on not in params and (scene.thing(s.on) is None or scene.thing(s.on).shape != "sheet"):
                 problems.append(f'draw: "{s.on}" is not a sheet in the scene')
+            elif s.op == "draw" and not any(t.marks for t in scene.things):
+                problems.append('draw: nothing in the scene writes. Build the scene again with "marks": true on the pen or pencil')
+            elif s.op == "draw" and held is not None and not held.marks:
+                problems.append(f'draw: "{held.name}" does not write. Pick up a thing that has "marks": true in the scene')
             elif s.op == "move" and s.to is not None:
                 if s.to.partition(".")[0] == "item" and not looping:
                     problems.append('move to "item" needs a for_each or an each')
