@@ -31,7 +31,8 @@ jobs:
         env:
           OUTCOME: ${{ steps.ask.outcome }}
         run: |
-          open=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          # Only an issue this workflow opened counts: in a public repository anyone can open one with the same title.
+          open=$(gh issue list --state open --search "\"$TITLE\" in:title author:app/github-actions" --json number --jq '.[0].number // empty')
           now=$(date -u '+%b %d %H:%M UTC')
           if [ "$OUTCOME" = failure ]; then
             if [ -n "$open" ]; then
