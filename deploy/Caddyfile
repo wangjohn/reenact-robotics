@@ -8,7 +8,9 @@
 	}
 	encode zstd gzip
 	# Browsers: always use HTTPS here, trust the stated file types, and let no other site show these pages in a frame.
+	# defer: set on the way out, so a value the app sends is replaced instead of sent twice.
 	header {
+		defer
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		X-Frame-Options SAMEORIGIN
