@@ -12,7 +12,8 @@ coordinates, so the runtime finds them when a run starts and the skill survives 
 `for_each` runs the steps once for every thing in a group, with `item` standing for the current one. Omit it to
 run the steps once.
 
-- `{"op": "pick", "object": "<thing>" or "item"}` picks a movable thing up from above.
+- `{"op": "pick", "object": "<thing>" or "item"}` picks a movable thing up from above. Where the things beside it
+  leave the fingers no room, the arm first sets one of them down on a clear part of the table.
 - `{"op": "place", "on": "<thing>" or "<thing>.<spot>" or "table", "offset"?: [x, y], "yaw"?: degrees, "stand"?: true, "learned"?: true}`
   sets down what is held, on top of whatever is already there, so placing on the same thing twice stacks. For a bin
   or cup it is dropped in. `offset` is in the target's own frame; for `"table"` it is a point of the table. `yaw`

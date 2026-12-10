@@ -85,7 +85,8 @@ def no_room(scene: SceneSpec) -> str:
     if not tight:
         return ""
     return (f" The fingers have no room to pick up, where they lie now: {', '.join(tight)}. If the video shows more room around them, "
-            "build the scene again with them further apart. If they really lie this close, pick up the things beside them first.")
+            "build the scene again with them further apart. If they really lie this close, the arm will first set what is beside them down "
+            "out of the way, which the video does not show.")
 
 
 class ToolError(Exception):
