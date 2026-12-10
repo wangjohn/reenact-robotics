@@ -1,0 +1,46 @@
+name: Uptime
+# Every hour, ask the live site whether it is up. When it is not, open an issue assigned to the repository's
+# owner, so GitHub emails them. When it is back, close the issue. The backend's own emails (reenact/monitor.py)
+# cannot say that the whole server is away; this can.
+permissions:
+  issues: write
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    if: vars.DEPLOY_HOST != '' # only where there is a server
+    runs-on: ubuntu-latest
+    env:
+      SITE: https://reenactrobotics.com
+      TITLE: The site is down
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Ask the homepage and the backend
+        id: ask
+        continue-on-error: true
+        run: |
+          for path in / /api/health; do
+            curl -fsS --retry 3 --retry-delay 20 --retry-all-errors --max-time 30 -o /dev/null "$SITE$path"
+          done
+      - name: Open or close the issue
+        env:
+          OUTCOME: ${{ steps.ask.outcome }}
+        run: |
+          open=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          now=$(date -u '+%b %d %H:%M UTC')
+          if [ "$OUTCOME" = failure ]; then
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --body "Still no answer at $now."
+            else
+              gh issue create --title "$TITLE" --assignee "$GITHUB_REPOSITORY_OWNER" \
+                --body "$SITE did not answer at $now. On the server: \`docker compose -f ~/reenact/deploy/compose.yaml ps\` and \`logs backend\`. This closes by itself when the site answers again."
+            fi
+            exit 1
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "Answering again at $now."
+          fi

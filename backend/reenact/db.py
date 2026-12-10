@@ -160,6 +160,20 @@ class Budget(Base):
     dollars: Mapped[float] = mapped_column(Float)
 
 
+class Error(Base):
+    """A request the backend answered with a 5xx. See monitor.py."""
+
+    __tablename__ = "errors"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org: Mapped[str | None] = _org()
+    method: Mapped[str] = mapped_column(String(10))
+    path: Mapped[str] = mapped_column(Text)
+    status: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(100), default="")  # the exception's class, when a route raised
+    detail: Mapped[str] = mapped_column(Text, default="")  # its traceback
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+
+
 def make_engine(url: str | None = None):
     url = url or os.environ.get("DATABASE_URL")
     if not url:
