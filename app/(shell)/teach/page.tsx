@@ -1,16 +1,18 @@
 "use client";
 
-import { ArrowUp, FileText, Film, LoaderCircle, Play, Plus, Upload, X } from "lucide-react";
+import { ArrowUp, FileText, Film, Image as Picture, LoaderCircle, Paperclip, Play, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useMemo, useState } from "react";
-import { Button, Card, Note, Select } from "@/components/ui";
+import { Button, Card, Note } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
 
-const isSteps = (file: File) => file.type.startsWith("text/") || /\.(md|txt)$/i.test(file.name);
+const ATTACH = "image/jpeg,image/png,image/webp,image/gif,.txt,.md,text/*";
+const isPicture = (file: File) => /^image\/(jpeg|png|webp|gif)$/.test(file.type);
+const isNotes = (file: File) => file.type.startsWith("text/") || /\.(md|txt)$/i.test(file.name);
 
-/** Screen 1, Show: one composer. A video, what to do, and two small choices. Nothing else happens here. */
+/** Screen 1, Show: one composer. A video, what to do, and anything attached to go with it. Nothing else happens here. */
 export default function ShowPage() {
   // Each thing taught gets a new, empty composer, so coming back to this page never shows the one already sent.
   const [sent, setSent] = useState(0);
@@ -21,12 +23,10 @@ function Composer({ onSent }: { onSent: () => void }) {
   const router = useRouter();
   const [video, setVideo] = useState<File | null>(null);
   const [example, setExample] = useState<string | null>(null); // one of the app's own videos, instead of an upload
-  const [protocol, setProtocol] = useState<File | null>(null);
+  const [attached, setAttached] = useState<File[]>([]); // pictures and written notes, sent to Reenact with the prompt
   const [prompt, setPrompt] = useState("");
-  const [sceneId, setSceneId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const scenes = useLoad(api.scenes, []);
   const examples = useLoad(api.examples, []).data;
   const recording = examples?.recordings[0];
   const chosen = examples?.videos.find((v) => v.name === example);
@@ -42,7 +42,8 @@ function Composer({ onSent }: { onSent: () => void }) {
       if (file.type.startsWith("video/")) {
         setVideo(file);
         setExample(null);
-      } else if (isSteps(file)) setProtocol(file);
+      } else if (isPicture(file) || isNotes(file)) setAttached((files) => [...files, file]);
+      else setError(`Reenact can't read ${file.name}. Attach a JPEG, PNG, WebP or GIF picture, or a text file.`);
     }
   };
 
@@ -53,10 +54,9 @@ function Composer({ onSent }: { onSent: () => void }) {
     setError(null);
     const form = new FormData();
     form.set("prompt", prompt);
-    if (sceneId) form.set("scene_id", String(sceneId));
     if (video) form.set("video", video);
     if (example) form.set("example_video", example);
-    if (protocol) form.set("protocol", protocol);
+    for (const file of attached) form.append("attachments", file);
     try {
       const session = await api.createSession(form);
       // In one transition, so the composer empties as the page changes and not a moment before.
@@ -114,11 +114,11 @@ function Composer({ onSent }: { onSent: () => void }) {
             <span className="text-sm text-muted max-sm:hidden">
               or <span className="font-medium text-primary-ink underline">choose a file</span>
             </span>
-            <input type="file" multiple accept="video/*,.txt,.md,text/*" className="sr-only" onChange={(e) => onFiles(e.target.files)} />
+            <input type="file" multiple accept={`video/*,${ATTACH}`} className="sr-only" onChange={(e) => onFiles(e.target.files)} />
           </label>
         )}
 
-        {/* One box, like a chat composer: the instruction on top, its choices and the send arrow under it. */}
+        {/* One box, like a chat composer: the instruction on top, what is attached and the send arrow under it. */}
         <div className="flex flex-col rounded-card border border-line focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
           <textarea
             aria-label="What should it do?"
@@ -135,32 +135,22 @@ function Composer({ onSent }: { onSent: () => void }) {
             className="field-sizing-content max-h-60 min-h-[calc(2lh+1rem)] resize-none bg-transparent px-4 pt-3.5 pb-0.5 text-base placeholder:text-muted/70 focus:outline-none sm:text-sm"
           />
           <div className="flex items-center gap-1 p-1.5 sm:p-2">
-            {protocol ? (
-              <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control bg-ground pr-1 pl-3 text-sm font-medium">
-                <FileText className="size-4 text-primary" />
-                <span className="max-w-24 truncate sm:max-w-40">{protocol.name}</span>
-                <button type="button" aria-label="Remove the steps" onClick={() => setProtocol(null)} className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-white hover:text-ink">
-                  <X className="size-3.5" />
-                </button>
-              </span>
-            ) : (
-              <label title="Add written steps" className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-sm font-medium text-muted hover:bg-ground hover:text-ink">
-                <Plus className="size-4" />
-                <span className="max-sm:sr-only">Add written steps</span>
-                <input type="file" accept=".txt,.md,text/*" className="sr-only" onChange={(e) => onFiles(e.target.files)} />
-              </label>
-            )}
-            <label className="flex min-w-0 items-center text-sm font-medium text-muted">
-              <span className="pl-2">Scene:</span>
-              <Select small className="min-w-0 border-transparent px-2 font-medium text-muted hover:bg-ground hover:text-ink max-sm:pr-7" value={sceneId ?? ""} onChange={(e) => setSceneId(Number(e.target.value) || null)}>
-                <option value="">From video</option>
-                {(scenes.data ?? []).map((scene) => (
-                  <option key={scene.id} value={scene.id}>
-                    {scene.name}
-                  </option>
-                ))}
-              </Select>
+            <label title="Attach a photo or notes" className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-sm font-medium text-muted hover:bg-ground hover:text-ink">
+              <Paperclip className="size-4" />
+              <span className={attached.length ? "sr-only" : "max-sm:sr-only"}>Attach a photo or notes</span>
+              <input type="file" multiple accept={ATTACH} className="sr-only" onChange={(e) => (onFiles(e.target.files), (e.target.value = ""))} />
             </label>
+            <div className="flex min-w-0 gap-1 overflow-x-auto">
+              {attached.map((file, i) => (
+                <span key={i} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control bg-ground pr-1 pl-3 text-sm font-medium">
+                  {isPicture(file) ? <Picture className="size-4 text-primary" /> : <FileText className="size-4 text-primary" />}
+                  <span className="max-w-24 truncate sm:max-w-40">{file.name}</span>
+                  <button type="button" aria-label={`Remove ${file.name}`} onClick={() => setAttached((files) => files.filter((_, j) => j !== i))} className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-white hover:text-ink">
+                    <X className="size-3.5" />
+                  </button>
+                </span>
+              ))}
+            </div>
             <Button variant="primary" size="icon-sm" className="ml-auto" aria-label="Teach" disabled={!ready} onClick={() => void teach()}>
               {busy ? <LoaderCircle className="size-5 animate-spin" /> : <ArrowUp className="size-5" />}
             </Button>
@@ -193,7 +183,6 @@ function Composer({ onSent }: { onSent: () => void }) {
                   setExample(v.name);
                   setVideo(null);
                   setPrompt(v.prompt);
-                  setSceneId(null); // Reenact builds the scene from the video
                 }}
                 className={`overflow-hidden rounded-xl border bg-white text-left transition hover:border-primary ${v.name === example ? "border-primary ring-2 ring-primary/25" : "border-line"}`}
               >
