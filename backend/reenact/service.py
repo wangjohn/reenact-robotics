@@ -177,6 +177,32 @@ def _retest(row: db.Skill) -> bool:
     return row.session_id is not None and not row.evidence.get("recorded") and row.evidence.get("driver_version") != REFERENCE["version"]
 
 
+def recheck_skills() -> None:
+    """After a deploy that changed the driver: run again, with no model, the newest version of each approved skill
+    that no run has finished on this driver, in every organization, one at a time. A run that meets every goal settles
+    it (see start_simulation). Otherwise why it stopped is kept in its evidence, for the Skills and Review pages.
+    Each skill is rechecked once for a version of the driver."""
+    version = REFERENCE["version"]
+    with db.SessionLocal() as s:
+        newest = {(row.org, row.root_id): row for row in s.scalars(select(db.Skill).order_by(db.Skill.version))}
+        due = [(row.id, row.org) for row in newest.values()
+               if row.approved and _retest(row) and (row.evidence.get("recheck") or {}).get("driver_version") != version]
+    for skill_id, org in due:
+        db.current_org.set(org)
+        try:
+            sim_id = start_simulation(skill_id, kind="verification", wait=True)
+            with db.SessionLocal() as s:
+                result = s.get(db.Simulation, sim_id).result
+            reason = result["reason"] or f"{result['score']['met']} of {result['score']['total']} goals were met"
+        except Invalid as error:  # the skill no longer fits its scene
+            reason = str(error)
+        with db.SessionLocal() as s:
+            row = s.get(db.Skill, skill_id)
+            if _retest(row):
+                row.evidence = {**row.evidence, "recheck": {"driver_version": version, "reason": reason}}
+                s.commit()
+
+
 def skill_json(row: db.Skill) -> dict:
     return {
         "id": row.id, "root_id": row.root_id, "name": row.name, "version": row.version, "description": row.description,
@@ -275,7 +301,7 @@ def start_simulation(
                 row.frames = world.recording.to_bytes()
                 taught = s.get(db.Skill, skill_id)
                 if _retest(taught) and result.status == "completed" and all(g["met"] for g in result.goals):
-                    taught.evidence = {**taught.evidence, "driver_version": REFERENCE["version"]}
+                    taught.evidence = {**taught.evidence, "driver_version": REFERENCE["version"], "recheck": None}
                 s.commit()
             live_runs.pop(sim_id, None)
 

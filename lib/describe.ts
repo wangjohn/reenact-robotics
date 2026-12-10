@@ -159,6 +159,9 @@ export function describeEvent(e: RunEvent): string | null {
 /** An example ships with the app (written by hand, or a recorded session); every other skill was taught here. */
 export const isExample = (skill: Skill) => skill.session_id === null || !!skill.evidence.recorded;
 
+/** Why a skill stopped working when the arm's driver changed, once it has been run again by itself and did not meet its goals. */
+export const brokenBy = (skill: Pick<Skill, "retest" | "evidence">) => (skill.retest && skill.evidence.recheck?.reason) || null;
+
 /** "Approved by Dana, Dec 10": who approved a skill and when, as far as it is known. `name` is the approver's, looked up from their id. */
 export function approvalLine(skill: Pick<Skill, "approved_at">, name?: string): string {
   const day = skill.approved_at && new Date(skill.approved_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });

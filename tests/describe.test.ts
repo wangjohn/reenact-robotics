@@ -1,7 +1,7 @@
 /** The plain words shown for program steps and run events. */
 import { expect, test } from "vitest";
 import type { RunEvent, Skill } from "@/lib/api";
-import { approvalLine, describeEvent, describeGoal, describeStep, isExample, goalDetail, lastLearnedPath, moveNote, recoveryStory, skillGroups, statusLine, stepDetail, title } from "@/lib/describe";
+import { approvalLine, brokenBy, describeEvent, describeGoal, describeStep, isExample, goalDetail, lastLearnedPath, moveNote, recoveryStory, skillGroups, statusLine, stepDetail, title } from "@/lib/describe";
 
 const event = (type: RunEvent["type"], more: Partial<RunEvent> = {}): RunEvent => ({ type, frame: 0, ...more });
 
@@ -157,6 +157,13 @@ test("the Skills page groups skills by where they stand, and an approved example
   expect(ids(groups.review)).toEqual([5, 3]);
   expect(ids(groups.approved)).toEqual([4, 2]);
   expect(ids(groups.examples)).toEqual([1]);
+});
+
+test("a skill is called broken only once it was run again on the new driver and did not meet its goals", () => {
+  const recheck = { driver_version: 3, reason: "The fingers cannot get around leg2" };
+  expect(brokenBy({ retest: true, evidence: { recheck } })).toBe(recheck.reason);
+  expect(brokenBy({ retest: true, evidence: {} })).toBeNull(); // not run again yet
+  expect(brokenBy({ retest: false, evidence: { recheck } })).toBeNull(); // a later run met every goal
 });
 
 test("an approval says who gave it and when, as far as it is known", () => {
