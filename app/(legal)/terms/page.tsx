@@ -20,7 +20,7 @@ export default function TermsPage() {
 
       <h2>Your account</h2>
       <ul>
-        <li>You need an invitation or an access link to create an account, and you must be at least 16.</li>
+        <li>You need an invitation or an access link to create an account, and you must be at least 18.</li>
         <li>Give accurate details, keep your sign-in details to yourself, and tell us if you think someone else has used your account.</li>
         <li>You are responsible for what happens under your account, and for the people you invite to your organization.</li>
       </ul>
@@ -48,8 +48,12 @@ export default function TermsPage() {
       <h2>Simulation only</h2>
       <p>
         Reenact tests skills in a simulation. A skill that works in simulation has not been validated on a physical robot. If you run anything
-        Reenact produces on real hardware, you do so at your own risk and are responsible for doing it safely. Reenact uses AI models, and what it
-        produces can be wrong.
+        Reenact produces on real hardware, you do so at your own risk and are responsible for doing it safely.
+      </p>
+
+      <h2>AI output</h2>
+      <p>
+        Reenact uses AI models. What it writes and says can be wrong or incomplete, so check it before you rely on it.
       </p>
 
       <h2>Limits and availability</h2>
@@ -80,6 +84,12 @@ export default function TermsPage() {
       <p>
         To the fullest extent the law allows, Reenact will not be liable for indirect, incidental, special or consequential damages, or for lost
         data or profits, arising from your use of the service. Our total liability for any claim is limited to 100 US dollars.
+      </p>
+
+      <h2>Governing law</h2>
+      <p>
+        These terms are governed by the laws of the State of California, USA, without regard to its conflict of law rules. Any dispute will be
+        handled in the state or federal courts located in California. If part of these terms cannot be enforced, the rest still applies.
       </p>
 
       <h2>Changes</h2>

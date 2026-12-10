@@ -16,7 +16,8 @@ export default function PrivacyPage() {
       <ul>
         <li>
           <strong>Account details.</strong> Your name and email address. If you create a password, we store it only in hashed form. If you sign in
-          with Google or GitHub, we receive your name, email address and profile picture from them, and nothing else.
+          with Google or GitHub, we receive your name, email address and profile picture from them, and nothing else. We never see your Google or
+          GitHub password.
         </li>
         <li>
           <strong>Organizations and invitations.</strong> The organizations you belong to, your role in each, and the email addresses of people you
@@ -44,22 +45,37 @@ export default function PrivacyPage() {
         <li>To send emails the service needs, such as sign-in codes, password resets and invitations.</li>
         <li>To enforce spending limits, prevent abuse, and find and fix problems.</li>
       </ul>
-      <p>We do not sell your data, show ads, or use your data for advertising. We do not use your videos to train models of our own.</p>
+      <p>We do not sell your data, show ads, or use your data for advertising. We do not use your data to train AI models.</p>
 
       <h2>Signing in with Google</h2>
       <p>
-        When you sign in with Google, Reenact asks only for your basic profile: your name, email address and profile picture. We use these only to
-        create your account and identify you inside the app. We do not ask for access to your Gmail, Drive, contacts or any other Google data, and we
-        do not share the Google profile data we receive with anyone except the hosting provider that stores it for us.
+        When you sign in with Google, Reenact asks only for your basic profile: your name, email address and profile picture. We do not ask for
+        access to your Gmail, Drive, contacts or any other Google data.
       </p>
+      <ul>
+        <li>
+          <strong>Use.</strong> Only to create your account, sign you in, show your name to you and to members of your organization, and send you
+          the emails the service needs.
+        </li>
+        <li>
+          <strong>Sharing.</strong> Only with the hosting provider that stores it for us and the email provider that delivers our messages to you.
+          It is not sent to Anthropic, not sold, and not used for advertising or to train AI models.
+        </li>
+        <li>
+          <strong>Protection.</strong> It is encrypted in transit and stored on a server only we can access.
+        </li>
+        <li>
+          <strong>Deletion.</strong> We keep it until you ask us to delete your account, as described below.
+        </li>
+      </ul>
 
       <h2>Who else handles your data</h2>
       <p>Reenact relies on a small number of other companies. Each receives only what it needs for its job.</p>
       <ul>
         <li>
           <strong>Anthropic.</strong> Reenact uses Anthropic&rsquo;s Claude models to understand your videos and write skills. Frames from your
-          videos, your instructions, your answers and pictures of the simulation are sent to Anthropic&rsquo;s API for processing. Under
-          Anthropic&rsquo;s commercial terms, it does not use this data to train its models.
+          videos, your instructions, your answers and pictures of the simulation are sent to Anthropic&rsquo;s API for processing. Your
+          name and email address are not. Anthropic&rsquo;s commercial terms do not allow it to train its models on this data.
         </li>
         <li>
           <strong>OVHcloud.</strong> Hosts the server and database where your account and everything you upload or create is stored.
@@ -71,7 +87,10 @@ export default function PrivacyPage() {
           <strong>Google and GitHub.</strong> Confirm who you are, if you choose to sign in with them.
         </li>
       </ul>
-      <p>We may also disclose data if the law requires it, or to protect the service and the people who use it.</p>
+      <p>
+        These companies may process data in the United States and other countries. We may also disclose data if the law requires it, or to protect
+        the service and the people who use it.
+      </p>
 
       <h2>Sharing inside the app</h2>
       <p>
@@ -87,14 +106,14 @@ export default function PrivacyPage() {
 
       <h2>How long we keep it</h2>
       <p>
-        We keep your account and your content until you ask us to delete them. Server logs are kept for a limited time. Because Reenact is a
+        We keep your account and your content until you ask us to delete them, or until the prototype is shut down. Because Reenact is a
         prototype, we may also delete content or reset the service without notice, so keep your own copies of anything important.
       </p>
 
       <h2>Your choices</h2>
       <p>
         You can ask us for a copy of your data, to correct it, or to delete your account and everything in it by emailing <Contact />. We will act on
-        your request within 30 days. Depending on where you live, you may have further rights under local law, and we will honor them.
+        your request within 30 days. If you are the only member of an organization, deleting your account deletes its videos, skills and runs too. Depending on where you live, you may have further rights under local law, and we will honor them.
       </p>
 
       <h2>Videos of other people</h2>
@@ -105,15 +124,18 @@ export default function PrivacyPage() {
 
       <h2>Security</h2>
       <p>
-        Data is encrypted in transit, passwords are hashed, and each organization&rsquo;s data is kept separate from every other&rsquo;s. No system
+        Data is encrypted in transit, passwords are hashed, and each organization&rsquo;s data can be seen only by its members. No system
         is perfectly secure, and this is a prototype, so please do not upload anything sensitive or confidential.
       </p>
 
       <h2>Children</h2>
-      <p>Reenact is not meant for anyone under 16, and we do not knowingly collect data from children.</p>
+      <p>Reenact is for adults. It is not meant for anyone under 18, and we do not knowingly collect data from children.</p>
 
       <h2>Changes</h2>
-      <p>If this policy changes, we will post the new version here and update the date at the top.</p>
+      <p>
+        If this policy changes, we will post the new version here and update the date at the top. If a change affects how we use your data in an
+        important way, we will also tell you by email.
+      </p>
 
       <h2>Contact</h2>
       <p>
