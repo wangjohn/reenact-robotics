@@ -21,12 +21,14 @@ type Props = {
   onCompare: (compare: Compare) => void;
   onPicture: (line: Line) => void;
   onStop: () => void;
+  /** Teach the skill again after a session that did not get it to pass. */
+  onRetry: () => void;
   /** The open question's card. */
   question: ReactNode;
 };
 
 /** The right-hand column: one headline, one live sentence, then the work in stages that open to show their detail. */
-export function ProgressRail({ session, view, skill, runStatus, replaying, onReplay, onCompare, onPicture, onStop, question }: Props) {
+export function ProgressRail({ session, view, skill, runStatus, replaying, onReplay, onCompare, onPicture, onStop, onRetry, question }: Props) {
   const [opened, setOpened] = useState<Record<string, boolean>>({}); // the stages the teacher opened or closed by hand
   const [everything, setEverything] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -58,9 +60,14 @@ export function ProgressRail({ session, view, skill, runStatus, replaying, onRep
             </ButtonLink>
           </>
         ) : session.status === "failed" && session.skill_id ? (
-          <ButtonLink className="mt-4 w-full" href={`/skills/${session.skill_id}`}>
-            See what it wrote
-          </ButtonLink>
+          <div className="mt-4 flex gap-2">
+            <ButtonLink className="flex-1" href={`/skills/${session.skill_id}`}>
+              See what it wrote
+            </ButtonLink>
+            <Button variant="primary" className="flex-1" onClick={onRetry}>
+              Try again
+            </Button>
+          </div>
         ) : (
           <div className="mt-4 flex gap-1" role="img" aria-label={`Stage ${view.stages.findIndex((s) => s.state !== "done") + 1} of ${view.stages.length}`}>
             {view.stages.map((stage) => (

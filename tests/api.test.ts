@@ -66,6 +66,13 @@ test("a new session is sent as a form, so the video goes with it", async () => {
   expect(init).toEqual({ method: "POST", body: form }); // no content-type: the browser adds the form's own
 });
 
+test("trying a skill again reopens it with why the last try did not pass", async () => {
+  reply({ id: 4 });
+  await api.retrySkill(23, "The last test run failed: the pencil does not write.");
+  const body = fetchMock.mock.lastCall![1]!.body as FormData;
+  expect([body.get("skill_id"), body.get("correction")]).toEqual(["23", "Try again from the video. The last test run failed: the pencil does not write."]);
+});
+
 test("poses and meshes arrive as raw numbers", async () => {
   reply(new Float32Array([0, 0.4, 0.02, 1, 0, 0, 0]).buffer);
   expect(Array.from(await api.frames(9, 30))).toEqual([0, 0.4, 0.02, 1, 0, 0, 0].map(Math.fround));

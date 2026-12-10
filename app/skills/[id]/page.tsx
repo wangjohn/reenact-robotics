@@ -108,6 +108,14 @@ function Review({ skillId }: { skillId: number }) {
       if (scene) form.set("scene_id", String(scene));
       router.push(`/sessions/${(await api.createSession(form)).id}`);
     });
+  // A skill that has been tested but never passed, as it is now, can be taught again from its video.
+  const tested = (runs.data ?? []).filter((r) => r.skill_id === s.id && r.status !== "running");
+  const neverPassed = !s.approved && tested.length > 0 && !tested.some((r) => r.status === "completed" && r.result?.score.met === r.result?.score.total);
+  const tryAgain = () =>
+    act(async () => {
+      const reason = tested[0].result?.reason?.replace(/\.$/, "");
+      router.push(`/sessions/${(await api.retrySkill(s.id, reason ? `The last test run failed: ${reason}.` : "It has not passed a test run.")).id}`);
+    });
   // A dragged thing saves the scene with it moved, so a run shows the change, and says so in the request.
   const move = async (m: Move) => {
     let moved = false;
@@ -173,6 +181,16 @@ function Review({ skillId }: { skillId: number }) {
               </Button>
               <Button variant="primary" size="sm" disabled={running || busy} onClick={() => void tryNewLayout()}>
                 Try a new layout
+              </Button>
+            </Card>
+          )}
+          {neverPassed && simId === null && (
+            <Card className="flex flex-wrap items-center gap-3 p-2 pl-4 shadow-float" data-testid="never-passed-card">
+              <p className="min-w-0 flex-1 basis-60 text-sm">
+                <span className="font-semibold">This skill has not passed a test run.</span> <span className="text-muted">Reenact can try again from your video and prompt.</span>
+              </p>
+              <Button variant="primary" size="sm" disabled={busy} onClick={() => void tryAgain()}>
+                Try again
               </Button>
             </Card>
           )}
