@@ -147,16 +147,18 @@ def test_claude_reads_the_video_what_was_attached_and_a_chosen_scene(client, cla
                   Reply(content=[Block(type="thinking", thinking="Gray, then white."), Block(type="text", text="Nothing to do.")], stop_reason="end_turn"))
     make_video(tmp_path / "demo.MP4")
     photo = io.BytesIO()
-    Image.new("RGB", (3000, 1500), "white").save(photo, "PNG")
+    sideways = Image.Exif()
+    sideways[0x0112] = 6  # a phone held upright: the pixels lie on their side and a tag says to turn them
+    Image.new("RGB", (1500, 3000), "white").save(photo, "JPEG", exif=sideways)
     with open(tmp_path / "demo.MP4", "rb") as video:
         session = client.post("/api/sessions", data={"prompt": "Stack them.", "scene_id": scene_id(client)}, files=[
-            ("video", video), ("attachments", ("steps.txt", b"Stack A on B.", "text/plain")), ("attachments", ("bench.png", photo.getvalue(), "image/png"))]).json()
+            ("video", video), ("attachments", ("steps.txt", b"Stack A on B.", "text/plain")), ("attachments", ("bench.jpg", photo.getvalue(), "image/jpeg"))]).json()
     assert session["has_video"] and session["has_protocol"] and session["video_name"] == "demo.MP4"
     state = wait_until(client, session["id"])
-    # The notes and the picture arrive with the prompt, the picture no bigger than Claude reads at full detail.
-    words, label, picture = seen[0]["content"]
+    # The notes and the picture arrive with the prompt, the picture upright and no bigger than Claude reads at full detail.
+    words, picture = seen[0]["content"]
     assert "Call look_at_scene" in words["text"] and "Stack them.\n\nNotes they attached:\nsteps.txt:\nStack A on B." in words["text"]
-    assert label["text"] == "Pictures they attached:" and picture["type"] == "image"
+    assert words["text"].endswith("Pictures they attached:") and picture["type"] == "image"
     assert Image.open(db.DATA_DIR / "sessions" / str(session["id"]) / "attached-1.jpg").size == (1568, 784)
     scene, frame = (r["content"] for r in seen[1]["content"])
     assert "block_a" in scene[0]["text"] and frame[1]["type"] == "image"
@@ -175,9 +177,11 @@ def test_claude_reads_the_video_what_was_attached_and_a_chosen_scene(client, cla
 
 
 def test_an_attachment_that_is_neither_a_picture_nor_text_is_turned_down(client):
-    for file in (("clip.pdf", b"%PDF\0", "application/pdf"), ("photo.heic", b"not a picture", "image/heic")):
+    for file in (("clip.pdf", b"%PDF\0", "application/pdf"), ("photo.heic", b"not a picture", "image/heic"), ("long.txt", b"a" * 100_001, "text/plain")):
         reply = client.post("/api/sessions", data={"prompt": "Do it."}, files={"attachments": file})
         assert reply.status_code == 400 and file[0] in reply.json()["detail"]
+    many = client.post("/api/sessions", data={"prompt": "Do it."}, files=[("attachments", ("a.txt", b"a", "text/plain"))] * 11)
+    assert many.status_code == 400 and many.json()["detail"] == "Attach at most 10 files."
 
 
 def test_a_session_with_no_video_has_none_to_serve(client, claude):
@@ -192,7 +196,10 @@ def test_a_correction_reopens_the_skill_with_its_video_and_the_teachers_words(cl
     claude(use("build_scene", build_scene=SCENE), use("write_skill", write_skill=SKILL), say("Written."))
     make_video(tmp_path / "demo.mp4")
     with open(tmp_path / "demo.mp4", "rb") as video:
-        first = client.post("/api/sessions", data={"prompt": "Cube on the plate."}, files={"video": video}).json()
+        photo = io.BytesIO()
+        Image.new("RGB", (40, 30), "white").save(photo, "PNG")
+        first = client.post("/api/sessions", data={"prompt": "Cube on the plate."},
+                            files={"video": video, "attachments": ("bench.png", photo.getvalue(), "image/png")}).json()
     first = wait_until(client, first["id"])
     assert first["status"] == "ready"
 
@@ -202,8 +209,9 @@ def test_a_correction_reopens_the_skill_with_its_video_and_the_teachers_words(cl
     assert second["correction"] == "Place it more gently."
     second = wait_until(client, second["id"])
     assert second["status"] == "ready"
-    kickoff = seen[0]["content"]
-    assert "A skill already exists" in kickoff and '"object": "cube"' in kickoff and "wants this changed:\nPlace it more gently." in kickoff
+    kickoff, picture = seen[0]["content"]  # the picture attached the first time comes along, as the video does
+    kickoff = kickoff["text"]
+    assert picture["type"] == "image" and "A skill already exists" in kickoff and '"object": "cube"' in kickoff and "wants this changed:\nPlace it more gently." in kickoff
     # The correction is the same skill under a new name. A new session that picks the old name teaches a new skill.
     old, changed = (client.get(f"/api/skills/{session['skill_id']}").json() for session in (first, second))
     assert changed["root_id"] == old["root_id"] and changed["version"] == old["version"] + 1

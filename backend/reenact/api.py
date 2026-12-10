@@ -16,7 +16,7 @@ import jwt
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
-from PIL import Image
+from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -337,20 +337,27 @@ def own_session(session_id: int) -> None:
 mine = [Depends(own_session)]
 
 
+MAX_ATTACHED = 10  # files on one session
+MAX_NOTES = 100_000  # bytes in one text file; Claude reads all of it on every turn
+
+
 def _attached(files: list[UploadFile]) -> tuple[list[str], list[Image.Image]]:
-    """What the teacher attached, as written notes and pictures. A picture is made small enough to send to Claude."""
+    """What the teacher attached, as written notes and pictures. A picture is turned upright (phones store a
+    rotation tag instead) and made small enough to send to Claude."""
+    if len(files) > MAX_ATTACHED:
+        raise HTTPException(400, f"Attach at most {MAX_ATTACHED} files.")
     notes, pictures = [], []
     for file in files:
         data = file.file.read()
         if (file.content_type or "").startswith("image/"):
             try:
-                picture = Image.open(io.BytesIO(data)).convert("RGB")
-            except OSError as error:
+                picture = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+            except (OSError, ValueError, Image.DecompressionBombError) as error:
                 raise HTTPException(400, f"Could not read {file.filename}. Attach a JPEG or PNG picture.") from error
             picture.thumbnail((1568, 1568))
             pictures.append(picture)
-        elif b"\0" in data:
-            raise HTTPException(400, f"Could not read {file.filename}. Attach a picture or a text file.")
+        elif b"\0" in data or len(data) > MAX_NOTES:
+            raise HTTPException(400, f"Could not read {file.filename}. Attach a picture or a short text file.")
         else:
             notes.append(f"{file.filename}:\n{data.decode('utf-8', 'replace').strip()}")
     return notes, pictures
@@ -392,8 +399,10 @@ def create_session(
         s.commit()
         folder = db.DATA_DIR / "sessions" / str(row.id)
         folder.mkdir(parents=True, exist_ok=True)
-        for n, picture in enumerate(pictures or map(Image.open, carried), 1):
+        for n, picture in enumerate(pictures, 1):
             picture.save(folder / f"attached-{n}.jpg", "JPEG", quality=85)
+        for path in [] if pictures else carried:
+            shutil.copy(path, folder)
         if video and video.filename:
             path = folder / ("video" + os.path.splitext(video.filename)[1].lower()[:8])
             with path.open("wb") as out:

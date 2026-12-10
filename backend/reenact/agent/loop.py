@@ -376,11 +376,9 @@ class AgentSession:
                     f"Its goals:\n{json.dumps(skill.goals, indent=2)}",
                     f"The teacher reviewed it and wants this changed:\n{self.correction}",
                 ]
-        text = "\n\n".join(p for p in parts if p)
         pictures = sorted(self.dir.glob("attached-*.jpg"))
-        if not pictures:
-            return text
-        return [_text(text), _text("Pictures they attached:"), *(_image(Image.open(p)) for p in pictures)]
+        text = "\n\n".join(p for p in [*parts, "Pictures they attached:" if pictures else ""] if p)
+        return [_text(text), *(_image(Image.open(p)) for p in pictures)] if pictures else text
 
     def run(self) -> None:
         try:
