@@ -39,6 +39,7 @@ MAX_DROP = 0.02  # or up to this much higher, if the fingers cannot go lower
 MAX_BIN_DROP = 0.08  # or this much, over a bin with things sticking up from it
 CLEARANCE = 0.06  # travel at least this far above where the move ends
 INK_GAP = 0.001  # a marker's tip this close to a sheet leaves ink
+INK_LENGTH = "1 m"  # what the scene's ink dots (model.INK_DOTS) come to at the drawing speed
 STAND_TILT = -90.0  # tilted this way, the UR5e's wrist sits above the tool, not between it and the table
 PLAN_BUDGET = 40  # most straight lines and swings tried while planning one series of moves
 SWING_SPEED = 1.5  # radians a second: the fastest joint, swinging to another arm pose
@@ -336,7 +337,8 @@ class Driver:
         tip = w.ends(name)[0]
         for sheet in w.scene.things:
             if sheet.shape == "sheet" and sheet.covers(tip[:2]) and tip[2] - w.top(sheet.name) < INK_GAP:
-                w.mark(tip[:2])
+                if not w.mark(tip[:2]):
+                    raise DriverError("no_ink", f"{name} ran out of ink: it holds about {INK_LENGTH} of line. Draw less, or smaller")
                 return
 
     def wait(self, seconds: float) -> None:
