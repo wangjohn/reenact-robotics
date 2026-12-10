@@ -5,7 +5,9 @@ import { brokenBy, isExample, title } from "@/lib/describe";
 import { ScenePicture } from "./ScenePicture";
 import { StatusPill } from "./ui";
 
-export function SkillStatus({ skill }: { skill: Skill }) {
+/** `failed` is for a skill that has not passed a test run yet: see neverPassed. */
+export function SkillStatus({ skill, failed = false }: { skill: Skill; failed?: boolean }) {
+  if (failed) return <StatusPill tone="failed">Did not pass</StatusPill>;
   return <StatusPill tone={skill.approved ? "approved" : "pending"}>{skill.approved ? "Approved" : "Needs review"}</StatusPill>;
 }
 

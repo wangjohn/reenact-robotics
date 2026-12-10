@@ -9,7 +9,7 @@ afterEach(() => void fetchMock.mockReset());
 const reply = (body: unknown, status = 200) => fetchMock.mockResolvedValueOnce(body instanceof ArrayBuffer ? new Response(body, { status }) : Response.json(body, { status }));
 
 test.each([
-  [{ detail: "This skill does not fit this scene:\n- pick: \"pen\"" }, 422, "This skill does not fit this scene:\n- pick: \"pen\""],
+  [{ detail: "This skill can't run on this scene: nothing in the scene can write. Teach it again to fix it." }, 422, "This skill can't run on this scene: nothing in the scene can write. Teach it again to fix it."],
   [{ detail: [{ msg: "Field required" }, "text is too short"] }, 422, "Field required; text is too short"],
   [{ detail: "Sign in to do this." }, 401, "Sign in to do this."],
   [{}, 404, "Request failed (404)"],

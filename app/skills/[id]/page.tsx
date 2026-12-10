@@ -10,7 +10,7 @@ import { EvidencePanel, LogPanel, RecoveryCard, RunsPanel, SkillPanel, StressPan
 import { BackCard, Button, Card, Input, Logo, Menu, Note, StatusPill, Tabs } from "@/components/ui";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
-import { approvalLine, isExample, lastLearnedPath, moveNote, statusLine, title, type Move } from "@/lib/describe";
+import { approvalLine, isExample, lastLearnedPath, moveNote, neverPassed as didNotPass, statusLine, title, type Move } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
 
@@ -110,7 +110,7 @@ function Review({ skillId }: { skillId: number }) {
     });
   // A skill that has been tested but never passed, as it is now, can be taught again from its video.
   const tested = (runs.data ?? []).filter((r) => r.skill_id === s.id && r.status !== "running");
-  const neverPassed = !s.approved && tested.length > 0 && !tested.some((r) => r.status === "completed" && r.result?.score.met === r.result?.score.total);
+  const neverPassed = didNotPass(s, runs.data ?? []);
   // What its newest run came to: "0 of 2 goals met. The gripper is not holding something that marks."
   const last = tested[0]?.result;
   const failure = neverPassed ? `The last test run failed: ${[last && `${last.score.met} of ${last.score.total} goals met`, last?.reason?.replace(/\.$/, "")].filter(Boolean).join(". ") || "it stopped early"}.` : "";

@@ -89,7 +89,10 @@ def test_shuffle_saves_a_new_scene_the_skill_still_works_on(client):
 def test_a_skill_cannot_run_on_a_scene_it_does_not_fit(client):
     pen, stack = skill_named(client, "pen-to-tray"), skill_named(client, "stack-blocks")
     response = client.post("/api/simulations", json={"skill_id": pen["id"], "scene_id": stack["scene_id"]})
-    assert response.status_code == 422 and "pen" in response.json()["detail"]
+    # Said for a person: what is wrong, without the step name and the fix that the model is given.
+    assert response.status_code == 422 and response.json()["detail"] == 'This skill can\'t run on this scene: "pen" is not a movable thing in the scene. Teach it again to fix it.'
+    assert service.cannot_run(['draw: nothing in the scene can write. Build the scene again with "marks": true on the pen or pencil']) \
+        == "This skill can't run on this scene: nothing in the scene can write. Teach it again to fix it."
 
 
 def test_editing_a_skill_makes_a_new_unapproved_version(client):
