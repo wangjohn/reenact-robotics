@@ -7,6 +7,13 @@
 		match header Content-Type application/octet-stream
 	}
 	encode zstd gzip
+	# Browsers: always use HTTPS here, trust the stated file types, and let no other site show these pages in a frame.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+	}
 	# Turn away an upload that is too big at once. Keep this under proxyClientMaxBodySize in next.config.ts.
 	request_body {
 		max_size 200MB

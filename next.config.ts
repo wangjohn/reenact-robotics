@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
   // It also gives up on a backend call after 30 seconds. A stress test of a long skill takes longer.
   experimental: { agentUpgrade: false, proxyClientMaxBodySize: "200mb", proxyTimeout: 300_000 },
   cacheComponents: true,
+  poweredByHeader: false, // no need to tell visitors what serves the pages
   devIndicators: false, // the development badge sat on top of the Review screen's bottom bar
   partialPrefetching: true,
   turbopack: {
