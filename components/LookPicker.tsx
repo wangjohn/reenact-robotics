@@ -5,15 +5,15 @@ import { useState, useSyncExternalStore } from "react";
 import { Button, Card } from "./ui";
 
 /**
- * The trial versions of the layout with skills down the side, in the order they are offered. They share
- * one look (app/looks.css) and differ in what the sidebar lists and what Home is (components/SessionViews.tsx).
+ * The trial versions of the robot layout, in the order they are offered. They share one look (app/looks.css)
+ * and one Home, and differ in how the sidebar groups and names what the robot has been taught (components/SessionViews.tsx).
  */
 export const LOOKS = {
   current: { label: "Current", line: "As the site is today" },
-  queue: { label: "A. Queue", line: "Sessions by what they need from you. Home is the teach box." },
-  library: { label: "B. Library", line: "Skills, not sessions, in a fixed order. Home features one." },
-  robot: { label: "C. Robot", line: "What the robot knows and is learning. Home is the robot." },
-  board: { label: "D. Board", line: "Short sidebar. Home is three columns: taught, review, approved." },
+  robot: { label: "1. Knows and Learning", line: "Grouped by the robot: Knows, Learning, Lessons to try" },
+  turns: { label: "2. Whose turn", line: "Grouped by who moves next: Your turn, Reenact is working, Ready to run" },
+  stages: { label: "3. In progress and Skills", line: "Two groups. Each one in progress shows how far along it is." },
+  flat: { label: "4. One list", line: "Every skill in one fixed list, its state as a mark on the right" },
 } as const;
 export type Look = keyof typeof LOOKS;
 

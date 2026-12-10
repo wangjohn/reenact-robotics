@@ -34,12 +34,12 @@ test("the layout picker stays hidden until an address with ?looks, then redraws 
   await expect(page.getByTestId("look-picker")).toBeHidden();
   await page.goto("/skills?looks");
   await page.getByTestId("look-picker").getByRole("button", { name: "Current" }).click();
-  await page.getByRole("button", { name: /^B\. Library/ }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-look", "library");
+  await page.getByRole("button", { name: /^2\. Whose turn/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-look", "turns");
   await expect(page.getByTestId("side-list").locator('a[href^="/skills/"]').first()).toBeAttached(); // the skills down the side
   await page.goto("/"); // remembered on the next page
   await expect(page.getByTestId("side-list")).toBeVisible();
-  await page.getByTestId("look-picker").getByRole("button", { name: "B. Library", exact: true }).click();
+  await page.getByTestId("look-picker").getByRole("button", { name: "2. Whose turn", exact: true }).click();
   await page.getByRole("button", { name: "Hide this picker" }).click();
   await expect(page.getByTestId("look-picker")).toBeHidden();
   await expect(page.getByTestId("side-list")).toBeHidden(); // back to today's sidebar
