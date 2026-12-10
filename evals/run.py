@@ -176,7 +176,7 @@ def teach(client, case: dict) -> dict:
     video = video_for(case)
     files = {"video": (video.name, video.read_bytes(), "video/mp4")} if video else {}
     if "protocol" in case:
-        files["protocol"] = ("protocol.md", (case["folder"] / case["protocol"]).read_bytes(), "text/markdown")
+        files["attachments"] = ("protocol.md", (case["folder"] / case["protocol"]).read_bytes(), "text/markdown")
     session = client.post("/api/sessions", data=form, files=files or None).json()
 
     started, answered = time.time(), set()
