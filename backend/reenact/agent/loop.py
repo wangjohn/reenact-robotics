@@ -516,7 +516,7 @@ class AgentSession:
         elif not self.last_run:
             problem = "The skill was not tested after its last change."
         else:
-            problem = None if self.last_run["passed"] else f"The last test run failed: {self.last_run['summary']}."
+            problem = None if self.last_run["passed"] else f"The last test run failed: {self.last_run['summary'].rstrip('.')}."
         if self.skill_id:
             with db.SessionLocal() as s:
                 skill = s.get(db.Skill, self.skill_id)
