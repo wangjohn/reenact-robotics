@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LegalLinks } from "./Legal";
 import { Logo } from "./ui";
 
 /** The frame of the pages before the app (signing in, an invitation): the homepage's ground, logo, table and footer, so the way in looks like the homepage. */
@@ -23,7 +24,10 @@ export function Entry({ title, line, children }: { title: string; line?: string;
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/welcome/still-wide.webp" alt="" width={943} height={832} className="hidden max-h-[72dvh] w-full animate-fade justify-self-center object-contain lg:block" />
       </div>
-      <footer className="text-sm text-muted">© 2026 Reenact Robotics</footer>
+      <footer className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+        © 2026 Reenact Robotics
+        <LegalLinks />
+      </footer>
     </main>
   );
 }

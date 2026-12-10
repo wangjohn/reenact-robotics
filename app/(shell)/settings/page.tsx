@@ -1,5 +1,6 @@
 "use client";
 
+import { LegalLinks } from "@/components/Legal";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, Card, CardHeader, Input, Note, Page, PageHeader, Select } from "@/components/ui";
@@ -170,6 +171,9 @@ export default function SettingsPage() {
           </Card>
         )}
         {error && <Note>{error}</Note>}
+        <div className="text-sm text-muted">
+          <LegalLinks />
+        </div>
       </div>
     </Page>
   );
