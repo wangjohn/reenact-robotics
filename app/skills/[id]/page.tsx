@@ -24,7 +24,10 @@ export default function ReviewPage() {
   );
 }
 
-/** /skills/8. The key gives each skill its own state, so a run of one skill can never show on another. */
+/**
+ * /skills/8. The key gives each skill its own state, so a run of one skill can never show on another.
+ * An id that is not a number loads skill 0, which does not exist, so the page says "No such skill".
+ */
 function ById() {
   const { id } = useParams<{ id: string }>();
   return <Review key={id} skillId={Number(id) || 0} />;

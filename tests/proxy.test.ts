@@ -27,6 +27,8 @@ test("links from before skills and sessions had their own addresses still work",
   expect(await to("/review?skill=8")).toBe("https://reenactrobotics.com/skills/8");
   expect(await to("/working?session=6&play=1")).toBe("https://reenactrobotics.com/sessions/6?play=1");
   expect(await to("/review")).toBe("https://reenactrobotics.com/skills");
+  expect(await to("/review?skill=../settings")).toBe("https://reenactrobotics.com/skills"); // only a number is put in the address
+  expect((await visit("/working?session=6")).headers.get("location")).toBe("https://reenactrobotics.com/sessions/6"); // signed out too: the new address then asks for sign-in
 });
 
 test("the front page is the public homepage for a visitor and the app's Home once signed in", async () => {

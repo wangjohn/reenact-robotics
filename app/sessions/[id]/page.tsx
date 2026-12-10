@@ -22,7 +22,10 @@ export default function WorkingPage() {
   );
 }
 
-/** /sessions/6. The key gives each session its own state, so one session's log can never show on another. */
+/**
+ * /sessions/6. The key gives each session its own state, so one session's log can never show on another.
+ * An id that is not a number loads session 0, which does not exist, so the page says "No such session".
+ */
 function ById() {
   const { id } = useParams<{ id: string }>();
   return <Working key={id} sessionId={Number(id) || 0} />;

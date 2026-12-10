@@ -13,9 +13,9 @@ export async function proxy(request: NextRequest) {
   const moved = MOVED[pathname];
   if (moved) {
     const to = request.nextUrl.clone();
-    const id = to.searchParams.get(moved.id);
+    const id = to.searchParams.get(moved.id) ?? "";
     to.searchParams.delete(moved.id);
-    to.pathname = id ? `${moved.to}/${id}` : "/skills";
+    to.pathname = /^\d+$/.test(id) ? `${moved.to}/${id}` : "/skills"; // only a number becomes part of the address
     return NextResponse.redirect(to, 308);
   }
 

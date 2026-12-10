@@ -3,7 +3,7 @@
 import { ArrowUp, FileText, Film, LoaderCircle, Play, Plus, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { startTransition, useEffect, useMemo, useState } from "react";
 import { Button, Card, Note, Select } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/hooks";
@@ -59,8 +59,11 @@ function Composer({ onSent }: { onSent: () => void }) {
     if (protocol) form.set("protocol", protocol);
     try {
       const session = await api.createSession(form);
-      router.push(`/sessions/${session.id}`);
-      onSent();
+      // In one transition, so the composer empties as the page changes and not a moment before.
+      startTransition(() => {
+        router.push(`/sessions/${session.id}`);
+        onSent();
+      });
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
