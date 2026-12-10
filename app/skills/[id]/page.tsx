@@ -135,7 +135,7 @@ function Review({ skillId }: { skillId: number }) {
       link.href = URL.createObjectURL(await api.skillFile(s.id, format));
       link.download = `${s.name}-v${s.version}.${format === "folder" ? "zip" : "script"}`;
       link.click();
-      URL.revokeObjectURL(link.href);
+      setTimeout(() => URL.revokeObjectURL(link.href), 10_000); // not at once: the browser may not have started saving it yet
     }).finally(() => setPreparing(false));
 
   const running = player.playing;
