@@ -255,6 +255,7 @@ function Review({ skillId }: { skillId: number }) {
         <ReviewChecklist
           skill={s}
           runs={runs.data ?? []}
+          latest={tested[0]}
           current={simId}
           events={player.events}
           running={running}

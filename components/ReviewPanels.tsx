@@ -11,17 +11,18 @@ import { useAction } from "@/lib/hooks";
 
 /**
  * The side panel of the Review screen: the four things a reviewer checks before approving, one line each.
- * One line is open at a time and says its answer in a sentence. A long list (steps, goals, runs, the log)
+ * One line is open at a time and says its answer in a sentence or two. A long list (steps, goals, runs, the log)
  * opens from a line under it and takes the panel until you go back.
  */
 
-export const DETAILS = ["Steps", "What Reenact understood", "Goals", "Runs", "Log", "Stress test"] as const;
-export type Detail = (typeof DETAILS)[number];
+/** The lists behind the checklist. One at a time has the panel. */
+export type Detail = "Steps" | "What Reenact understood" | "Goals" | "Runs" | "Log" | "Stress test";
 
 type Props = {
   skill: Skill;
-  /** Every saved run, newest first. */
+  /** Every saved run, newest first, and the newest one of this version that has ended. */
   runs: Simulation[];
+  latest?: Simulation;
   /** The run on the stage, if there is one: its id, its events so far, whether it is still going. */
   current: number | null;
   events: RunEvent[];
@@ -46,23 +47,27 @@ const passed = (run: Simulation) => run.status === "completed" && !!run.result &
 const percent = (n: number, total: number) => `${Math.round((100 * n) / total)}%`;
 
 export function ReviewChecklist(props: Props) {
-  const { skill, detail, setDetail } = props;
+  const { skill, latest, detail, setDetail } = props;
+  const [open, setOpen] = useState<string | null>(null); // the line that is open, kept while a list has the panel
   const [code, setCode] = useState(false);
   const [stats, setStats] = useState<StressResult | null>(null);
   const e = skill.evidence;
-  const steps = skill.program.steps.length;
   const checks = (["start", "end"] as const).flatMap((moment) => (e.video_checks?.[moment] ? [{ moment, ...e.video_checks[moment] }] : []));
   const matches = checks.length ? checks.every((check) => check.matches) : undefined;
-  const latest = props.runs.find((run) => run.skill_id === skill.id && run.status !== "running");
   const score = latest?.result?.score;
   const missed = (latest?.result?.goals ?? []).filter((goal) => goal.met === false);
   const broken = brokenBy(skill);
+  // A replay also plays, so a run counts as going only until it is saved as ended.
+  const live = props.running && !props.runs.some((run) => run.id === props.current && run.status !== "running");
+  // The goals of the run on the stage, or else of the latest run, or else as written, not yet checked.
+  const goalsOf = props.lastGoals ? props.current : latest?.result ? latest.id : null;
   const goals = props.lastGoals ?? latest?.result?.goals ?? skill.goals;
+  const line = (label: string) => ({ label, open: open === label, onOpen: (is: boolean) => setOpen((was) => (is ? label : was === label ? null : was)) });
 
   if (detail)
     return (
       <div className="flex flex-1 flex-col lg:overflow-hidden" data-testid="detail">
-        <div className="flex min-h-12 items-center gap-1 border-y border-line pr-3 pl-3 text-sm font-semibold">
+        <div className="flex min-h-12 items-center gap-1 border-y border-line px-3 text-sm font-semibold">
           <Button variant="ghost" size="icon-sm" aria-label="Back to the checklist" onClick={() => setDetail(null)}>
             <ChevronLeft className="size-4" />
           </Button>
@@ -100,7 +105,9 @@ export function ReviewChecklist(props: Props) {
                   </li>
                 ))}
               </ul>
-              <p className="text-sm text-muted">Checked in the simulator when a run ends, and after every place to decide whether to retry.</p>
+              <p className="text-sm text-muted">
+                {goalsOf !== null && `As run ${goalsOf} left them. `}Checked in the simulator when a run ends, and after every place to decide whether to retry.
+              </p>
             </>
           )}
           {detail === "Runs" && <RunsPanel runs={props.runs} current={props.current} onReplay={props.onReplay} onRerun={props.onRerun} />}
@@ -114,31 +121,35 @@ export function ReviewChecklist(props: Props) {
     <div className="flex flex-1 flex-col lg:overflow-hidden">
       <div className="flex-1 px-5 pb-5 lg:overflow-y-auto" data-testid="checklist">
         <div className="border-t border-line">
-          <Line lead={<Mark state={e.verdict ? true : undefined} />} label="Understood the task">
+          <Line {...line("Understood the task")} lead={<Mark state={e.verdict ? true : undefined} />}>
+            {e.prompt && <p className="text-sm">“{e.prompt}”</p>}
             <p className="text-sm text-muted">
-              {[e.prompt ? `From ${e.video ? "your video and " : ""}“${e.prompt}”` : e.video ? "From your video." : "A person wrote this version.", e.keyframes?.length && `Reenact looked at ${e.keyframes.length} frames of the video.`, e.taught_by]
-                .filter(Boolean)
-                .join(" ")}
+              {[e.video ? "Taught from your video." : !e.prompt && "A person wrote this version.", e.keyframes?.length && `Reenact looked at ${e.keyframes.length} frames of it.`, e.taught_by].filter(Boolean).join(" ")}
             </p>
-            <More onClick={() => setDetail("Steps")}>See the {steps} steps</More>
-            {(skill.intent || e.verdict) && <More onClick={() => setDetail("What Reenact understood")}>What Reenact understood</More>}
+            <More onClick={() => setDetail("Steps")}>See the {skill.program.steps.length} steps</More>
+            {(skill.intent || e.verdict) && <More onClick={() => setDetail("What Reenact understood")}>See what Reenact understood</More>}
           </Line>
-          <Line lead={<Mark state={matches} />} label="Matches your video" answer={matches === undefined ? "Not checked" : matches ? undefined : "Differs"} fail={matches === false}>
+          <Line {...line("Matches your video")} lead={<Mark state={matches} />} answer={matches === undefined ? "Not checked" : matches ? undefined : "Differs"} fail={matches === false}>
             {checks.length === 0 && <p className="text-sm text-muted">There is no video to check against.</p>}
-            {matches && <p className="text-sm text-muted">It starts where your video starts and ends where it ends.</p>}
-            {matches === false &&
-              checks.map((check) => (
-                <div key={check.moment} className="text-sm text-muted">
-                  <p className={check.matches ? "" : "text-fail"}>{CHECKS[check.moment][check.matches ? 0 : 1]}.</p>
-                  {!check.matches && check.differences && <Prose>{check.differences}</Prose>}
-                </div>
-              ))}
+            {checks.map((check) => (
+              <div key={check.moment} className="text-sm text-muted">
+                <p className={check.matches ? "" : "text-fail"}>{CHECKS[check.moment][check.matches ? 0 : 1]}.</p>
+                {!check.matches && check.differences && (
+                  <details>
+                    <summary className="cursor-pointer underline-offset-2 hover:underline">What differs</summary>
+                    <div className="pt-1">
+                      <Prose>{check.differences}</Prose>
+                    </div>
+                  </details>
+                )}
+              </div>
+            ))}
           </Line>
           <Line
-            lead={props.running ? <Loader2 className="size-4 animate-spin text-second" /> : <Mark state={skill.retest ? false : latest ? passed(latest) : undefined} />}
-            label="Passes in the simulator"
-            answer={props.running ? "Running" : score ? `${score.met} of ${score.total} goals` : "Not run"}
-            fail={!props.running && (skill.retest || (!!latest && !passed(latest)))}
+            {...line("Passes in the simulator")}
+            lead={live ? <Loader2 className="size-4 animate-spin text-second" /> : <Mark state={skill.retest ? false : latest ? passed(latest) : undefined} />}
+            answer={live ? "Running" : skill.retest ? "Run it again" : score ? `${score.met} of ${score.total} goals` : "Not run"}
+            fail={!live && (skill.retest || (!!latest && !passed(latest)))}
           >
             {skill.retest && (
               <p className="text-sm text-fail">
@@ -147,19 +158,18 @@ export function ReviewChecklist(props: Props) {
             )}
             {latest ? (
               <p className="text-sm text-muted">
-                Run {latest.id}, {new Date(latest.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.{" "}
-                {missed.length ? `Missed: ${missed.slice(0, 2).map(describeGoal).join("; ")}${missed.length > 2 ? `, and ${missed.length - 2} more` : ""}.` : passed(latest) ? "Every goal was met." : (latest.result?.reason ?? "It stopped early.")}
+                Run {latest.id}, {new Date(latest.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. {outcome(latest, missed)}
               </p>
             ) : (
               <p className="text-sm text-muted">No saved runs yet. Press Run to start one.</p>
             )}
-            {latest && <More onClick={() => props.onReplay(latest.id)}>Replay this run</More>}
+            {latest && <More onClick={() => props.onReplay(latest.id)}>Replay run {latest.id}</More>}
             {props.current !== null && <More onClick={() => setDetail("Log")}>See what happened in run {props.current}</More>}
             <More onClick={() => setDetail("Goals")}>See the {goals.length} goals</More>
             {props.runs.length > 0 && <More onClick={() => setDetail("Runs")}>See all {props.runs.length} runs</More>}
           </Line>
-          <Line lead={<Mark state={stats ? stats.with_checks.perfect_runs === stats.runs : undefined} />} label="Holds up when placing is less exact" answer={stats ? `${percent(stats.with_checks.met, stats.with_checks.total)} of goals` : "Not tested"}>
-            <p className="text-sm text-muted">Runs the skill 10 times with checks and 10 times without, with its learned steps made less exact.</p>
+          <Line {...line("Holds up when placing is off")} lead={<Mark state={stats ? stats.with_checks.perfect_runs === stats.runs : undefined} />} answer={stats ? `${percent(stats.with_checks.met, stats.with_checks.total)} of goals` : "Not tested"}>
+            <p className="text-sm text-muted">The stress test runs the skill 10 times with checks and 10 times without, with its learned steps made less exact.</p>
             <More onClick={() => setDetail("Stress test")}>Open the stress test</More>
           </Line>
         </div>
@@ -175,10 +185,19 @@ export function ReviewChecklist(props: Props) {
   );
 }
 
-/** One line of the checklist: a mark, what was checked, and its answer. Opening one closes the others. */
-function Line({ lead, label, answer, fail, children }: { lead: ReactNode; label: string; answer?: string; fail?: boolean; children: ReactNode }) {
+/** What the latest run came to, in a sentence or two: "The arm would touch the table. Missed: bar 2 on the table, and 2 more." */
+function outcome(run: Simulation, missed: Goal[]): string {
+  if (passed(run)) return "Every goal was met.";
+  const why = run.result?.reason ? `${run.result.reason.replace(/\.$/, "")}.` : !run.result && "It stopped early.";
+  const names = missed.slice(0, 2).map(describeGoal).join("; ");
+  const which = missed.length === run.result?.score.total ? "No goal was met." : missed.length > 0 && `Missed: ${names}${missed.length > 2 ? `, and ${missed.length - 2} more` : ""}.`;
+  return [why, which].filter(Boolean).join(" ");
+}
+
+/** One line of the checklist: a mark, what was checked, and its answer. It opens to a sentence and the ways further in. */
+function Line({ lead, label, answer, fail, open, onOpen, children }: { lead: ReactNode; label: string; answer?: string; fail?: boolean; open: boolean; onOpen: (open: boolean) => void; children: ReactNode }) {
   return (
-    <details name="review-checklist" className="group border-b border-line last:border-b-0">
+    <details open={open} onToggle={(e) => onOpen(e.currentTarget.open)} className="group border-b border-line last:border-b-0">
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
         <span className="flex size-5 shrink-0 items-center">{lead}</span>
         <span className="min-w-0 flex-1 font-medium">{label}</span>
