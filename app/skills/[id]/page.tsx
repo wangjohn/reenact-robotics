@@ -297,12 +297,12 @@ function Review({ skillId }: { skillId: number }) {
             choices={[
               {
                 title: "Skill folder (.zip)",
-                detail: "The skill itself, in the Agent Skills format: SKILL.md, the program, the checks and the scene. Things are named by role, so it works on a rearranged table.",
+                detail: "The skill itself: its steps, goals and scene.",
                 onSelect: () => download("folder"),
               },
               {
                 title: "URScript for a UR5e (.script)",
-                detail: "One passing run in this scene, as joint moves for a real UR arm or its simulator, URSim. It replays this scene's positions and does not look at the table. Not yet tried on a real arm.",
+                detail: "One run as joint moves. Replays this scene and does not look at the table.",
                 onSelect: () => download("urscript"),
               },
             ]}

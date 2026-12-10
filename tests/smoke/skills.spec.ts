@@ -44,7 +44,7 @@ test("Download offers the skill folder and URScript, says what each is, and save
   await page.goto("/skills");
   await page.locator('a[href^="/skills/"]').first().click();
   await page.getByRole("button", { name: "Download" }).click();
-  await expect(page.getByRole("menuitem", { name: /Skill folder/ })).toContainText("Agent Skills");
+  await expect(page.getByRole("menuitem", { name: /Skill folder/ })).toContainText("steps, goals and scene");
   await expect(page.getByRole("menuitem", { name: /URScript/ })).toContainText("does not look at the table");
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: /Skill folder/ }).click()]);
   expect(file.suggestedFilename()).toMatch(/-v\d+\.zip$/);
