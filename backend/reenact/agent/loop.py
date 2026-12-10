@@ -491,7 +491,7 @@ class AgentSession:
             return
         with db.SessionLocal() as s:
             skill = s.get(db.Skill, self.skill_id)
-            skill.evidence = {**skill.evidence, "verdict": verdict, "video_checks": self.video_checks}
+            skill.evidence = {**skill.evidence, "verdict": verdict, "video_checks": self.video_checks, "driver_version": REFERENCE["version"]}
             s.commit()
         self.log("done", "Ready for you to review")
         self._update(status="ready")

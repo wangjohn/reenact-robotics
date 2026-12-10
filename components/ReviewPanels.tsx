@@ -134,6 +134,7 @@ export function EvidencePanel({ skill }: { skill: Skill }) {
           )
         }
       >
+        {skill.retest && <p className="text-sm text-fail">Tested before the arm&apos;s driver last changed. Run it again to see that it still works.</p>}
         {e.verdict ? <Prose>{all ? e.verdict : verdict[0]}</Prose> : <p className="text-sm text-muted">None. A person wrote this version.</p>}
       </Section>
       {understood.length > 0 && (

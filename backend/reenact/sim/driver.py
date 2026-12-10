@@ -19,6 +19,7 @@ from .world import FINGER_CLEARANCE, FPS, HOME, World
 
 REFERENCE = {
     "device": "simulated-ur5e",
+    "version": 2,  # raise it when the driver comes to refuse moves it made before: skills tested on an older one are flagged
     "kind": "simulation",
     "simulator": f"MuJoCo {mujoco.__version__}",
     "capabilities": ["move_to", "grip", "move_until", "wait"],

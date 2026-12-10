@@ -15,6 +15,7 @@ from reenact import db, service
 from reenact.examples import RECORDINGS_DIR
 from reenact.runtime.reference import example
 from reenact.runtime.skill import SkillInput, import_files
+from reenact.sim.driver import REFERENCE
 from reenact.sim.scene import SceneSpec
 from reenact.sim.world import World
 
@@ -187,7 +188,11 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
             break
         time.sleep(0.05)
     assert state["status"] == "ready", state["log"]
-    evidence = client.get(f"/api/skills/{state['skill_id']}").json()["evidence"]
+    taught = client.get(f"/api/skills/{state['skill_id']}").json()
+    evidence = taught["evidence"]
+    assert not taught["retest"]
+    monkeypatch.setitem(REFERENCE, "version", REFERENCE["version"] + 1)  # the driver changes: what it tested may no longer run
+    assert client.get(f"/api/skills/{state['skill_id']}").json()["retest"]
     assert state["scene_id"] and evidence["verdict"] == "It works."
     assert evidence["video_checks"] == {"start": {"matches": False, "differences": "plate is further left"}, "end": {"matches": True, "differences": "None"}}
     assert "before the task:\nplate is further left" in seen[4]["content"][0]["content"][-1]["text"]  # Claude is told, so it can fix the scene
