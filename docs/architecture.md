@@ -73,6 +73,19 @@ One session may work for `SESSION_MINUTES` (10, not counting the wait for an ans
 `SESSION_DOLLARS` (2), both in `agent/loop.py`. A session that ends, or is cut short, without a passing
 test run of the skill it wrote ends as `failed` with the reason, never as ready.
 
+## Code today, model later
+
+Today an approved skill runs mostly as code. The program does the routine steps, and a model is called at
+one point: if a step fails and its retries run out, Reenact asks Claude to choose a recovery from a fixed
+list (retry, put it back and skip it, or stop and call a person). Claude cannot move the arm or change the
+program.
+
+That split is where the build stands, not where it is meant to stay. A skill records what the task is: the
+intent, the things by role, the checks that say it worked, and what to do when it did not. None of that
+depends on who carries a step out. The plan is for steps to move from the program to the model as models
+get reliable, with the program kept as the fallback and the skill's checks deciding when: a step moves once
+the model passes its checks as often as the code does. That handover is not built yet.
+
 ## Why one backend process
 
 The backend keeps runs in progress in memory and uses a process lock in place of row locks, so it runs
