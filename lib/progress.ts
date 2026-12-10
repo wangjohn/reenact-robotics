@@ -65,6 +65,7 @@ export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(
 
 const ENDED: Record<Exclude<TeachingSession["status"], "working">, string> = {
   ready: "Ready for you to review",
+  failed: "Couldn't get this to pass",
   stopped: "Stopped",
   declined: "Reenact could not learn a skill from this video",
   error: "Something went wrong",
@@ -165,7 +166,9 @@ export function progress(session: TeachingSession): Progress {
 
   const running = log.findLast((e) => e.kind === "tool" && e.status === "running");
   const live = !working
-    ? session.status === "ready" ? (lastRun?.passed ? `It passed its last test run: ${lastRun.detail}.` : "Look it over before you approve it.") : ""
+    ? session.status === "ready" ? (lastRun?.passed ? `It passed its last test run: ${lastRun.detail}.` : "Look it over before you approve it.")
+      // The closing line says why: the run that failed, or the limit on time or money that ended the work.
+      : session.status === "failed" ? (log.findLast((e) => e.kind === "done")?.text ?? "") : ""
     : waiting
       ? "One answer needed before it goes on."
       : running

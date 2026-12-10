@@ -144,7 +144,7 @@ export type LogEntry = {
 
 export type TeachingSession = {
   id: number;
-  status: "working" | "ready" | "stopped" | "declined" | "error";
+  status: "working" | "ready" | "failed" | "stopped" | "declined" | "error";
   prompt: string;
   correction: string | null;
   video_name: string | null;
