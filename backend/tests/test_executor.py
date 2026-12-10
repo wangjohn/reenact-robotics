@@ -263,6 +263,29 @@ def test_blocks_stand_on_end_and_a_block_laid_across_two_rests_on_both():
     assert world.tilt("block_3") == pytest.approx(90, abs=2)  # laid flat across the first two
 
 
+@pytest.mark.parametrize("skill, scene", [(TOWER, TOWER_SCENE), (SMILEY, SMILEY_SCENE)])
+def test_a_held_thing_never_turns_or_slides_in_the_fingers(skill, scene, monkeypatch):
+    """Standing a block on end or tipping a pencil to write is the wrist's work: the grip itself stays as it closed."""
+    advance, grip, moved = World.advance, {}, [0.0, 0.0]
+
+    def in_hand(world):
+        hand, thing = world.data.xmat[world._gripper].reshape(3, 3), world.model.body(world.held).id
+        return hand.T @ world.data.xmat[thing].reshape(3, 3), hand.T @ (world.data.xpos[thing] - world.data.xpos[world._gripper])
+
+    def watched(world, *args):
+        advance(world, *args)
+        if world.held != grip.get("thing"):  # a new hold (or none): the grip as it closed
+            grip.update(thing=world.held, at=in_hand(world) if world.held else None)
+        elif world.held:
+            (turn, place), (turn0, place0) = in_hand(world), grip["at"]
+            moved[0] = max(moved[0], np.degrees(np.arccos(np.clip((np.trace(turn0.T @ turn) - 1) / 2, -1, 1))))
+            moved[1] = max(moved[1], np.linalg.norm(place - place0))
+
+    monkeypatch.setattr(World, "advance", watched)
+    assert run_skill(skill, World(scene), verification=True).status == "completed"
+    assert moved[0] < 1 and moved[1] < 0.002  # degrees and meters: the give of the simulated grip, not a turn
+
+
 def test_dominoes_too_far_apart_do_not_all_fall_and_the_goal_says_so():
     skill = DOMINOES.model_copy(deep=True)
     for step in skill.program.steps:
