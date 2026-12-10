@@ -26,6 +26,9 @@ LEARNED_SIGMA_M = 0.006
 SLIP_M = 0.015
 
 
+# Moves the driver works out and refuses before the arm moves: trying the same step again changes nothing.
+REFUSED = ("unreachable", "no_room", "outside_workspace", "too_wide", "fixed")
+
 MAX_CALL_DEPTH = 8  # routines calling routines
 
 
@@ -232,6 +235,8 @@ class _Run:
             except (StepFailure, DriverError, KeyError) as error:
                 reason = str(error).strip('"')
                 self.emit("step_failed", path=path, op=step.op, attempt=attempt, reason=reason, forced=slip)
+                if getattr(error, "code", None) in REFUSED:
+                    break  # nothing moved, so the same try would be refused again
         if self.checks:  # a bare policy carries on regardless
             self.escalate(step, path, reason)
 

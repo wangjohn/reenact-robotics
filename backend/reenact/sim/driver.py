@@ -43,6 +43,7 @@ STAND_TILT = -90.0  # tilted this way, the UR5e's wrist sits above the tool, not
 PLAN_BUDGET = 40  # most straight lines and swings tried while planning one series of moves
 SWING_SPEED = 1.5  # radians a second: the fastest joint, swinging to another arm pose
 REHEARSE_MARGIN = 0.001  # meters: how near a rehearsed arm may come to something before it counts as touching
+GRASP_CLEARANCES = (FINGER_CLEARANCE, FINGER_CLEARANCE / 2)  # meters each side: how far past a thing the fingers open to grasp it
 FINGER_REACH = 0.012  # half the width of a fingertip pad: how close to a thing's end a grasp can be
 
 
@@ -261,7 +262,7 @@ class Driver:
             steps = max(1, math.ceil(np.abs(end - q).max() / (SWING_SPEED / FPS)))
             frames = [(yaw + (end_yaw - yaw) * i / steps, tilt + (end_tilt - tilt) * i / steps, q + (end - q) * i / steps)
                       for i in range(1, steps + 1)]
-            if not any(self._touches(f[2], robot, allowed) for f in frames):
+            if not any(self._touches(f[2], robot, allowed) for f in reversed(frames)):  # the end first: it is the likeliest touch
                 yield frames
 
     def _touching(self, q, robot) -> set[str]:
@@ -433,10 +434,23 @@ class Driver:
         if w.held:
             raise DriverError("already_holding", f"The gripper is already holding {w.held}")
         self._fits(name)
-        self.open_to(min(thing.size[:2]) + 2 * FINGER_CLEARANCE)  # no wider than it needs: its neighbors stay put
-        p = w.position(name) + w.length_axis(name) * along
-        grasp = np.array([p[0], p[1], max(p[2], w.surface_height(p[:2], ignore=name) + MIN_GRASP_HEIGHT)])
-        self.travel_to(grasp, w.yaw(name) + (0 if thing.size[0] <= thing.size[1] else 90))
+        yaw = w.yaw(name) + (0 if thing.size[0] <= thing.size[1] else 90)
+        end = max(thing.size[:2]) / 2 - FINGER_REACH
+        problem = None
+        # Where its neighbors leave no room for the fingers, open them less, or grasp a long thing nearer an end.
+        for shift, clearance in itertools.product((0.0, end, -end) if along == 0 and end > FINGER_REACH else (along,), GRASP_CLEARANCES):
+            self.open_to(min(thing.size[:2]) + 2 * clearance)  # no wider than it needs: its neighbors stay put
+            p = w.position(name) + w.length_axis(name) * shift
+            grasp = np.array([p[0], p[1], max(p[2], w.surface_height(p[:2], ignore=name) + MIN_GRASP_HEIGHT)])
+            try:
+                self.travel_to(grasp, yaw)
+                break
+            except DriverError as error:
+                if error.code != "unreachable":
+                    raise
+                problem = problem or str(error)
+        else:
+            raise DriverError("no_room", f"The fingers cannot get around {name}: {problem[0].lower()}{problem[1:]}")
         if w.between_fingers() != name:  # the same test a program's own grip step makes
             raise DriverError("nothing_to_grasp", f"{name} is not between the fingers")
         w.hold(name)
