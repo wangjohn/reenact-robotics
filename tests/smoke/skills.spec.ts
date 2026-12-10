@@ -28,3 +28,14 @@ test("a link from before skills and sessions had their own addresses still opens
   await expect(page).toHaveURL(new RegExp(`/skills/${id}$`));
   await expect(page.getByTestId("panel").getByRole("heading", { level: 1 })).toBeVisible();
 });
+
+test("the account menu at the foot of the sidebar leads to Settings, with the sidebar open or closed", async ({ page }) => {
+  await page.goto("/skills");
+  await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Settings" })).toHaveCount(0); // it lives in the account menu now
+  await page.getByRole("button", { name: "Close the sidebar" }).click();
+  await page.getByRole("button", { name: "Account" }).click();
+  await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeInViewport(); // the narrow sidebar does not clip the menu
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole("menu", { name: "Account" })).toBeHidden();
+});
