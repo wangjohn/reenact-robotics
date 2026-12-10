@@ -431,7 +431,7 @@ def test_a_thing_with_little_room_beside_it_is_grasped_with_the_fingers_opened_l
 
 def test_a_thing_the_fingers_cannot_get_around_stops_the_run_without_trying_again():
     skill = SkillInput(name="take-middle", description="d", intent="i",
-                       program={"steps": [{"op": "pick", "object": "middle", "retries": 2}, {"op": "place", "on": "table", "offset": [0.2, 0.4]}]},
+                       program={"steps": [{"op": "move", "to": "table", "offset": [0.2, 0.4], "height": 0.1}, {"op": "pick", "object": "middle", "retries": 2}, {"op": "place", "on": "table", "offset": [0.2, 0.4]}]},
                        goals=[{"object": "middle", "on": "table", "offset": [0.2, 0.4]}])
     result = run_skill(skill, World(crowded(0.008, length=0.04)), verification=True)
     assert result.status == "stopped" and result.reason.startswith("The fingers cannot get around middle: the arm would touch")

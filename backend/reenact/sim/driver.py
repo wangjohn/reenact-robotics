@@ -19,7 +19,7 @@ from .world import FINGER_CLEARANCE, FPS, HOME, World
 
 REFERENCE = {
     "device": "simulated-ur5e",
-    "version": 2,  # raise it when the driver comes to refuse moves it made before: skills tested on an older one are flagged
+    "version": 2,  # raise it when the driver comes to refuse moves it made before: skills last run on an older one are flagged
     "kind": "simulation",
     "simulator": f"MuJoCo {mujoco.__version__}",
     "capabilities": ["move_to", "grip", "move_until", "wait"],
@@ -100,6 +100,11 @@ class Driver:
         self._leaving: str | None = None  # a thing just let go of, that the fingers may brush while backing off it
         self.yaw = 0.0  # gripper rotation about the vertical, degrees
         self.tilt = 0.0  # gripper tilt about its finger axis, degrees; 0 points straight down
+
+    @property
+    def joints(self) -> np.ndarray:
+        """The arm's joints as last commanded."""
+        return self._q.copy()
 
     @property
     def position(self) -> np.ndarray:

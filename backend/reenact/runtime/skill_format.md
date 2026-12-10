@@ -49,6 +49,7 @@ steps they are built from:
   what a thing is. Properties are color, shape, name, width, length and height; op is one of `== != >= <= > <`.
 
 Any of these steps may carry `"retries"` (extra attempts, 0 to 5) and `"on_fail"` (`"escalate"` or `"stop"`).
+A try in which the arm never moved (the driver refused the move) is not repeated: it would fail the same way.
 
 ## checks.json
 

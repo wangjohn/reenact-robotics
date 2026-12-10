@@ -193,6 +193,8 @@ def test_the_agent_builds_a_scene_writes_a_skill_and_tests_it(client, monkeypatc
     assert not taught["retest"]
     monkeypatch.setitem(REFERENCE, "version", REFERENCE["version"] + 1)  # the driver changes: what it tested may no longer run
     assert client.get(f"/api/skills/{state['skill_id']}").json()["retest"]
+    service.start_simulation(state["skill_id"], wait=True)  # a run that meets every goal on the new driver settles it
+    assert not client.get(f"/api/skills/{state['skill_id']}").json()["retest"]
     assert state["scene_id"] and evidence["verdict"] == "It works."
     assert evidence["video_checks"] == {"start": {"matches": False, "differences": "plate is further left"}, "end": {"matches": True, "differences": "None"}}
     assert "before the task:\nplate is further left" in seen[4]["content"][0]["content"][-1]["text"]  # Claude is told, so it can fix the scene

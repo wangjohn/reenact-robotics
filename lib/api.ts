@@ -56,7 +56,7 @@ export type Skill = {
     recorded?: boolean;
   };
   approved: boolean;
-  /** Tested on an older arm driver: it may no longer run. */
+  /** No run has met every goal on this version of the arm driver: it may no longer work. */
   retest?: boolean;
   /** Who approved this version (their user id) and when. Null for an approval from before these were kept. */
   approved_by: string | null;
