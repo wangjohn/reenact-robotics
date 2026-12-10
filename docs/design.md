@@ -8,9 +8,10 @@ covers that. `research-and-requirements.md` holds the survey, market and product
 
 A web app where you teach a simulated robot arm a tabletop task by showing it a video. Claude watches
 the video, builds a simulated scene to match, asks when something is unclear, tests its work in simulation, and writes a skill: a readable folder
-holding the intent, a deterministic program, and checks. The skill runs with no model in the loop,
-survives a rearranged bench, and calls Claude only when something goes wrong that the program can't
-handle.
+holding the intent, a program, and checks. Today the skill runs mostly as code, survives a rearranged
+bench, and calls Claude only when something goes wrong that the program can't handle. The skill is the
+part meant to last: as models get more reliable, they run more of its steps and the program becomes the
+fallback.
 
 **The first tasks.** Put a pen in a tray, sort blocks by color, pack a kit, stack blocks, build a
 Jenga tower. One arm, a tabletop, rigid things. (The first version was a single lab task: sorting
@@ -20,8 +21,11 @@ sample tubes by a reader's value. The demo beats below still use it as their exa
 
 - Things are named by role (`tray`, `kit_tray.spot_2`), never by table coordinates, so a skill
   survives a shuffled scene.
-- The program is code. Claude is called at run time only after a step's retries are spent, and it can
-  only choose from a fixed list of approved recoveries.
+- Today the program is code. Claude is called at run time only after a step's retries are spent, and it
+  can only choose from a fixed list of approved recoveries.
+- The skill outlasts that split. Its intent, roles and checks do not depend on who carries a step out,
+  so a step can move from the program to the model once the model passes the step's checks as often as
+  the code does. This handover is planned, not built.
 - Only the driver moves the arm, and it enforces the limits.
 - A skill is for verification runs only until a person approves it. Editing it clears the approval.
 
@@ -33,7 +37,7 @@ sample tubes by a reader's value. The demo beats below still use it as their exa
 | 2 | Save | The skill appears in three tabs: intent, program, checks | Output is readable and editable, not weights |
 | 3 | Verify | The arm runs the skill in simulation. Claude compares what the run changed with what the video changed from its first frame to its last, and gives a verdict | Self-checking before a human approves |
 | 4 | Reuse | Press "Shuffle bench". Racks and reader move. The same skill runs correctly | Skill, not replay |
-| 5 | Fail and recover | The learned "seat tube" step leaves the tube tilted. The check fails, the program retries. When retries run out, Claude reads the intent and picks an approved recovery | Code runs; the model handles exceptions |
+| 5 | Fail and recover | The learned "seat tube" step leaves the tube tilted. The check fails, the program retries. When retries run out, Claude reads the intent and picks an approved recovery | Today code runs the routine steps; the model handles exceptions |
 | 6 | Reliability | Drag "policy noise", press "Run 20". Success with and without checks is shown side by side | Why the hybrid beats a bare learned policy |
 | 7 | Compose (if time) | "Restock the input rack, then sort every tube" builds a new skill from two saved ones | The library compounds |
 
@@ -111,7 +115,8 @@ rates show the mechanism and are not evidence about real action models.
 read an uploaded document, list the bench, ask the teacher, write the skill, run a simulation,
 compare the result with the video) and decides the order. Screen 2 shows each call as it happens.
 
-**At run time** Claude is called only to pick an approved recovery.
+**At run time**, today, Claude is called only to pick an approved recovery. Later the model runs the
+steps it passes the checks on, and the program is the fallback.
 
 **Evaluation (planned).** Record about ten videos of tasks from 3 to 12 steps, run the loop on each,
 and report how often the program is right by number of steps. This is first-hand evidence for the

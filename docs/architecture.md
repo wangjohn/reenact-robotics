@@ -88,3 +88,6 @@ from its last finished step. A simulation run in progress stops.
   Its success rates say nothing about real models.
 - The driver has the shape of a Model Hardware Standard driver. It does not use the standard.
 - Claude sees sampled frames, not video.
+- A run is mostly code. The only call to a model during a run is the choice of a recovery after a step's
+  retries run out. Handing whole steps to the model, with the skill's checks deciding when, is the
+  direction and is not built.
