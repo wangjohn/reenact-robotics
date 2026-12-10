@@ -1,7 +1,7 @@
 "use client";
 
 import { Entry } from "./Entry";
-import { Button, ButtonLink } from "./ui";
+import { Button } from "./ui";
 
 /** What a page shows in place of itself when it breaks. */
 export function Crash({ retry }: { retry: () => void }) {
@@ -12,7 +12,9 @@ export function Crash({ retry }: { retry: () => void }) {
         <Button variant="ink" className="flex-1" onClick={retry}>
           Try again
         </Button>
-        <ButtonLink href="/">Go to Home</ButtonLink>
+        {/* A fresh load, not a link: a link to the page that broke would change nothing, and what broke may be the app around the page. */}
+        {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
+        <Button onClick={() => window.location.assign("/")}>Go to Home</Button>
       </div>
     </Entry>
   );
