@@ -298,6 +298,8 @@ def test_every_call_needs_a_member_and_organizations_share_nothing(client, monke
     # An approval remembers who gave it and when.
     approved = client.post(f"/api/skills/{skill['id']}/approve", headers=one).json()
     assert approved["approved"] and approved["approved_by"] == "user-1" and approved["approved_at"]
+    again = client.post(f"/api/skills/{skill['id']}/approve", headers=token(org="org-1", sub="user-2")).json()
+    assert (again["approved_by"], again["approved_at"]) == ("user-1", approved["approved_at"])  # the first approval stands
     client.post(f"/api/sessions/{session['id']}/stop", headers=one)
     client.post(f"/api/simulations/{run['id']}/stop", headers=one)
 

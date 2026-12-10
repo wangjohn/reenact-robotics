@@ -220,10 +220,9 @@ def download_skill(skill_id: int) -> Response:
 def approve_skill(skill_id: int) -> dict:
     with db.SessionLocal() as s:
         row = service.get(s, db.Skill, skill_id, "skill")
-        row.approved = True
-        row.approved_by = db.current_user.get()
-        row.approved_at = datetime.now(UTC)
-        s.commit()
+        if not row.approved:  # approving again keeps the first approval
+            row.approved, row.approved_by, row.approved_at = True, db.current_user.get(), datetime.now(UTC)
+            s.commit()
         return service.skill_json(row)
 
 
