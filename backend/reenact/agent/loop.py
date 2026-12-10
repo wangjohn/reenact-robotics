@@ -30,7 +30,7 @@ from sqlalchemy import or_, select, update
 from .. import db, service, spend
 from ..runtime.executor import RecoverRequest, policy_recover
 from ..runtime.skill import RECOVERIES, RECOVERY_LABELS, Recovery, SkillInput, skill_markdown
-from ..sim.driver import REFERENCE
+from ..sim.driver import REFERENCE, Driver, DriverError
 from ..sim.scene import SceneSpec
 from ..sim.world import World
 from ..viewer import CAMERAS, render
@@ -72,6 +72,20 @@ def _text(value) -> dict:
 
 def _image(image) -> dict:
     return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": frames.jpeg_b64(image)}}
+
+
+def no_room(scene: SceneSpec) -> str:
+    """Which movable things lie too close to others for the fingers to get around them, as a note for the model."""
+    driver, tight = Driver(World(scene)), []
+    for thing in scene.things:
+        with contextlib.suppress(DriverError):  # too wide to grasp at all: the prompt covers that
+            problem = None if thing.fixed else driver.no_room(thing.name)
+            if problem:
+                tight.append(f"{thing.name} ({problem[0].lower()}{problem[1:]})")
+    if not tight:
+        return ""
+    return (f" The fingers have no room to pick up, where they lie now: {', '.join(tight)}. If the video shows more room around them, "
+            "build the scene again with them further apart. If they really lie this close, pick up the things beside them first.")
 
 
 class ToolError(Exception):
@@ -292,7 +306,7 @@ class AgentSession:
             self.video_times["start"] = float(args["video_time_s"])
         check, checked = self.check_against_video("start", world, views)
         again = " The skill was written for the old scene: call write_skill again." if self.skill_id else ""
-        content = [_text(f"Built.{again} The scene from the front and from above:"), *map(_image, views), *check]
+        content = [_text(f"Built.{again}{no_room(scene)} The scene from the front and from above:"), *map(_image, views), *check]
         return content, f"{len(scene.things)} things", {**self.picture(views), **checked}
 
     def tool_look_at_scene(self, args: dict) -> ToolResult:

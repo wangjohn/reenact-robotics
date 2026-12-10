@@ -7,6 +7,7 @@ and enforced limits) but does not use the standard.
 
 from __future__ import annotations
 
+import contextlib
 import itertools
 import math
 
@@ -18,6 +19,7 @@ from .world import FINGER_CLEARANCE, FPS, HOME, World
 
 REFERENCE = {
     "device": "simulated-ur5e",
+    "version": 2,  # raise it when the driver comes to refuse moves it made before: skills last run on an older one are flagged
     "kind": "simulation",
     "simulator": f"MuJoCo {mujoco.__version__}",
     "capabilities": ["move_to", "grip", "move_until", "wait"],
@@ -44,6 +46,7 @@ STAND_TILT = -90.0  # tilted this way, the UR5e's wrist sits above the tool, not
 PLAN_BUDGET = 40  # most straight lines and swings tried while planning one series of moves
 SWING_SPEED = 1.5  # radians a second: the fastest joint, swinging to another arm pose
 REHEARSE_MARGIN = 0.001  # meters: how near a rehearsed arm may come to something before it counts as touching
+GRASP_CLEARANCES = (FINGER_CLEARANCE, FINGER_CLEARANCE / 2)  # meters each side: how far past a thing the fingers open to grasp it
 FINGER_REACH = 0.012  # half the width of a fingertip pad: how close to a thing's end a grasp can be
 
 
@@ -90,12 +93,18 @@ class Driver:
         self._rest = self._q.copy()  # the arm's pose at the start: elbow up, out of the way
         m = world.model
         self._robot = frozenset(b for b in range(m.nbody) if m.body(b).name.startswith("robot/") and m.body(b).name != "robot/base")
+        self._hand = frozenset(b for b in self._robot if m.body(b).name in ("robot/gripper", "robot/finger_left", "robot/finger_right"))
         # By body id: its name, and whether planning must keep clear of it (the table and every thing)
         self._names = [m.body(b).name for b in range(m.nbody)]
         self._solid = [n == "world" or world.scene.thing(n) is not None for n in self._names]
         self._leaving: str | None = None  # a thing just let go of, that the fingers may brush while backing off it
         self.yaw = 0.0  # gripper rotation about the vertical, degrees
         self.tilt = 0.0  # gripper tilt about its finger axis, degrees; 0 points straight down
+
+    @property
+    def joints(self) -> np.ndarray:
+        """The arm's joints as last commanded."""
+        return self._q.copy()
 
     @property
     def position(self) -> np.ndarray:
@@ -191,16 +200,21 @@ class Driver:
         move cannot be made, the arm may instead swing its joints to another pose holding the tool the same way
         at that move's target. Returns each move's target and its frames, for follow(); raises
         DriverError("unreachable") naming the first problem if no way through is found."""
-        m = self.world.model
         robot = self._robot
-        # The arm sags and lags a little behind its commands, so count a near miss as a touch.
-        margins = m.geom_margin.copy()
-        m.geom_margin[np.isin(m.geom_bodyid, list(robot))] = REHEARSE_MARGIN
-        try:
+        with self._rehearsing():
             # What it touches already (a thing just let go of, the one beside what it just picked) it may move away from.
             touching = self._touching(self._q, robot) | set(allowed)
             budget = [PLAN_BUDGET if swing else 0]
             return self._plan(list(moves), 0, (self.position, self.yaw, self.tilt, self._q), robot, (touching, set(allowed)), budget)
+
+    @contextlib.contextmanager
+    def _rehearsing(self):
+        """While working a move out: the arm sags and lags a little behind its commands, so a near miss counts as a touch."""
+        m = self.world.model
+        margins = m.geom_margin.copy()
+        m.geom_margin[np.isin(m.geom_bodyid, list(self._robot))] = REHEARSE_MARGIN
+        try:
+            yield
         finally:
             m.geom_margin[:] = margins
 
@@ -262,7 +276,7 @@ class Driver:
             steps = max(1, math.ceil(np.abs(end - q).max() / (SWING_SPEED / FPS)))
             frames = [(yaw + (end_yaw - yaw) * i / steps, tilt + (end_tilt - tilt) * i / steps, q + (end - q) * i / steps)
                       for i in range(1, steps + 1)]
-            if not any(self._touches(f[2], robot, allowed) for f in frames):
+            if not any(self._touches(f[2], robot, allowed) for f in reversed(frames)):  # the end first: it is the likeliest touch
                 yield frames
 
     def _touching(self, q, robot) -> set[str]:
@@ -426,6 +440,33 @@ class Driver:
         if width > 2 * FINGER_OPEN:
             raise DriverError("too_wide", f"{name} is {width * 100:.0f} cm across, wider than the gripper opens ({2 * FINGER_OPEN * 100:.0f} cm)")
 
+    def _grasps(self, name: str, along: float = 0.0):
+        """The ways to grasp a thing from above, best first, as (tool point, yaw), the fingers opened for each as it
+        comes. Where its neighbors leave little room the fingers open less, or grasp a long thing nearer an end."""
+        w = self.world
+        thing = w.thing(name)
+        self._fits(name)
+        yaw = w.yaw(name) + (0 if thing.size[0] <= thing.size[1] else 90)
+        end = max(thing.size[:2]) / 2 - FINGER_REACH
+        for shift, clearance in itertools.product((0.0, end, -end) if along == 0 and end > FINGER_REACH else (along,), GRASP_CLEARANCES):
+            self.open_to(min(thing.size[:2]) + 2 * clearance)  # no wider than it needs: its neighbors stay put
+            p = w.position(name) + w.length_axis(name) * shift
+            yield np.array([p[0], p[1], max(p[2], w.surface_height(p[:2], ignore=name) + MIN_GRASP_HEIGHT)]), yaw
+
+    def _hand_touches(self, target, yaw: float) -> str | None:
+        """What the gripper would touch with the tool point at a target, pointing down: a sentence, or None."""
+        with self._rehearsing():
+            try:
+                return self._touches(self._solve(np.asarray(target), yaw, 0.0, self._q), self._hand)
+            except DriverError:
+                return None  # not reachable from this pose: the planner looks for another
+
+    def no_room(self, name: str) -> str | None:
+        """Why the fingers cannot get around a movable thing where it lies, or None if there is room for a grasp.
+        Only the fingers move."""
+        problems = [self._hand_touches(grasp, yaw) for grasp, yaw in self._grasps(name)]
+        return problems[0] if all(problems) else None
+
     def pick(self, name: str, along: float = 0.0) -> None:
         """Grasp a thing from above, fingers across its narrow side, `along` meters from its center along its length."""
         w = self.world
@@ -434,11 +475,20 @@ class Driver:
             raise DriverError("fixed", f"{name} is fixed and cannot be picked up")
         if w.held:
             raise DriverError("already_holding", f"The gripper is already holding {w.held}")
-        self._fits(name)
-        self.open_to(min(thing.size[:2]) + 2 * FINGER_CLEARANCE)  # no wider than it needs: its neighbors stay put
-        p = w.position(name) + w.length_axis(name) * along
-        grasp = np.array([p[0], p[1], max(p[2], w.surface_height(p[:2], ignore=name) + MIN_GRASP_HEIGHT)])
-        self.travel_to(grasp, w.yaw(name) + (0 if thing.size[0] <= thing.size[1] else 90))
+        problem = None
+        for grasp, yaw in self._grasps(name, along):
+            blocked = self._hand_touches(grasp, yaw)  # no arm pose helps where the gripper itself has no room
+            try:
+                if not blocked:
+                    self.travel_to(grasp, yaw)
+                    break
+            except DriverError as error:
+                if error.code != "unreachable":
+                    raise
+                blocked = str(error)
+            problem = problem or blocked
+        else:
+            raise DriverError("no_room", f"The fingers cannot get around {name}: {problem[0].lower()}{problem[1:]}")
         if w.between_fingers() != name:  # the same test a program's own grip step makes
             raise DriverError("nothing_to_grasp", f"{name} is not between the fingers")
         w.hold(name)

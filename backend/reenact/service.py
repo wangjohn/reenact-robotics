@@ -17,6 +17,7 @@ from sqlalchemy import func, select, update
 from . import db, examples
 from .runtime.executor import Recover, RunResult, policy_recover, run_skill, validate_skill
 from .runtime.skill import SkillInput, export_files, export_zip
+from .sim.driver import REFERENCE
 from .sim.scene import WALL, SceneSpec
 from .sim.world import World
 
@@ -170,11 +171,18 @@ def skill_input(row: db.Skill) -> SkillInput:
     )
 
 
+def _retest(row: db.Skill) -> bool:
+    """A taught skill that no run has finished with every goal met on this version of the driver: an older one may
+    have made moves this one refuses."""
+    return row.session_id is not None and not row.evidence.get("recorded") and row.evidence.get("driver_version") != REFERENCE["version"]
+
+
 def skill_json(row: db.Skill) -> dict:
     return {
         "id": row.id, "root_id": row.root_id, "name": row.name, "version": row.version, "description": row.description,
         "intent": row.intent, "program": row.program, "goals": row.goals, "scene_id": row.scene_id, "evidence": row.evidence,
         "approved": row.approved, "approved_by": row.approved_by,
+        "retest": _retest(row),
         "approved_at": utc_iso(row.approved_at), "session_id": row.session_id, "created_at": row.created_at.isoformat(),
     }
 
@@ -265,6 +273,9 @@ def start_simulation(
                 row.final_state = world.snapshot()
                 row.n_frames = len(world.recording.frames)
                 row.frames = world.recording.to_bytes()
+                taught = s.get(db.Skill, skill_id)
+                if _retest(taught) and result.status == "completed" and all(g["met"] for g in result.goals):
+                    taught.evidence = {**taught.evidence, "driver_version": REFERENCE["version"]}
                 s.commit()
             live_runs.pop(sim_id, None)
 
