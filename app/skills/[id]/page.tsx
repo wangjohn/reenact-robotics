@@ -169,7 +169,7 @@ function Review({ skillId }: { skillId: number }) {
                   Try again
                 </Button>
               </>
-            ) : mock === "d" ? (
+            ) : mock === "d" || mock === "e" ? (
               <StatusPill tone="pending">Needs review</StatusPill>
             ) : (
               <Button variant="primary" size="sm" disabled={running || busy} onClick={() => void approve()}>

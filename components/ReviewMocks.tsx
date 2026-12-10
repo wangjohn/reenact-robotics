@@ -1,7 +1,7 @@
 "use client";
 
 /* MOCKS ONLY, not for merge: four ways to arrange the Review side panel, opened with ?mock=a|b|c|d. */
-import { Check, ChevronDown, Loader2, Play, RotateCcw, Square, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, Play, RotateCcw, Square, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Prose, sections } from "@/components/Prose";
 import { StepRows } from "@/components/StepRows";
@@ -33,9 +33,9 @@ function Mark({ state }: { state?: boolean | "running" | "stopped" }) {
 const runMark = (run: Simulation) => (run.status === "running" ? "running" : run.status === "stopped" ? "stopped" : passed(run));
 
 /** A line that opens: a mark or nothing, a label, a short answer on the right. */
-function Fold({ lead, label, answer, tone, open, children }: { lead?: ReactNode; label: ReactNode; answer?: ReactNode; tone?: "fail"; open?: boolean; children: ReactNode }) {
+function Fold({ lead, label, answer, tone, open, group, children }: { lead?: ReactNode; label: ReactNode; answer?: ReactNode; tone?: "fail"; open?: boolean; group?: string; children: ReactNode }) {
   return (
-    <details open={open} className="group border-b border-line last:border-b-0">
+    <details open={open} name={group} className="group border-b border-line last:border-b-0">
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
         {lead !== undefined && <span className="flex size-5 shrink-0 items-center">{lead}</span>}
         <span className="min-w-0 flex-1 font-medium">{label}</span>
@@ -353,7 +353,85 @@ function Checklist({ bag }: { bag: MockBag }) {
   );
 }
 
+/** A line that leads to the full list, which takes over the panel until you go back. */
+function More({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return (
+    <button type="button" className="-mx-2 mt-1 flex h-9 w-[calc(100%+1rem)] items-center justify-between rounded-control px-2 text-left text-sm text-muted hover:bg-ground hover:text-ink" onClick={onClick}>
+      {children}
+      <ChevronRight className="size-4" />
+    </button>
+  );
+}
+
+/** E. The checklist, quieter: four lines, one open at a time, a sentence each. The long lists are one press further, on their own. */
+function QuietChecklist({ bag }: { bag: MockBag }) {
+  const [detail, setDetail] = useState<null | "Steps" | "Goals" | "Runs">(null);
+  const { skill, runs } = bag;
+  const video = videoAnswer(skill);
+  const done = runs.filter((r) => r.status !== "running");
+  const latest = done[0];
+  const ok = latest ? passed(latest) : undefined;
+  const steps = skill.program.steps.length;
+  const missed = (latest?.result?.goals ?? []).filter((g) => g.met === false);
+  if (detail)
+    return (
+      <div className="flex flex-1 flex-col lg:overflow-hidden">
+        <div className="flex min-h-12 items-center gap-1 border-y border-line px-3 text-sm font-semibold">
+          <Button variant="ghost" size="icon-sm" aria-label="Back" onClick={() => setDetail(null)}>
+            <ChevronLeft className="size-4" />
+          </Button>
+          <h2>{detail}</h2>
+        </div>
+        <div className="flex-1 p-5 lg:overflow-y-auto">
+          {detail === "Steps" && <StepRows program={skill.program} runningPath={bag.runningPath} />}
+          {detail === "Goals" && <Goals goals={latest?.result?.goals ?? skill.goals} />}
+          {detail === "Runs" && <RunLines bag={bag} />}
+        </div>
+      </div>
+    );
+  return (
+    <div className="flex flex-1 flex-col lg:overflow-hidden">
+      <div className="flex-1 px-5 pb-5 lg:overflow-y-auto">
+        <div className="border-t border-line">
+          <Fold group="check" lead={<Mark state={true} />} label="Understood the task">
+            {skill.evidence.prompt && <p className="text-sm text-muted">From your video and “{skill.evidence.prompt}”</p>}
+            <More onClick={() => setDetail("Steps")}>See the {steps} steps</More>
+          </Fold>
+          <Fold group="check" lead={<Mark state={video.ok} />} label="Matches your video" tone={video.ok === false ? "fail" : undefined}>
+            <p className="text-sm text-muted">{video.ok ? "It starts where your video starts and ends where it ends." : video.ok === false ? "The scene or the result differs from your video." : "There is no video to check against."}</p>
+          </Fold>
+          <Fold group="check" lead={<Mark state={ok} />} label="Passes in the simulator" answer={latest?.result ? `${latest.result.score.met} of ${latest.result.score.total} goals` : "Not run"} tone={ok === false ? "fail" : undefined}>
+            {latest ? (
+              <>
+                <p className="text-sm text-muted">
+                  Run {latest.id}, {when(latest)}.{missed.length ? ` Missed: ${missed.map(describeGoal).slice(0, 2).join("; ")}${missed.length > 2 ? `, and ${missed.length - 2} more` : ""}.` : " Every goal was met."}
+                </p>
+                <More onClick={() => bag.onReplay(latest.id)}>Replay this run</More>
+                <More onClick={() => setDetail("Goals")}>See the {latest.result?.score.total} goals</More>
+                <More onClick={() => setDetail("Runs")}>See all {done.length} runs</More>
+              </>
+            ) : (
+              <p className="text-sm text-muted">Press Run to try it.</p>
+            )}
+          </Fold>
+          <Fold group="check" lead={<Mark />} label="Holds up when placing is less exact" answer="Not tested">
+            <Button size="sm">Run 10 times each way</Button>
+          </Fold>
+        </div>
+      </div>
+      {!skill.approved && (
+        <div className="border-t border-line p-3">
+          <Button variant="primary" className="w-full" onClick={bag.onApprove}>
+            Approve
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function MockPanel({ mock, bag }: { mock: string; bag: MockBag }) {
+  if (mock === "e") return <QuietChecklist bag={bag} />;
   if (mock === "a") return <OnePage bag={bag} />;
   if (mock === "b") return <TwoTabs bag={bag} />;
   if (mock === "c") return <SkillOnly bag={bag} />;
