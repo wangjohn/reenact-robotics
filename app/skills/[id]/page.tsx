@@ -148,10 +148,24 @@ function Review({ skillId }: { skillId: number }) {
             {s.approved ? (
               <StatusPill tone="approved">{approval}</StatusPill>
             ) : neverPassed ? (
-              // Nothing to approve yet: no test run of this version has passed.
-              <Button variant="primary" size="sm" title="This skill has not passed a test run" disabled={running || busy} onClick={() => void tryAgain()}>
-                Try again
-              </Button>
+              // Nothing to approve yet. The status opens the run that failed, so the reason is one press away.
+              <>
+                <button
+                  type="button"
+                  className="shrink-0"
+                  title={failure}
+                  aria-label="Did not pass. See the run that failed"
+                  onClick={() => {
+                    setView("Runs");
+                    setSimId(tested[0].id);
+                  }}
+                >
+                  <StatusPill tone="failed">Did not pass</StatusPill>
+                </button>
+                <Button variant="primary" size="sm" className="shrink-0 whitespace-nowrap" disabled={running || busy} onClick={() => void tryAgain()}>
+                  Try again
+                </Button>
+              </>
             ) : (
               <Button variant="primary" size="sm" disabled={running || busy} onClick={() => void approve()}>
                 Approve
@@ -187,11 +201,6 @@ function Review({ skillId }: { skillId: number }) {
                 Try a new layout
               </Button>
             </Card>
-          )}
-          {neverPassed && simId === null && (
-            <Note className="shadow-float">
-              <span className="font-semibold">This skill has not passed a test run.</span> {failure}
-            </Note>
           )}
           {simId !== null && <RecoveryCard events={player.events} />}
           {simId !== null && (
@@ -273,7 +282,7 @@ function Review({ skillId }: { skillId: number }) {
         <footer className="flex min-h-14 items-center justify-between gap-2 border-t border-line pr-3 pl-5">
           <span className="flex items-center gap-2 text-sm text-muted" data-testid="review-status">
             <span className={`size-1.5 rounded-full ${s.approved ? "bg-primary" : neverPassed ? "bg-fail" : "bg-second"}`} />
-            {s.approved ? approval : neverPassed ? "Has not passed a test run" : "Needs review"}
+            {s.approved ? approval : neverPassed ? "Did not pass its last test run" : "Needs review"}
           </span>
           <Button variant="ghost" size="sm" onClick={download}>
             <Download className="size-4" />
