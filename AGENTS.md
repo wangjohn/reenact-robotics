@@ -14,6 +14,7 @@ the code layout, and
 - `make dev` from the repository root installs what is missing and runs both servers.
 - `make check` from the repository root runs everything CI runs. Run it before opening a pull request.
 - `make check-backend` or `make check-frontend` runs one side.
+- `make smoke` clicks through the real app in a browser (`tests/smoke`). CI runs it too. Run it after changing a page or a link.
 - While iterating: `cd backend && uv run pytest -q tests/test_executor.py` for one test file, and
   `npm run typecheck` for the frontend. `npx vitest run tests/proxy.test.ts` runs one frontend test file.
 - Tests live in `backend/tests/` and `tests/`. `make check` fails when coverage drops below the minimums
@@ -39,6 +40,7 @@ the code layout, and
 - Keep pull requests small.
 - Add a dependency or a new abstraction only with a stated reason.
 - Build screens from `components/ui.tsx`. Never a raw `<select>`: use `Select` (lint enforces it).
+- A page keeps its state after you leave it (Next.js hides it instead of removing it). Give a page with an id in its address `key={id}`, and empty a form once it is sent.
 
 ## Testing best practices
 

@@ -53,7 +53,7 @@ export function ProgressRail({ session, view, skill, runStatus, replaying, onRep
                 <CheckLine moment="end" state={view.checks.end} />
               </div>
             )}
-            <ButtonLink variant="primary" className="mt-4 w-full" href={`/review?skill=${session.skill_id}`}>
+            <ButtonLink variant="primary" className="mt-4 w-full" href={`/skills/${session.skill_id}`}>
               Review the skill
             </ButtonLink>
           </>
