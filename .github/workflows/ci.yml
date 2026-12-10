@@ -46,6 +46,30 @@ jobs:
       - run: npm ci
       - run: make check-frontend
 
+  # The browser test: both servers, a real browser, a few clicks (tests/smoke).
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      # This repository uses SHA-256 object names. actions/checkout creates a SHA-1 repository
+      # and then cannot fetch from it, so clone the branch with git directly.
+      - name: Check out
+        env:
+          REF: ${{ github.head_ref || github.ref_name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" \
+            clone --depth 1 --branch "$REF" "https://github.com/$GITHUB_REPOSITORY" .
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libosmesa6
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: make smoke
+
   # Puts main on the server once both checks pass. docs/deploy.md says how to set the server up.
   # Skipped until the DEPLOY_HOST variable exists.
   deploy:
