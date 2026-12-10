@@ -39,6 +39,7 @@ the code layout, and
 - Keep pull requests small.
 - Add a dependency or a new abstraction only with a stated reason.
 - Build screens from `components/ui.tsx`. Never a raw `<select>`: use `Select` (lint enforces it).
+- A page keeps its state after you leave it (Next.js hides it instead of removing it). Give a page with an id in its address `key={id}`, and empty a form once it is sent.
 
 ## Testing best practices
 

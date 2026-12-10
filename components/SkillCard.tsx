@@ -26,7 +26,7 @@ function Mark({ skill }: { skill: Skill }) {
 export function SkillCard({ skill, large = false, delay = 0 }: { skill: Skill; large?: boolean; delay?: number }) {
   return (
     <Link
-      href={`/review?skill=${skill.id}`}
+      href={`/skills/${skill.id}`}
       style={{ animationDelay: `${delay}ms` }}
       className="group flex animate-rise flex-col overflow-hidden rounded-card border border-line bg-white transition-shadow duration-300 hover:shadow-float"
     >

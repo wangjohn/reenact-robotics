@@ -3,8 +3,22 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 import { auth } from "@/lib/auth";
 
+/** Where the two pages that used to take an id in the query live now: /review?skill=8 is /skills/8, /working?session=6 is /sessions/6. */
+const MOVED: Record<string, { id: string; to: string }> = { "/review": { id: "skill", to: "/skills" }, "/working": { id: "session", to: "/sessions" } };
+
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  // Old links keep working. The rest of the query (?play=1) comes along.
+  const moved = MOVED[pathname];
+  if (moved) {
+    const to = request.nextUrl.clone();
+    const id = to.searchParams.get(moved.id);
+    to.searchParams.delete(moved.id);
+    to.pathname = id ? `${moved.to}/${id}` : "/skills";
+    return NextResponse.redirect(to, 308);
+  }
+
   const signedIn = !!getSessionCookie(request); // a quick look only; the backend does the real check
 
   // Pages: send a visitor who is not signed in to the sign-in page, and bring them back afterwards.

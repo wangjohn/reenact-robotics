@@ -12,6 +12,12 @@ const isSteps = (file: File) => file.type.startsWith("text/") || /\.(md|txt)$/i.
 
 /** Screen 1, Show: one composer. A video, what to do, and two small choices. Nothing else happens here. */
 export default function ShowPage() {
+  // Each thing taught gets a new, empty composer, so coming back to this page never shows the one already sent.
+  const [sent, setSent] = useState(0);
+  return <Composer key={sent} onSent={() => setSent((n) => n + 1)} />;
+}
+
+function Composer({ onSent }: { onSent: () => void }) {
   const router = useRouter();
   const [video, setVideo] = useState<File | null>(null);
   const [example, setExample] = useState<string | null>(null); // one of the app's own videos, instead of an upload
@@ -53,7 +59,8 @@ export default function ShowPage() {
     if (protocol) form.set("protocol", protocol);
     try {
       const session = await api.createSession(form);
-      router.push(`/working?session=${session.id}`);
+      router.push(`/sessions/${session.id}`);
+      onSent();
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -166,7 +173,7 @@ export default function ShowPage() {
               Examples
             </h2>
             {recording && (
-              <Link href={`/working?session=${recording.session_id}&play=1`} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-ink hover:underline">
+              <Link href={`/sessions/${recording.session_id}?play=1`} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-ink hover:underline">
                 <Play className="size-3.5" />
                 <span className="sm:hidden">Watch one</span>
                 <span className="max-sm:hidden">Watch one being taught</span>

@@ -2,7 +2,7 @@
 
 import { ArrowUp, Clapperboard, Download, FlaskConical, Shuffle, X, Zap } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { CheckLine } from "@/components/ProgressRail";
@@ -19,21 +19,25 @@ type View = (typeof TABS)[number] | "Stress test";
 export default function ReviewPage() {
   return (
     <Suspense>
-      <Review />
+      <ById />
     </Suspense>
   );
+}
+
+/** /skills/8. The key gives each skill its own state, so a run of one skill can never show on another. */
+function ById() {
+  const { id } = useParams<{ id: string }>();
+  return <Review key={id} skillId={Number(id) || 0} />;
 }
 
 /**
  * Screen 3, Review: watch the skill run, inspect it, stress it, approve it or ask for a change.
  * Laid out like the progress page: the scene on an inset stage, the skill in a docked panel beside it.
  */
-function Review() {
+function Review({ skillId }: { skillId: number }) {
   const router = useRouter();
-  const params = useSearchParams();
-  const skillId = Number(params.get("skill")) || null;
-  const skill = useLoad(() => (skillId ? api.skill(skillId) : Promise.reject(new Error("No skill chosen."))), [skillId]);
-  const [sceneId, setSceneId] = useState<number | null>(Number(params.get("scene")) || null);
+  const skill = useLoad(() => api.skill(skillId), [skillId]);
+  const [sceneId, setSceneId] = useState<number | null>(null);
   const [simId, setSimId] = useState<number | null>(null);
   const [view, setView] = useState<View>("Skill");
   const [cinematic, setCinematic] = useState(false);
@@ -43,13 +47,16 @@ function Review() {
 
   const scene = sceneId ?? skill.data?.scene_id ?? null; // the scene the skill was written for, until shuffled
   const player = useSimulationPlayer(simId, scene);
-  const runs = useLoad(() => (skillId ? api.simulations(skillId) : Promise.resolve([])), [skillId, player.playing]);
+  const runs = useLoad(() => api.simulations(skillId), [skillId]);
 
-  // When a run ends, its record is on the skill's evidence and run list.
+  // When a run starts or ends, the run list changes. When it ends, its record is on the skill's evidence too.
   const reloadSkill = skill.reload;
+  const reloadRuns = runs.reload;
   useEffect(() => {
-    if (!player.playing && simId !== null) reloadSkill();
-  }, [player.playing, simId, reloadSkill]);
+    if (simId === null) return;
+    reloadRuns();
+    if (!player.playing) reloadSkill();
+  }, [player.playing, simId, reloadSkill, reloadRuns]);
 
   if (!skill.data) {
     return (
@@ -80,7 +87,7 @@ function Review() {
       form.set("skill_id", String(s.id));
       form.set("correction", correction);
       if (scene) form.set("scene_id", String(scene));
-      router.push(`/working?session=${(await api.createSession(form)).id}`);
+      router.push(`/sessions/${(await api.createSession(form)).id}`);
     });
   // A dragged thing saves the scene with it moved, so a run shows the change, and says so in the request.
   const move = async (m: Move) => {
