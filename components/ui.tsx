@@ -18,6 +18,12 @@ export function Logo({ compact }: { compact?: boolean }) {
   );
 }
 
+/**
+ * On a touch screen a 32px control takes presses 4px past each edge, so a finger has 40px to hit. It looks the same.
+ * The control must be positioned for this; pass `false` when it is already `absolute` or `fixed`.
+ */
+const touchArea = (positioned = true) => cx(positioned && "relative", "pointer-coarse:after:absolute pointer-coarse:after:-inset-1");
+
 /** Two heights, 40px and 32px, with the 14px text. An icon button is square at the same heights. */
 type ButtonLook = { variant?: "primary" | "ink" | "secondary" | "ghost"; size?: "md" | "sm" | "icon" | "icon-sm" };
 
@@ -29,6 +35,7 @@ const buttonClass = ({ variant = "secondary", size = "md" }: ButtonLook, classNa
     variant === "ink" && "bg-ink text-white hover:bg-ink/85", // the quiet way in, where green would be the only color on the page
     variant === "secondary" && "border border-line bg-white text-ink hover:bg-ground",
     variant === "ghost" && "text-muted hover:bg-ground hover:text-ink",
+    (size === "sm" || size === "icon-sm") && touchArea(!/\b(absolute|fixed)\b/.test(className ?? "")),
     className,
   );
 
@@ -201,7 +208,7 @@ export function Select({ small, className, ...props }: SelectHTMLAttributes<HTML
 export function BackCard({ title, detail, example, children }: { title: string; detail?: string; example?: boolean; children?: ReactNode }) {
   return (
     <Card className={cx("flex min-w-0 items-center gap-2 p-1.5 shadow-float", !children && "pr-4")} data-testid="back-card">
-      <Link href="/skills" aria-label="Back to Skills" className="grid size-8 shrink-0 place-items-center rounded-control text-muted hover:bg-ground hover:text-ink">
+      <Link href="/skills" aria-label="Back to Skills" className={cx(touchArea(), "grid size-8 shrink-0 place-items-center rounded-control text-muted hover:bg-ground hover:text-ink")}>
         <ChevronLeft className="size-5" />
       </Link>
       <span className="flex min-w-0 items-center gap-2 text-sm">
@@ -210,7 +217,12 @@ export function BackCard({ title, detail, example, children }: { title: string; 
         <span className="truncate font-medium">
           {title} {detail && <span className="font-normal text-muted max-sm:hidden">{detail}</span>}
         </span>
-        {example && <Tag>Example</Tag>}
+        {/* A phone has no room for the tag beside the name. */}
+        {example && (
+          <span className="shrink-0 max-sm:hidden">
+            <Tag>Example</Tag>
+          </span>
+        )}
       </span>
       {children && (
         <>
