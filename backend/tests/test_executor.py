@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
+from reenact import viewer
 from reenact.runtime.executor import (
     NotApproved,
     check_goals,
@@ -11,8 +12,6 @@ from reenact.runtime.executor import (
     run_skill,
     validate_skill,
 )
-from reenact import viewer
-from reenact.runtime.executor import NotApproved, evaluate, goal_met, run_skill, validate_skill
 from reenact.runtime.reference import EXAMPLES, example
 from reenact.runtime.skill import Goal, Program, SkillInput
 from reenact.sim.driver import Driver, DriverError

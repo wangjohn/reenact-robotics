@@ -2,5 +2,10 @@
   "kind": "phone",
   "steps": 6,
   "prompt": "Draw a square with a pencil and then a circle inside of the square using a pen. The pen and pencil start on top of the paper, so you need to move them out of the way first, and make sure the circle is completely inside of the square.",
-  "must_ask": false
+  "must_ask": false,
+  "shows": [
+    "There is one closed square.",
+    "There is one closed circle.",
+    "The circle is completely inside the square and does not touch or cross it."
+  ]
 }

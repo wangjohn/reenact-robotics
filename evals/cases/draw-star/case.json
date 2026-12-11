@@ -1,0 +1,12 @@
+{
+  "kind": "written",
+  "steps": 2,
+  "prompt": "Draw a five-pointed star on the paper with the pen.",
+  "video": false,
+  "scene_file": "../../scenes/writing-desk.json",
+  "must_ask": false,
+  "shows": [
+    "There is a star with five points.",
+    "The star's lines are joined up: no point is left open."
+  ]
+}
