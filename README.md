@@ -9,22 +9,31 @@ mostly as code, and a model is called only when a step keeps failing. The skill 
 last: as models get more reliable they can run more of its steps, and the skill stays the same.
 
 **Try it:** [reenactrobotics.com](https://reenactrobotics.com) (accounts are by invitation) ·
-**Run it locally:** [Quick start](#quick-start) · **How it is built:** [Architecture](#architecture)
+**Run it locally:** [Quick start](#quick-start) · **How it is built:** [Architecture](#architecture) ·
+**Read more:** [Documentation](#documentation)
 
 <img src="docs/images/review.webp" alt="The Review screen: a pen-to-tray skill in a simulated room, with its steps beside the arm">
 
 ## How it works
 
 1. **Show.** Upload a phone video of a tabletop task and say what you want, such as "put the pen in the
-   tray". Or start from one of the example clips.
-2. **Reenact works.** Claude samples frames, measures where things sit, builds a matching scene, asks a
-   question if the video is ambiguous, writes the skill, and runs it in simulation until it passes. Each
-   move of a test run is compared with the video frame that shows it. Every step is visible as it happens.
-3. **Review.** Watch the run, shuffle the table, stress-test it, make a step fail to see the recovery,
-   drag a thing to correct the scene, or say what to change. Approve it, or download it as an
-   [Agent Skills](https://agentskills.io) folder.
+   tray". Or start from an example clip.
+2. **Reenact works.** It measures the table from the video, builds a matching scene, asks if something
+   is unclear, writes the skill, and runs it in simulation until it passes. You can watch each step as it
+   happens.
+3. **Review.** Watch the run, then try to break it. When you are happy with it, approve the skill or
+   download it as an [Agent Skills](https://agentskills.io) folder.
 
-A skill is plain files you can read:
+Trying to break it is the point of Review. You can:
+
+- shuffle the table, or stress-test the skill across many layouts
+- make a step fail and watch how it recovers
+- drag a thing to correct the scene, or say in words what to change
+- check each move against the video frame that shows it
+
+## What a skill is
+
+A skill is a folder of plain files you can read:
 
 ```
 pen-to-tray/
@@ -34,28 +43,34 @@ pen-to-tray/
   scene.json     the table it was taught on
 ```
 
-Things are named by role, never by coordinates, so a skill still works on a rearranged table.
+Things are named by role, never by coordinates. The program says "pen" and "tray", so the skill still
+works when the table is rearranged.
 
-A program is built from four ready-made moves (`pick`, `place`, `push`, `draw`) that plan the arm's path
-and check their own result. Where those do not fit, it drops down to the steps they are made of (`move`,
-`grip`, `wait`), with wrist tilt and move-until-touch, and can group them into its own routines. Loops and
-branches cover "every block" and "if it is pink".
+A program is built from four ready-made moves: `pick`, `place`, `push` and `draw`. Each one plans the
+arm's path and checks its own result. When those do not fit, a program can use the smaller steps they are
+made of (`move`, `grip`, `wait`) and group them into its own routines. Loops and branches cover "every
+block" and "if it is pink".
+
 [skill_format.md](backend/reenact/runtime/skill_format.md) is the whole format.
 
-Today an approved skill runs mostly as code. The program does the routine steps, and a model is called at
-one point: if a step fails and its retries run out, Reenact asks Claude to choose a recovery from a fixed
-list (retry, put it back and skip it, or stop and call a person). Claude cannot move the arm or change the
-program.
+## Code today, model later
 
-That split is where the build stands, not where it is meant to stay. A skill records what the task is: the
-intent, the things by role, the checks that say it worked, and what to do when it did not. None of that
-depends on who carries a step out. The plan is for steps to move from the program to the model as models
-get reliable, with the program kept as the fallback and the skill's checks deciding when: a step moves once
-the model passes its checks as often as the code does. That handover is not built yet.
+Today an approved skill runs mostly as code. The program does the routine steps, and a model is called
+at one point: when a step fails and its retries run out, Reenact asks Claude to choose a recovery from a
+fixed list (retry, put it back and skip it, or stop and call a person). Claude cannot move the arm or
+change the program.
+
+That is where the build stands, not where it is meant to stay. The skill is the part meant to last,
+because nothing in it depends on who carries a step out. The plan is for a step to move from the program
+to the model once the model passes that step's checks as often as the code does, with the program kept as
+the fallback. That handover is not built yet.
+
+[docs/architecture.md](docs/architecture.md#code-today-model-later) has the longer version.
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/) and Node 26 (on Linux, also `sudo apt-get install libegl1 libgl1 libosmesa6`).
+You need [uv](https://docs.astral.sh/uv/) and Node 26. On Linux, also run
+`sudo apt-get install libegl1 libgl1 libosmesa6`.
 
 ```bash
 git clone https://github.com/wangjohn/reenact-robotics && cd reenact-robotics
@@ -64,27 +79,34 @@ make dev                              # http://localhost:3000
 ```
 
 `make dev` installs the Python and Node packages, fetches the UR5e arm model once, writes `.env.local`,
-and starts the backend (port 8000) and the frontend together. Create an account on the sign-in page; the
+and starts the backend (port 8000) and the frontend together. Create an account on the sign-in page. The
 confirmation code is printed in the terminal.
 
 Four examples come with it, each taught from a real phone clip: a block tower, pink then blue into a bin,
-dominoes, and a smiley face. Without an API key you can play back how each was taught, then run, shuffle
-and stress-test the skill. With one, teach from those same clips or your own.
+dominoes, and a smiley face.
+
+- Without an API key, you can play back how each one was taught, then run, shuffle and stress-test the
+  skill.
+- With an API key, you can teach from those same clips or from your own.
+
+### Development
 
 Run `make check` before a pull request. It runs the same lint, tests, type check and build as CI.
-[docs/development.md](docs/development.md) covers settings, migrations and recordings.
+[docs/development.md](docs/development.md) covers settings, database changes and recordings.
 
-[Evals](evals/README.md) teach a set of cases, the phone clips among them, with the live API and grade each
-skill against goals a person wrote, never against Reenact's own. They cost money, so they run by hand.
+The [evals](evals/README.md) teach a set of cases with the live API and grade each skill against goals a
+person wrote. They cost money, so they run by hand.
 
 ## Deploy
 
-Production is one Ubuntu server running Docker Compose: Caddy (HTTPS), the Next.js app, the Python
-backend and Postgres. No GPU is needed. Settings and secrets live encrypted in
-`deploy/secrets.enc.env` ([sops](https://getsops.io) + [age](https://age-encryption.org)). Every merge to
-`main` deploys: after CI passes, a GitHub Actions job in the `production` environment decrypts the
-settings, copies the code to the server and runs `docker compose up -d --build --wait`. Database
-migrations run when the backend starts.
+Production is one Ubuntu server running Docker Compose: Caddy for HTTPS, the Next.js app, the Python
+backend and Postgres. No GPU is needed.
+
+- Every merge to `main` deploys. After CI passes, a GitHub Actions job copies the code to the server and
+  runs `docker compose up -d --build --wait`.
+- Settings and secrets live in the repo, encrypted, in `deploy/secrets.enc.env`
+  ([sops](https://getsops.io) and [age](https://age-encryption.org)).
+- Database changes are applied when the backend starts.
 
 [docs/deploy.md](docs/deploy.md) walks through setting up a server from scratch.
 
@@ -105,13 +127,21 @@ flowchart LR
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Teaching loop | `backend/reenact/agent/` | Claude with tools to sample frames, measure the table, build the scene, ask the teacher, write the skill and run it. Each step is saved, so a session survives a restart. |
-| Simulator | `backend/reenact/sim/` | A scene is a list of things kept as plain data and compiled to a MuJoCo model. Only `driver.py` moves the arm: it plans each path and refuses motion outside its limits. |
-| Executor | `backend/reenact/runtime/` | Runs a skill's steps as code and checks its goals. Today its one call to a model comes after a step's retries run out, when Claude chooses a recovery. |
-| API and storage | `backend/reenact/api.py`, `service.py`, `db.py` | Scenes, skills, runs and sessions, each owned by an organization. Every run is saved and can be replayed. |
-| Web app | `app/`, `components/`, `lib/` | Home, Skills, the three teaching screens (Teach, Working, Review), Settings. The browser simulates nothing. |
-| Accounts | `lib/auth.ts`, `proxy.ts` | [Better Auth](https://better-auth.com) with organizations and invitations. The backend checks a short-lived token on every call. |
+| Teaching loop | `backend/reenact/agent/` | Claude with tools to watch the video, build the scene, ask the teacher, write the skill and test it. A session survives a restart. |
+| Simulator | `backend/reenact/sim/` | A scene is plain data compiled to a MuJoCo model. Only `driver.py` moves the arm, and it refuses motion outside its limits. |
+| Executor | `backend/reenact/runtime/` | Runs a skill's steps as code and checks its goals. Today it calls a model only to choose a recovery. |
+| API and storage | `backend/reenact/api.py`, `service.py`, `db.py` | Scenes, skills, runs and sessions, each owned by an organization. Every run can be replayed. |
+| Web app | `app/`, `components/`, `lib/` | Home, Skills, Teach, Working, Review, Settings. The browser simulates nothing. |
+| Accounts | `lib/auth.ts`, `proxy.ts` | [Better Auth](https://better-auth.com) with organizations and invitations. The backend checks a signed token on every call. |
 
-[docs/architecture.md](docs/architecture.md) has the details: the code layout, sign-in and organizations,
-spend limits, and what the simulation does not do yet. [docs/design.md](docs/design.md) describes the
-product, and [AGENTS.md](AGENTS.md) lists the rules the code must keep.
+## Documentation
+
+| Read | For |
+| --- | --- |
+| [docs/architecture.md](docs/architecture.md) | The code layout, sign-in and organizations, spend limits, and what the simulation does not do yet |
+| [docs/development.md](docs/development.md) | Settings, checks, database changes, recordings |
+| [docs/deploy.md](docs/deploy.md) | Setting up a server from scratch |
+| [docs/design.md](docs/design.md) | The product and its screens |
+| [skill_format.md](backend/reenact/runtime/skill_format.md) | Everything a skill's program and checks can say |
+| [evals/README.md](evals/README.md) | How skills are graded |
+| [AGENTS.md](AGENTS.md) | The rules the code must keep |

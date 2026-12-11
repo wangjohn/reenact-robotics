@@ -100,6 +100,13 @@ html[data-look]:not([data-look="current"]) .rounded-card.border {
 html[data-look]:not([data-look="current"]) aside {
   border-color: transparent;
 }
-html[data-look]:not([data-look="current"]) main.lg\:flex-row {
-  flex-direction: row-reverse; /* Review: the skill on the left, beside the list it came from */
+/* The skill and progress pages sit beside the list they were opened from, so the way back to Skills goes. */
+@media (min-width: 640px) {
+  html[data-look]:not([data-look="current"]) [data-testid="back-card"] > a,
+  html[data-look]:not([data-look="current"]) [data-testid="back-card"] > span > .max-sm\:hidden:not(.font-normal) {
+    display: none;
+  }
+  html[data-look]:not([data-look="current"]) [data-testid="back-card"] {
+    padding-left: 1rem;
+  }
 }

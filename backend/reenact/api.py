@@ -72,6 +72,7 @@ async def as_organization(request: Request) -> None:
 async def lifespan(_: FastAPI):
     service.close_open_runs()
     threading.Thread(target=agent.keep_sessions_alive, daemon=True, name="sessions").start()
+    threading.Thread(target=service.recheck_skills, daemon=True, name="recheck").start()
     threading.Thread(target=monitor.keep_reporting, daemon=True, name="reports").start()
     yield
     agent.release()  # so the next server picks our sessions up at once
@@ -427,6 +428,23 @@ def create_session(
             s.commit()
         agent.start_session(row.id)
         return _session_json(row)
+
+
+@app.get("/api/sessions")
+def list_sessions() -> list[dict]:
+    """The sessions still at work, newest first: what the sidebar lists beside the skills. Never the log."""
+    with db.SessionLocal() as s:
+        rows = s.scalars(
+            select(db.Session)
+            .options(load_only(db.Session.prompt, db.Session.base_skill_id, db.Session.question, db.Session.created_at))
+            .where(db.Session.org == db.current_org.get(), db.Session.status == "working")
+            .order_by(db.Session.id.desc())
+        )
+        return [
+            {"id": row.id, "prompt": row.prompt, "base_skill_id": row.base_skill_id,
+             "asking": bool(row.question and not row.question.get("assumed")), "created_at": row.created_at.isoformat()}
+            for row in rows
+        ]
 
 
 @app.get("/api/sessions/{session_id}")

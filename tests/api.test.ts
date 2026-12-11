@@ -9,7 +9,7 @@ afterEach(() => void fetchMock.mockReset());
 const reply = (body: unknown, status = 200) => fetchMock.mockResolvedValueOnce(body instanceof ArrayBuffer ? new Response(body, { status }) : Response.json(body, { status }));
 
 test.each([
-  [{ detail: "This skill does not fit this scene:\n- pick: \"pen\"" }, 422, "This skill does not fit this scene:\n- pick: \"pen\""],
+  [{ detail: "This skill can't run on this scene: nothing in the scene can write. Teach it again to fix it." }, 422, "This skill can't run on this scene: nothing in the scene can write. Teach it again to fix it."],
   [{ detail: [{ msg: "Field required" }, "text is too short"] }, 422, "Field required; text is too short"],
   [{ detail: "Sign in to do this." }, 401, "Sign in to do this."],
   [{}, 404, "Request failed (404)"],
@@ -29,6 +29,7 @@ test("calls go to the backend's routes with the right method and body", async ()
     ["GET /api/scenes", () => api.scenes(), "GET"],
     ["POST /api/scenes/4/shuffle", () => api.shuffleScene(4), "POST"],
     ["POST /api/scenes/4/move", () => api.moveThing(4, "pen", [0.1, 0.5]), "POST", { thing: "pen", pos: [0.1, 0.5] }],
+    ["GET /api/sessions", () => api.sessions(), "GET"],
     ["GET /api/skills/7", () => api.skill(7), "GET"],
     ["POST /api/skills/7/approve", () => api.approve(7), "POST"],
     ["POST /api/simulations", () => api.startSimulation({ skill_id: 7, scene_id: 4 }), "POST", { skill_id: 7, scene_id: 4 }],
@@ -64,6 +65,13 @@ test("a new session is sent as a form, so the video goes with it", async () => {
   const [path, init] = fetchMock.mock.lastCall!;
   expect(path).toBe("/api/sessions");
   expect(init).toEqual({ method: "POST", body: form }); // no content-type: the browser adds the form's own
+});
+
+test("trying a skill again reopens it with why the last try did not pass", async () => {
+  reply({ id: 4 });
+  await api.retrySkill(23, "The last test run failed: the pencil does not write.");
+  const body = fetchMock.mock.lastCall![1]!.body as FormData;
+  expect([body.get("skill_id"), body.get("correction")]).toEqual(["23", "Try again from the video. The last test run failed: the pencil does not write."]);
 });
 
 test("poses and meshes arrive as raw numbers", async () => {

@@ -4,7 +4,7 @@
 import { Check, ChevronDown, ChevronLeft, Ellipsis, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
@@ -79,15 +79,14 @@ export function Tag({ kind = "neutral", children }: { kind?: keyof typeof TAG; c
   return <span className={cx("rounded-md px-1.5 py-0.5 text-xs font-medium", TAG[kind])}>{children}</span>;
 }
 
-export function StatusPill({ tone, children }: { tone: "approved" | "pending"; children: ReactNode }) {
+const PILL = { approved: ["bg-primary-soft text-primary-ink", "bg-primary"], pending: ["bg-second-soft text-second-ink", "bg-second"], failed: ["bg-fail-soft text-fail", "bg-fail"] };
+
+export function StatusPill({ tone, children }: { tone: keyof typeof PILL; children: ReactNode }) {
   return (
     <span
-      className={cx(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
-        tone === "approved" ? "bg-primary-soft text-primary-ink" : "bg-second-soft text-second-ink",
-      )}
+      className={cx("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap", PILL[tone][0])}
     >
-      <span className={cx("size-1.5 rounded-full", tone === "approved" ? "bg-primary" : "bg-second")} />
+      <span className={cx("size-1.5 rounded-full", PILL[tone][1])} />
       {children}
     </span>
   );
@@ -225,21 +224,27 @@ export function BackCard({ title, detail, example, children }: { title: string; 
 
 export type MenuItem = { label: string; icon: LucideIcon; onSelect: () => void; checked?: boolean; disabled?: boolean };
 
-/** A "More" button that opens a short list of actions below it, anchored to its right edge. */
-export function Menu({ items }: { items: MenuItem[] }) {
-  const [open, setOpen] = useState(false);
+/** Closes a menu on a press anywhere outside it and on Escape. Put the returned ref on the element that holds the button and the menu. */
+export function useDismiss(open: boolean, close: () => void) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const away = (e: PointerEvent) => root.current?.contains(e.target as Node) || setOpen(false);
-    const escape = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const away = (e: PointerEvent) => root.current?.contains(e.target as Node) || close();
+    const escape = (e: KeyboardEvent) => e.key === "Escape" && close();
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", escape);
     return () => {
       document.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", escape);
     };
-  }, [open]);
+  }, [open, close]);
+  return root;
+}
+
+/** A "More" button that opens a short list of actions below it, anchored to its right edge. */
+export function Menu({ items }: { items: MenuItem[] }) {
+  const [open, setOpen] = useState(false);
+  const root = useDismiss(open, useCallback(() => setOpen(false), []));
   return (
     <div ref={root} className="relative">
       <Button variant="ghost" size="icon" aria-label="More" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>

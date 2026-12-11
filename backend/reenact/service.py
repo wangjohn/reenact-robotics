@@ -138,6 +138,14 @@ def move_thing(scene_id: int, name: str, pos: tuple[float, float]) -> db.Scene:
 # --- skills --------------------------------------------------------------------
 
 
+def cannot_run(problems: list[str]) -> str:
+    """Why a skill cannot run on a scene, for a person. The problems are written for the model that writes skills
+    ('draw: nothing in the scene can write. Build the scene again with ...'), so this keeps what is wrong in the first
+    one and leaves out its step name and the fix, which a person makes by teaching the skill again."""
+    what = problems[0].partition(": ")[2] or problems[0]
+    return f"This skill can't run on this scene: {what.partition('. ')[0].rstrip('.')}. Teach it again to fix it."
+
+
 def save_skill(skill: SkillInput, scene_id: int, *, evidence: dict | None = None, session_id: int | None = None,
                version_of: int | None = None) -> db.Skill:
     """Save a skill: a new version of the skill with id `version_of` (any of its versions), or else a new skill.
@@ -175,6 +183,32 @@ def _retest(row: db.Skill) -> bool:
     """A taught skill that no run has finished with every goal met on this version of the driver: an older one may
     have made moves this one refuses."""
     return row.session_id is not None and not row.evidence.get("recorded") and row.evidence.get("driver_version") != REFERENCE["version"]
+
+
+def recheck_skills() -> None:
+    """After a deploy that changed the driver: run again, with no model, the newest version of each approved skill
+    that no run has finished on this driver, in every organization, one at a time. A run that meets every goal settles
+    it (see start_simulation). Otherwise why it stopped is kept in its evidence, for the Skills and Review pages.
+    Each skill is rechecked once for a version of the driver."""
+    version = REFERENCE["version"]
+    with db.SessionLocal() as s:
+        newest = {(row.org, row.root_id): row for row in s.scalars(select(db.Skill).order_by(db.Skill.version))}
+        due = [(row.id, row.org) for row in newest.values()
+               if row.approved and _retest(row) and (row.evidence.get("recheck") or {}).get("driver_version") != version]
+    for skill_id, org in due:
+        db.current_org.set(org)
+        try:
+            sim_id = start_simulation(skill_id, kind="verification", wait=True)
+            with db.SessionLocal() as s:
+                result = s.get(db.Simulation, sim_id).result
+            reason = result["reason"] or f"{result['score']['met']} of {result['score']['total']} goals were met"
+        except Invalid as error:  # the skill no longer fits its scene
+            reason = str(error)
+        with db.SessionLocal() as s:
+            row = s.get(db.Skill, skill_id)
+            if _retest(row):
+                row.evidence = {**row.evidence, "recheck": {"driver_version": version, "reason": reason}}
+                s.commit()
 
 
 def skill_json(row: db.Skill) -> dict:
@@ -243,7 +277,7 @@ def start_simulation(
         scene = SceneSpec(**get(s, db.Scene, scene_id, "scene").spec)
     problems = validate_skill(skill, scene)
     if problems:
-        raise Invalid("This skill does not fit this scene:\n" + "\n".join(f"- {p}" for p in problems))
+        raise Invalid(cannot_run(problems))
     world = World.restore(initial_state, record=True) if initial_state else World(scene, record=True)
     with db.SessionLocal() as s:
         row = db.Simulation(skill_id=skill_id, scene_id=scene_id, kind=kind, initial_state=world.snapshot(), n_bodies=world.model.nbody,
@@ -275,7 +309,7 @@ def start_simulation(
                 row.frames = world.recording.to_bytes()
                 taught = s.get(db.Skill, skill_id)
                 if _retest(taught) and result.status == "completed" and all(g["met"] for g in result.goals):
-                    taught.evidence = {**taught.evidence, "driver_version": REFERENCE["version"]}
+                    taught.evidence = {**taught.evidence, "driver_version": REFERENCE["version"], "recheck": None}
                 s.commit()
             live_runs.pop(sim_id, None)
 
@@ -344,7 +378,7 @@ def stress_test(skill_id: int, scene_id: int | None, *, policy_noise: float, run
         skill, scene = skill_input(row), scene_spec(scene_id or row.scene_id)
     problems = validate_skill(skill, scene)
     if problems:
-        raise Invalid("This skill does not fit this scene:\n" + "\n".join(f"- {p}" for p in problems))
+        raise Invalid(cannot_run(problems))
     skill, scene = skill.model_dump_json(by_alias=True), scene.model_dump_json()
     jobs = [(skill, scene, policy_noise, seed, checks) for seed in range(1, runs + 1) for checks in (True, False)]
     totals = {key: {"met": 0, "total": 0, "perfect_runs": 0} for key in ("with_checks", "without_checks")}

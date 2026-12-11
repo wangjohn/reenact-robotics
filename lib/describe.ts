@@ -1,5 +1,5 @@
 /** Plain words for program steps and run events. Code is one tap away, not the first thing shown. */
-import type { Goal, Program, RunEvent, Scene, Skill, Step } from "./api";
+import type { Goal, Program, RunEvent, Scene, Simulation, Skill, Step } from "./api";
 
 /** A stored name as a person would say it: "red_bin" is "red bin", "leg1" is "leg 1". */
 export const words = (ref = "") => ref.replace(/[._-]/g, " ").replace(/([a-z]{2})(\d)/gi, "$1 $2");
@@ -159,18 +159,28 @@ export function describeEvent(e: RunEvent): string | null {
 /** An example ships with the app (written by hand, or a recorded session); every other skill was taught here. */
 export const isExample = (skill: Skill) => skill.session_id === null || !!skill.evidence.recorded;
 
+/** Why a skill stopped working when the arm's driver changed, once it has been run again by itself and did not meet its goals. */
+export const brokenBy = (skill: Pick<Skill, "retest" | "evidence">) => (skill.retest && skill.evidence.recheck?.reason) || null;
+
+/** A skill that has been tested, as it is now, and has not passed once: there is nothing to approve or watch yet. `runs` are the skill's, newest first. */
+export function neverPassed(skill: Pick<Skill, "id" | "approved">, runs: Simulation[]): boolean {
+  const tested = runs.filter((r) => r.skill_id === skill.id && r.status !== "running");
+  return !skill.approved && tested.length > 0 && !tested.some((r) => r.status === "completed" && r.result?.score.met === r.result?.score.total);
+}
+
 /** "Approved by Dana, Dec 10": who approved a skill and when, as far as it is known. `name` is the approver's, looked up from their id. */
 export function approvalLine(skill: Pick<Skill, "approved_at">, name?: string): string {
   const day = skill.approved_at && new Date(skill.approved_at).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   return ["Approved", name && ` by ${name}`, day && `, ${day}`].filter(Boolean).join("");
 }
 
-/** The Skills page in groups, newest first: everything approved, yours still to review, and examples nobody has approved. */
+/** The Skills page in groups, newest first: everything approved, what needs a look (first the approved ones that did not pass
+ * when Reenact ran them again, then yours still to review), and examples nobody has approved. */
 export function skillGroups(skills: Skill[]) {
   const newest = [...skills].reverse();
   return {
-    review: newest.filter((skill) => !skill.approved && !isExample(skill)),
-    approved: newest.filter((skill) => skill.approved),
+    review: [...newest.filter(brokenBy), ...newest.filter((skill) => !skill.approved && !isExample(skill))],
+    approved: newest.filter((skill) => skill.approved && !brokenBy(skill)),
     examples: skills.filter((skill) => !skill.approved && isExample(skill)),
   };
 }

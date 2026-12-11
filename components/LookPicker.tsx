@@ -4,16 +4,10 @@ import { Check, Palette } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { Button, Card } from "./ui";
 
-/**
- * The trial versions of the robot layout, in the order they are offered. They share one look (app/looks.css)
- * and one Home, and differ in how the sidebar groups and names what the robot has been taught (components/SessionViews.tsx).
- */
+/** The trial layout (components/SessionViews.tsx, app/looks.css) beside the site as it is. */
 export const LOOKS = {
   current: { label: "Current", line: "As the site is today" },
-  robot: { label: "1. Knows and Learning", line: "Grouped by the robot: Knows, Learning, Lessons to try" },
-  turns: { label: "2. Whose turn", line: "Grouped by who moves next: Your turn, Reenact is working, Ready to run" },
-  stages: { label: "3. In progress and Skills", line: "Two groups. Each one in progress shows how far along it is." },
-  flat: { label: "4. One list", line: "Every skill in one fixed list, its state as a mark on the right" },
+  list: { label: "Skills down the side", line: "The sidebar is the skills: Approved, Needs review, Examples" },
 } as const;
 export type Look = keyof typeof LOOKS;
 

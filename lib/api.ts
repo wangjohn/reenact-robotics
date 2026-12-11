@@ -52,6 +52,8 @@ export type Skill = {
     video?: string | null; prompt?: string; keyframes?: number[]; verdict?: string | null; taught_by?: string; session_id?: number;
     /** Whether the scene matched the video before the task (start), and whether a run made the same change as the video (end). */
     video_checks?: Partial<Record<"start" | "end", { matches: boolean; differences: string }>>;
+    /** Run again by itself after the arm's driver changed, without meeting every goal: why. */
+    recheck?: { driver_version: number; reason: string } | null;
     /** Taught in a recorded session that ships with the app, not by this organization. */
     recorded?: boolean;
   };
@@ -160,6 +162,9 @@ export type TeachingSession = {
   elapsed: number;
 };
 
+/** A session still at work, as the sidebar lists it. */
+export type RunningSession = { id: number; prompt: string; base_skill_id: number | null; asking: boolean; created_at: string };
+
 export type SceneGeom = {
   body: number;
   type: "box" | "cylinder" | "capsule" | "sphere" | "mesh";
@@ -237,6 +242,14 @@ export const api = {
   rerun: (id: number) => post<Simulation>(`/simulations/${id}/rerun`),
   stress: (body: { skill_id: number; scene_id?: number; policy_noise: number; runs?: number }) => post<StressResult>("/stress", body),
   createSession: (form: FormData) => json<TeachingSession>("/sessions", { method: "POST", body: form }),
+  /** Teaches a skill again from its video and prompt, as its next version. `why` is what went wrong last time, as a sentence. */
+  retrySkill: (skillId: number, why: string) => {
+    const form = new FormData();
+    form.set("skill_id", String(skillId));
+    form.set("correction", `Try again from the video. ${why}`.trim());
+    return json<TeachingSession>("/sessions", { method: "POST", body: form });
+  },
+  sessions: () => json<RunningSession[]>("/sessions"),
   session: (id: number, after = 0) => json<TeachingSession>(`/sessions/${id}?after=${after}`),
   answer: (id: number, text: string) => post(`/sessions/${id}/answer`, { text }),
   note: (id: number, text: string) => post(`/sessions/${id}/note`, { text }),

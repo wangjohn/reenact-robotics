@@ -1,6 +1,8 @@
 """What ships with the app so anyone can see Reenact work without filming: example videos and recorded sessions."""
 
+import json
 import shutil
+import zlib
 
 import pytest
 from sqlalchemy import func, select
@@ -8,6 +10,7 @@ from test_sessions import say, wait_until
 
 from reenact import db, examples
 from reenact.agent import loop
+from reenact.sim.driver import REFERENCE
 
 
 def test_a_recorded_session_is_there_to_watch_with_its_runs_and_pictures(client):
@@ -74,3 +77,28 @@ def test_a_finished_session_can_be_recorded_and_another_organization_gets_it(cli
     with db.SessionLocal() as s:  # gone before its heartbeat goes stale and the keeper takes it over
         s.delete(s.get(db.Session, going.id))
         s.commit()
+
+
+def test_recordings_show_how_the_arm_moves_today(monkeypatch, tmp_path):
+    for folder in examples.RECORDINGS_DIR.glob("*/session.json"):  # saved motion goes stale when the driver changes
+        taught = json.loads(folder.read_text())["skills"][-1]
+        assert taught["evidence"].get("driver_version") == REFERENCE["version"], \
+            f"{folder.parent.name} was recorded with an older arm driver. Run: uv run python -m reenact.examples replay"
+
+    shutil.copytree(examples.RECORDINGS_DIR / "pink-then-blue", tmp_path / "copy")
+    monkeypatch.setattr(examples, "RECORDINGS_DIR", tmp_path)
+    session = tmp_path / "copy" / "session.json"
+    data = json.loads(session.read_text())
+    data["skills"][-1]["evidence"].pop("driver_version")
+    data["runs"][0]["n_frames"] = 0
+    session.write_text(json.dumps(data))
+    examples.replay("copy")  # runs it again with today's driver and saves that motion
+    again = json.loads(session.read_text())
+    (run,) = again["runs"]
+    assert again["skills"][-1]["evidence"]["driver_version"] == REFERENCE["version"]
+    assert len(zlib.decompress((tmp_path / "copy" / f"run-{run['id']}.bin").read_bytes())) == run["n_frames"] * run["n_bodies"] * 7 * 4 > 0
+
+    run["result"]["goals"][0]["met"] = False  # a run that would now end differently is refused, not saved over
+    session.write_text(json.dumps(again))
+    with pytest.raises(SystemExit, match="ended differently"):
+        examples.replay("copy")

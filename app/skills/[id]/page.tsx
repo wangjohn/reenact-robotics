@@ -1,21 +1,18 @@
 "use client";
 
-import { ArrowUp, Clapperboard, Download, FlaskConical, Shuffle, X, Zap } from "lucide-react";
+import { ArrowUp, Clapperboard, Download, FlaskConical, Shuffle, Zap } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { CheckLine } from "@/components/ProgressRail";
-import { EvidencePanel, LogPanel, RecoveryCard, RunsPanel, SkillPanel, StressPanel } from "@/components/ReviewPanels";
-import { BackCard, Button, Card, Input, Logo, Menu, Note, StatusPill, Tabs } from "@/components/ui";
+import { RecoveryCard, ReviewChecklist, type Detail } from "@/components/ReviewPanels";
+import { BackCard, Button, Card, Input, Logo, Menu, Note, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
-import { approvalLine, isExample, lastLearnedPath, moveNote, statusLine, title, type Move } from "@/lib/describe";
+import { approvalLine, isExample, lastLearnedPath, moveNote, neverPassed as didNotPass, statusLine, title, type Move } from "@/lib/describe";
 import { useAction, useLoad } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
-
-const TABS = ["Skill", "Evidence", "Log", "Runs"] as const;
-type View = (typeof TABS)[number] | "Stress test";
 
 export default function ReviewPage() {
   return (
@@ -36,14 +33,14 @@ function ById() {
 
 /**
  * Screen 3, Review: watch the skill run, inspect it, stress it, approve it or ask for a change.
- * Laid out like the progress page: the scene on an inset stage, the skill in a docked panel beside it.
+ * Laid out like the progress page: the scene on an inset stage, and beside it a docked panel with what to check before approving.
  */
 function Review({ skillId }: { skillId: number }) {
   const router = useRouter();
   const skill = useLoad(() => api.skill(skillId), [skillId]);
   const [sceneId, setSceneId] = useState<number | null>(null);
   const [simId, setSimId] = useState<number | null>(null);
-  const [view, setView] = useState<View>("Skill");
+  const [detail, setDetail] = useState<Detail | null>(null); // the list that has the panel, or the checklist
   const [cinematic, setCinematic] = useState(false);
   const [noise, setNoise] = useState(0.5);
   const [correction, setCorrection] = useState("");
@@ -108,6 +105,13 @@ function Review({ skillId }: { skillId: number }) {
       if (scene) form.set("scene_id", String(scene));
       router.push(`/sessions/${(await api.createSession(form)).id}`);
     });
+  // A skill that has been tested but never passed, as it is now, can be taught again from its video.
+  const tested = (runs.data ?? []).filter((r) => r.skill_id === s.id && r.status !== "running");
+  const neverPassed = didNotPass(s, runs.data ?? []);
+  // What its newest run came to: "0 of 2 goals met. The gripper is not holding something that marks."
+  const last = tested[0]?.result;
+  const failure = neverPassed ? `The last test run failed: ${[last && `${last.score.met} of ${last.score.total} goals met`, last?.reason?.replace(/\.$/, "")].filter(Boolean).join(". ") || "it stopped early"}.` : "";
+  const tryAgain = () => act(async () => router.push(`/sessions/${(await api.retrySkill(s.id, failure)).id}`));
   // A dragged thing saves the scene with it moved, so a run shows the change, and says so in the request.
   const move = async (m: Move) => {
     let moved = false;
@@ -140,10 +144,28 @@ function Review({ skillId }: { skillId: number }) {
           <BackCard title={title(s.name)} detail={`Version ${s.version}`} example={isExample(s)}>
             {s.approved ? (
               <StatusPill tone="approved">{approval}</StatusPill>
+            ) : neverPassed ? (
+              // Nothing to approve yet. The status opens the run that failed, so the reason is one press away.
+              <>
+                <button
+                  type="button"
+                  className="shrink-0"
+                  title={failure}
+                  aria-label="Did not pass. See the run that failed"
+                  onClick={() => {
+                    setDetail("Runs");
+                    setSimId(tested[0].id);
+                  }}
+                >
+                  <StatusPill tone="failed">Did not pass</StatusPill>
+                </button>
+                <Button variant="primary" size="sm" className="shrink-0 whitespace-nowrap" disabled={running || busy} onClick={() => void tryAgain()}>
+                  Try again
+                </Button>
+              </>
             ) : (
-              <Button variant="primary" size="sm" disabled={running || busy} onClick={() => void approve()}>
-                Approve
-              </Button>
+              // Approve is under the checklist in the panel, after what there is to check.
+              <StatusPill tone="pending">Needs review</StatusPill>
             )}
           </BackCard>
         </div>
@@ -221,7 +243,7 @@ function Review({ skillId }: { skillId: number }) {
           <div className="-mr-2">
             <Menu
               items={[
-                { label: "Stress test", icon: FlaskConical, onSelect: () => setView("Stress test") },
+                { label: "Stress test", icon: FlaskConical, onSelect: () => setDetail("Stress test") },
                 ...(slipPath ? [{ label: "Make a step fail", icon: Zap, onSelect: () => void run(slipPath), disabled: running || busy }] : []),
                 { label: "Shuffle the scene", icon: Shuffle, onSelect: () => void shuffle(), disabled: running || busy },
                 { label: "Cinematic view", icon: Clapperboard, onSelect: () => setCinematic(!cinematic), checked: cinematic },
@@ -230,33 +252,31 @@ function Review({ skillId }: { skillId: number }) {
           </div>
         </header>
 
-        {view === "Stress test" ? (
-          <div className="flex min-h-12 items-center justify-between border-b border-line px-5 text-sm font-semibold">
-            <h2>Stress test</h2>
-            <Button variant="ghost" size="icon" aria-label="Close the stress test" className="-mr-3" onClick={() => setView("Skill")}>
-              <X className="size-4" />
-            </Button>
-          </div>
-        ) : (
-          <div className="px-5">
-            <Tabs value={view} options={TABS} onChange={setView} />
-          </div>
-        )}
-
-        <div className="flex-1 p-5 lg:overflow-y-auto">
-          {view === "Skill" && <SkillPanel skill={s} runningPath={runningPath} within={runningStep?.within} lastGoals={running ? undefined : player.simulation?.result?.goals} />}
-          {view === "Evidence" && <EvidencePanel skill={s} />}
-          {view === "Log" && <LogPanel events={player.events} />}
-          {view === "Runs" && (
-            <RunsPanel runs={runs.data ?? []} current={simId} onReplay={setSimId} onRerun={(id) => act(async () => setSimId((await api.rerun(id)).id))} />
-          )}
-          {view === "Stress test" && <StressPanel skill={s} sceneId={scene} noise={noise} setNoise={setNoise} />}
-        </div>
+        <ReviewChecklist
+          skill={s}
+          runs={runs.data ?? []}
+          latest={tested[0]}
+          current={simId}
+          events={player.events}
+          running={running}
+          runningPath={runningPath}
+          within={runningStep?.within}
+          lastGoals={running ? undefined : player.simulation?.result?.goals}
+          sceneId={scene}
+          noise={noise}
+          setNoise={setNoise}
+          detail={detail}
+          setDetail={setDetail}
+          onReplay={setSimId}
+          onRerun={(id) => act(async () => setSimId((await api.rerun(id)).id))}
+          onApprove={s.approved || neverPassed ? undefined : () => void approve()}
+          busy={busy}
+        />
 
         <footer className="flex min-h-14 items-center justify-between gap-2 border-t border-line pr-3 pl-5">
           <span className="flex items-center gap-2 text-sm text-muted" data-testid="review-status">
-            <span className={`size-1.5 rounded-full ${s.approved ? "bg-primary" : "bg-second"}`} />
-            {s.approved ? approval : "Needs review"}
+            <span className={`size-1.5 rounded-full ${s.approved ? "bg-primary" : neverPassed ? "bg-fail" : "bg-second"}`} />
+            {s.approved ? approval : neverPassed ? "Did not pass its last test run" : "Needs review"}
           </span>
           <Button variant="ghost" size="sm" onClick={download}>
             <Download className="size-4" />

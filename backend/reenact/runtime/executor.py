@@ -16,7 +16,7 @@ from ..sim.driver import Driver, DriverError
 from ..sim.model import FINGER_OPEN
 from ..sim.scene import SceneSpec
 from ..sim.world import FALLEN_TILT, World
-from .skill import RECOVERIES, Branch, Call, Each, Goal, Program, SkillInput
+from .skill import RECOVERIES, Branch, Call, Each, Goal, Place, Program, SkillInput
 
 # The learned-policy stand-in. No neural network runs: a step marked "learned" is the normal
 # placement with this much random error (at noise = 1) added to where it lets go. Its success
@@ -102,11 +102,24 @@ def run_skill(
     return _Run(skill, world, policy_noise, seed, recover, checks_enabled, slip, on_event, should_stop).execute()
 
 
+def _places(program: Program):
+    """Every place step of a program, wherever it is nested."""
+    pending = [*program.steps, *(step for routine in (program.routines or {}).values() for step in routine.steps)]
+    while pending:
+        step = pending.pop()
+        if isinstance(step, Place):
+            yield step
+        pending += [*getattr(step, "steps", ()), *getattr(step, "then", ()), *(getattr(step, "else_", None) or ())]
+
+
 class _Run:
     def __init__(self, skill, world, noise, seed, recover, checks, slip, on_event, should_stop):
         self.skill, self.world, self.noise = skill, world, noise
         # The places things must end up that stay put: on the table or on a fixed thing.
         ends = [world.point(g.on, g.offset or (0.0, 0.0)) for g in known_goals(skill, world) if g.on and (g.on == "table" or world.thing(g.on.partition(".")[0]).fixed)]
+        # And the places the program itself sets things down that stay put: a goal may not say where (a domino that must fall).
+        ends += [world.point(p.on, p.offset or (0.0, 0.0)) for p in _places(skill.program)
+                 if p.on == "table" or getattr(world.scene.thing(p.on.partition(".")[0]), "fixed", False)]
         self.driver = Driver(world, keep_clear=ends)
         self.rng = random.Random(seed)
         self.recover, self.checks, self.on_event, self.should_stop = recover, checks, on_event, should_stop
@@ -421,7 +434,7 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
             elif s.op == "draw" and s.on not in params and (scene.thing(s.on) is None or scene.thing(s.on).shape != "sheet"):
                 problems.append(f'draw: "{s.on}" is not a sheet in the scene')
             elif s.op == "draw" and not any(t.marks for t in scene.things):
-                problems.append('draw: nothing in the scene writes. Build the scene again with "marks": true on the pen or pencil')
+                problems.append('draw: nothing in the scene can write. Build the scene again with "marks": true on the pen or pencil')
             elif s.op == "draw" and held is not None and not held.marks:
                 problems.append(f'draw: "{held.name}" does not write. Pick up a thing that has "marks": true in the scene')
             elif s.op == "move" and s.to is not None:

@@ -8,6 +8,10 @@
 Record a session from your own database (the backend's data folder) with:
     uv run python -m reenact.examples <session id> <name> ["Title"]
 Each organization gets its own copy of a recording the first time it visits after the recording changes.
+
+A recording's test runs are saved motion, so they show how the arm moved when they were made. After a change to how
+the arm moves (a new REFERENCE["version"]), run them again with today's driver:
+    uv run python -m reenact.examples replay [name ...]
 """
 
 from __future__ import annotations
@@ -21,7 +25,13 @@ from pathlib import Path
 from sqlalchemy import func, select
 
 from . import db
+from .runtime.executor import run_skill
 from .runtime.reference import EXAMPLES_DIR
+from .runtime.skill import SkillInput
+from .sim.driver import REFERENCE
+from .sim.scene import SceneSpec
+from .sim.world import World
+from .viewer import render
 
 VIDEOS_DIR = EXAMPLES_DIR / "videos"
 RECORDINGS_DIR = EXAMPLES_DIR / "recordings"
@@ -82,6 +92,35 @@ def record(session_id: int, name: str, title: str) -> Path:
                                              "final_state", "fps", "n_frames", "n_bodies")} for r in runs],
     }
     (folder / "session.json").write_text(json.dumps(recording, indent=1))
+    return folder
+
+
+def replay(name: str) -> Path:
+    """Run a recording's test runs again with today's arm driver, from the scenes as recorded, and save the new motion
+    in place of the old. Refuses a run that no longer ends as it did, so the session's story stays true."""
+    folder = RECORDINGS_DIR / name
+    data = json.loads((folder / "session.json").read_text())
+    skills = {k["id"]: k for k in data["skills"]}
+    scenes = {x["id"]: x["spec"] for x in data["scenes"]}
+    for run in data["runs"]:
+        skill = SkillInput.model_validate({c: skills[run["skill_id"]][c] for c in ("name", "description", "intent", "program", "goals")})
+        world = World(SceneSpec(**scenes[run["scene_id"]]), record=True)
+        start, events = world.snapshot(), []
+        world.record()
+        result = run_skill(skill, world, verification=True, **run["options"], on_event=events.append).to_dict()
+        was = run["result"]
+        if (result["status"], [g["met"] for g in result["goals"]]) != (was["status"], [g["met"] for g in was["goals"]]):
+            raise SystemExit(f"{name}, run {run['id']}: ended differently with today's driver ({result['status']}: {result['reason']}).")
+        run.update(initial_state=start, status=result["status"], result=result, events=events, final_state=world.snapshot(),
+                   n_frames=len(world.recording.frames))
+        evidence = skills[run["skill_id"]]["evidence"]
+        evidence["driver_version"] = REFERENCE["version"]  # the driver whose motion the recording now shows
+        (folder / f"run-{run['id']}.bin").write_bytes(world.recording.to_bytes())
+        picture = render(world)  # how the run ended, where the session's log shows it
+        for entry in data["log"] if picture else ():
+            if entry.get("simulation_id") == run["id"] and entry.get("image"):
+                picture.convert("RGB").save(folder / entry["image"], "JPEG", quality=82)
+    (folder / "session.json").write_text(json.dumps(data, indent=1))
     return folder
 
 
@@ -177,6 +216,10 @@ def recordings() -> list[dict]:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["replay"]:
+        for each in sys.argv[2:] or sorted(folder.parent.name for folder in RECORDINGS_DIR.glob("*/session.json")):
+            print(replay(each))
+        raise SystemExit
     if len(sys.argv) not in (3, 4):
         raise SystemExit(__doc__)
     session, name = int(sys.argv[1]), sys.argv[2]

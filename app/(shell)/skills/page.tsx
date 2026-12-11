@@ -1,8 +1,6 @@
 "use client";
 
-import { useLook } from "@/components/LookPicker";
 import { SkillCard } from "@/components/SkillCard";
-import { SkillFeature } from "@/components/SessionViews";
 import { ButtonLink, Note, Page, PageHeader } from "@/components/ui";
 import { api, type Skill } from "@/lib/api";
 import { skillGroups } from "@/lib/describe";
@@ -13,8 +11,6 @@ export default function SkillsPage() {
   const skills = useLoad(api.skills, []);
   const { review, approved, examples } = skillGroups(skills.data ?? []);
   const taught = review.length + approved.length;
-  const trial = useLook() !== "current"; // the trial layouts feature one skill and list the rest
-  const all = [...approved, ...review, ...examples];
 
   return (
     <Page>
@@ -25,15 +21,9 @@ export default function SkillsPage() {
       </PageHeader>
       {skills.error && <Note>{skills.error}</Note>}
       {skills.data?.length === 0 && <p className="text-sm text-muted">No skills yet. Teach the first one.</p>}
-      {trial ? (
-        <SkillFeature skills={all} />
-      ) : (
-        <>
-          <Group name="Approved" skills={approved} />
-          <Group name="Needs review" skills={review} delay={approved.length} />
-          <Group name={taught > 0 ? "Examples" : undefined} skills={examples} delay={taught} />
-        </>
-      )}
+      <Group name="Approved" skills={approved} />
+      <Group name="Needs review" skills={review} delay={approved.length} />
+      <Group name={taught > 0 ? "Examples" : undefined} skills={examples} delay={taught} />
     </Page>
   );
 }
