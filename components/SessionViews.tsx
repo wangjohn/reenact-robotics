@@ -89,9 +89,14 @@ function Line({ item, path }: { item: Item; path: string }) {
   const current = path === item.href;
   const doing = item.asking ? "Has a question for you" : "Reenact is working";
   return (
-    <Link href={item.href} aria-current={current ? "page" : undefined} title={item.working ? `${item.name}. ${doing}` : item.name} className={`flex h-8 items-center gap-2 rounded-control px-2.5 text-sm text-ink hover:bg-white ${current ? "bg-white font-medium" : ""}`}>
+    <Link href={item.href} aria-current={current ? "page" : undefined} title={item.name} className={`flex h-8 items-center gap-2 rounded-control px-2.5 text-sm text-ink hover:bg-white ${current ? "bg-white font-medium" : ""}`}>
       <span className="min-w-0 flex-1 truncate">{item.name}</span>
-      {item.asking ? <CircleHelp className="size-4 shrink-0 text-second" aria-label={doing} /> : item.working && <LoaderCircle className="size-4 shrink-0 animate-spin text-third" aria-label={doing} />}
+      {/* Hovering the name shows the whole name; hovering the mark says what it means. */}
+      {item.working && (
+        <span title={doing} className="shrink-0">
+          {item.asking ? <CircleHelp className="size-4 text-second" aria-label={doing} /> : <LoaderCircle className="size-4 animate-spin text-third" aria-label={doing} />}
+        </span>
+      )}
     </Link>
   );
 }
