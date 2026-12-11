@@ -19,10 +19,11 @@ const STEPS = [
   ["You review", "Watch it run, read the steps, then approve it or ask for a change."],
 ];
 
-/** Home: the robot, and the last skill you taught it. Before the first skill, how to teach one. */
+/** Home: the robot, with the skills down the side. Before your first skill, how to teach one. With ?preview=off, the last skill you taught it. */
 export default function HomePage() {
   const skills = useLoad(api.skills, []);
-  if (useLook() !== "current") return <TrialHome />;
+  const list = useLook() !== "current";
+  if (list && skills.error) return <TrialHome />;
   if (skills.error) {
     return (
       <Page>
@@ -35,7 +36,8 @@ export default function HomePage() {
   }
   if (!skills.data) return null;
   const latest = skills.data.findLast((skill) => !isExample(skill)); // examples are not yours
-  return latest ? <Latest key={latest.id} skill={latest} /> : <FirstVisit />;
+  if (!latest) return <FirstVisit />;
+  return list ? <TrialHome /> : <Latest key={latest.id} skill={latest} />;
 }
 
 function Latest({ skill }: { skill: Skill }) {
