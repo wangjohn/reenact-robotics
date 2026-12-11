@@ -31,7 +31,7 @@ from .runtime.skill import SkillInput
 from .sim.driver import REFERENCE
 from .sim.scene import SceneSpec
 from .sim.world import World
-from .viewer import render
+from .viewer import keepsake, pictures
 
 VIDEOS_DIR = EXAMPLES_DIR / "videos"
 RECORDINGS_DIR = EXAMPLES_DIR / "recordings"
@@ -116,7 +116,7 @@ def replay(name: str) -> Path:
         evidence = skills[run["skill_id"]]["evidence"]
         evidence["driver_version"] = REFERENCE["version"]  # the driver whose motion the recording now shows
         (folder / f"run-{run['id']}.bin").write_bytes(world.recording.to_bytes())
-        picture = render(world)  # how the run ended, where the session's log shows it
+        picture = keepsake(pictures(world))  # how the run ended, where the session's log shows it
         for entry in data["log"] if picture else ():
             if entry.get("simulation_id") == run["id"] and entry.get("image"):
                 picture.convert("RGB").save(folder / entry["image"], "JPEG", quality=82)
