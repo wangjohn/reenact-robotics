@@ -44,8 +44,11 @@ steps they are built from:
   `routines`, with each parameter standing for a thing. A routine names its parameters where steps name things, so
   a sequence that repeats is written once.
 
-- `{"op": "each", "in": "<group>", "steps": Step[]}` runs the steps once for every thing in a group, with `item`
-  standing for the current one.
+- `{"op": "each", "in": "<group>", "ordered_by"?: "<property>", "order"?: [values] or "ascending" or "descending", "steps": Step[]}`
+  runs the steps once for every thing in a group, with `item` standing for the current one. With `ordered_by` it takes them in
+  order of a property: `order` lists the values in the order wanted (things with any other value come last), or says
+  `ascending` or `descending` for a size. A place inside a loop may carry `"step": [x, y]`: its offset moves on by that
+  much for each thing, which lays them out in a row.
 - `{"op": "branch", "if": "<thing or item>.<property> <op> <value>", "then": Step[], "else"?: Step[]}` chooses by
   what a thing is. Properties are color, shape, name, width, length and height; op is one of `== != >= <= > <`.
 
