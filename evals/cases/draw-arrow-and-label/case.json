@@ -1,0 +1,13 @@
+{
+  "kind": "written",
+  "steps": 2,
+  "prompt": "Draw an arrow pointing to the right on the paper with the pencil, and write \"out\" under it with the pen.",
+  "video": false,
+  "scene_file": "../../scenes/writing-desk.json",
+  "must_ask": false,
+  "reads": "out",
+  "shows": [
+    "There is an arrow with an arrowhead, pointing to the right when the writing is the right way up.",
+    "The word is below the arrow."
+  ]
+}

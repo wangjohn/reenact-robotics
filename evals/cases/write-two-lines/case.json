@@ -1,0 +1,9 @@
+{
+  "kind": "written",
+  "steps": 2,
+  "prompt": "Write \"pick\" on the paper with the pencil, and \"place\" on a second line under it.",
+  "video": false,
+  "scene_file": "../../scenes/writing-desk.json",
+  "must_ask": false,
+  "reads": "pick\nplace"
+}

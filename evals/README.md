@@ -36,7 +36,8 @@ scorecard prints success by steps. With a handful of cases, report counts ("7 of
 
 One folder per case in `cases/`, with `case.json`:
 
-- `kind`: `rendered`, `phone`, `correction` or `decline`. `steps`: how many pick-and-places.
+- `kind`: `rendered`, `phone`, `correction`, `decline` or `written` (a prompt and a table, no video: `"video": false`
+  and a `scene_file` from `scenes/`). `steps`: how many pick-and-places.
 - `prompt`, and `answer`: what the teacher says to any question.
 - `must_ask`: true or false when it matters whether Reenact asks.
 - `goals`: the reference goals, for cases graded by code, in the skill goal format; `"stand": false` means the
@@ -51,11 +52,20 @@ One folder per case in `cases/`, with `case.json`:
 - `render`: an example to film as the video (see below), optionally with a `program` that shows only part
   of the task. `scene`: an example scene the teacher picked, so names match the reference.
 - `correct`: reopen an example scene's skill with a correction from review.
-- `expect: "declined"` for videos Reenact should turn down. `protocol`: a written protocol to upload.
+- `expect: "declined"` for videos Reenact should turn down. `expect: "not_ready"` for a real task Reenact cannot
+  do yet (two hands, a soft envelope): it passes when the session ends declined or failed, and a skill that
+  comes out ready to approve is a false pass. `protocol`: a written protocol to upload.
+
+- `reads`, `shows`, `letter_height`: for writing and drawing. The skill is run again and its ink is drawn as a plain
+  picture of the sheet (`paper/CASE-REPEAT.png` in the run folder). A model that is told nothing about the task then
+  reads it (`reading.py`): `reads` is the exact writing it must type out, capitals and punctuation included; `shows`
+  is a list of statements it must answer yes to; `letter_height` is the least and most a line of writing may be tall,
+  in meters, measured from the ink. The reader never sees the prompt, the skill or Reenact's goals. When Reenact's
+  own goals hold and the reader disagrees, that is a false pass. The scorecard prints what the reader said.
 
 Phone and decline cases have `expected.md`, which says what to film and what passes. They are skipped
 until their video exists. A decline case passes when the session ends declined. A phone case with an
-example `scene` and `goals` is graded by code; any other phone case is graded by a person from its final
+example `scene` and `goals` is graded by code; one with `reads` or `shows` is graded by the reader; any other phone case is graded by a person from its final
 picture: put `{"CASE#REPEAT": true}` in the run's `hand-grades.json` and run `report`.
 
 `render.py` films an example running in the simulator, from a camera Reenact never sees, so the video's

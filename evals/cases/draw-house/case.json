@@ -1,0 +1,13 @@
+{
+  "kind": "written",
+  "steps": 2,
+  "prompt": "Draw a simple house on the paper with the pencil: a square, a triangle roof on top of it, and a door at the bottom in the middle.",
+  "video": false,
+  "scene_file": "../../scenes/writing-desk.json",
+  "must_ask": false,
+  "shows": [
+    "There is a square or rectangle for the walls.",
+    "There is a triangle roof sitting on top of the walls.",
+    "There is a door: a small rectangle standing on the bottom line of the walls."
+  ]
+}

@@ -35,9 +35,9 @@ from ..runtime.skill import RECOVERIES, RECOVERY_LABELS, Recovery, SkillInput, s
 from ..sim.driver import REFERENCE, Driver, DriverError
 from ..sim.scene import SceneSpec
 from ..sim.world import World
-from ..viewer import CAMERAS, render
+from ..viewer import keepsake, pictures
 from . import frames, ground
-from .prompt import AGENT_SYSTEM, CHANGE_SYSTEM, MATCH_SYSTEM, MODEL, RECOVER_SYSTEM, TOOLS
+from .prompt import AGENT_SYSTEM, CHANGE_SYSTEM, CLOSE_UP, MATCH_SYSTEM, MODEL, RECOVER_SYSTEM, TOOLS
 
 MAX_TURNS = 40
 # A session that cannot get its skill to pass must not go round forever. A usual one takes a few minutes and under a dollar.
@@ -135,7 +135,7 @@ def video_check_request(moment: str, world: World, views: list, first, frame, be
             asked, _text({"things before the run": before.describe(), "things after the run": world.describe()}),
             _text("The simulation before the run, from the front and from above:"), *map(_image, before_views),
             _text("The video before the task:"), _image(first),
-            _text("The simulation after the run, from the front and from above:"), *map(_image, views),
+            _text(f"The simulation after the run, from the front and from above{CLOSE_UP if len(views) > 2 else ''}:"), *map(_image, views),
             _text("The video after the task:"), _image(frame)]
     return {"model": MODEL, "max_tokens": 4000, "system": system, "output_config": {"effort": "low"}, "output_format": _Match,
             "messages": [{"role": "user", "content": content}]}
@@ -254,7 +254,7 @@ class AgentSession:
         return name
 
     def picture(self, views: list) -> dict:
-        return {"image": self.save_image(views[0])} if views else {}
+        return {"image": self.save_image(keepsake(views))} if views else {}
 
     def scene(self) -> SceneSpec:
         if not self.scene_id:
@@ -263,8 +263,8 @@ class AgentSession:
 
     @staticmethod
     def views(world: World) -> list:
-        """Pictures of the world from each camera. Empty when the server has no OpenGL."""
-        return [image for image in (render(world, camera) for camera in CAMERAS) if image is not None]
+        """Pictures of the world from each camera, and of the paper close up when something is drawn. Empty when the server has no OpenGL."""
+        return pictures(world)
 
     def check_against_video(self, moment: str, world: World, views: list, before: World | None = None) -> tuple[list[dict], dict]:
         """Has a second Claude, which sees only the pictures, judge the simulation against the video. At the "start" it judges
@@ -433,7 +433,7 @@ class AgentSession:
         views = self.views(world)
         check, checked = self.check_against_video("end", world, views, before=before)
         content = [_text({k: result[k] for k in ("status", "reason", "goals", "skipped")}), _text("Event log:\n" + "\n".join(events)),
-                   *map(_image, views), *check]
+                   *([_text(f"The table afterwards, from the front and from above{CLOSE_UP}:")] if len(views) > 2 else []), *map(_image, views), *check]
         score = result["score"]
         passed = result["status"] == "completed" and score["met"] == score["total"]
         summary = f"{score['met']} of {score['total']} goals met" + (f". {result['reason']}" if result["reason"] else "")

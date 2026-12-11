@@ -1,8 +1,20 @@
+import itertools
+import math
+
 import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from reenact.runtime.executor import NotApproved, evaluate, goal_met, run_skill, validate_skill
+from reenact import viewer
+from reenact.runtime.executor import (
+    NotApproved,
+    check_goals,
+    evaluate,
+    goal_met,
+    goal_why,
+    run_skill,
+    validate_skill,
+)
 from reenact.runtime.reference import EXAMPLES, example
 from reenact.runtime.skill import Goal, Program, SkillInput
 from reenact.sim.driver import Driver, DriverError
@@ -302,8 +314,21 @@ def test_a_drawing_is_checked_against_where_its_strokes_should_be():
     assert len(world.ink) > 20 and all(goal_met(g, world) for g in SMILEY.goals)
     upside_down = Goal(object="paper", ink=[[(x, -y) for x, y in stroke] for stroke in SMILEY.goals[0].ink])
     assert not goal_met(upside_down, world)
+    assert "have no ink within 4 mm (strokes " in goal_why(upside_down, world)  # a failed check says where, so the repair is not a guess
+    dot = World(SMILEY_SCENE)  # a stroke as short as the dot of an "!" still leaves a mark, from its very start
+    driver = Driver(dot)
+    driver.pick("pencil")
+    driver.draw("paper", [[dot.point("paper", p) for p in stroke] for stroke in ([(0.03, 0.0), (0.03, 0.002)], [(-0.05, 0.03), (0.0, 0.03)])])
+    assert len(dot.ink) > 15 and goal_met(Goal(object="paper", ink=[[(0.03, 0.0), (0.03, 0.002)], [(-0.05, 0.03), (0.0, 0.03)]]), dot)
     again = World.restore(world.snapshot())  # ink is kept with the rest of the world
     assert again.ink == world.ink and goal_met(SMILEY.goals[0], again)
+    # A drawing is a few pixels high from across the table, so the paper gets a picture of its own, kept under the front view.
+    views, blank = viewer.pictures(world), viewer.pictures(World(SMILEY_SCENE))
+    assert len(views) == 3 and len(blank) == 2 and viewer.keepsake(blank) is blank[0] and viewer.keepsake([]) is None
+    close = np.asarray(views[2]).astype(int)
+    inked = np.argwhere(close.max(axis=2) < 110)  # a pencil's dark gray on white paper
+    assert np.ptp(inked[:, 0]) > 200 and np.ptp(inked[:, 1]) > 200  # the face fills a good part of the picture
+    assert viewer.keepsake(views).size == (views[0].width, views[0].height + views[2].height)
 
 
 def test_a_drawing_skill_needs_something_that_writes():
@@ -322,9 +347,48 @@ def test_a_pen_that_runs_out_of_ink_stops_the_run_and_says_so():
     world = World(SMILEY_SCENE)
     driver = Driver(world)
     driver.pick("pencil")
-    lines = [[world.point("paper", (x, i * 0.012 - 0.09)) for x in (-0.08, 0.08)] for i in range(8)]  # 1.3 m of line
-    with pytest.raises(DriverError, match="ran out of ink: it holds about 1 m"):
+    lines = [[world.point("paper", (x, i * 0.012 - 0.09)) for x in (-0.08, 0.08)] for i in range(8)]  # 1.3 m of line, and the pen holds 0.6 m
+    with pytest.raises(DriverError, match="ran out of ink: it holds about 0.6 m"):
         driver.draw("paper", lines)
+
+
+DESK = SceneSpec(things=[
+    Thing(name="paper", shape="sheet", size=(0.28, 0.2, 0.0005), pos=(0.0, 0.5), color="white", fixed=True),
+    Thing(name="pencil", shape="rod", size=(0.12, 0.008, 0.008), pos=(0.21, 0.46), yaw=90, color="wood", marks=True),
+    Thing(name="pen", shape="rod", size=(0.12, 0.008, 0.008), pos=(0.27, 0.46), yaw=90, color="blue", marks=True),
+])
+
+
+def test_writing_and_circles_are_strokes_and_each_pen_leaves_its_own_ink():
+    square = [[-0.04, -0.07], [0.04, -0.07], [0.04, 0.01], [-0.04, 0.01], [-0.04, -0.07]]
+    circle, word = {"arc": [0, -0.03, 0.03]}, {"text": "Hi!", "at": [0, 0.06], "height": 0.03}
+    skill = SkillInput(name="t", description="d", intent="i", program={"steps": [
+        {"op": "pick", "object": "pencil"}, {"op": "draw", "on": "paper", "strokes": [word, square]},
+        {"op": "place", "on": "table", "offset": [0.21, 0.46], "yaw": 90},
+        {"op": "pick", "object": "pen"}, {"op": "draw", "on": "paper", "strokes": [circle]}]},
+        goals=[{"object": "paper", "ink": [word, square], "by": "pencil"}, {"object": "paper", "ink": [circle], "by": "pen"}])
+    assert validate_skill(skill, DESK) == []
+    world = World(DESK)
+    assert run_skill(skill, world, verification=True).status == "completed"
+    assert all(goal_met(g, world) for g in skill.goals)  # the dot of the "!" and the round circle included
+    assert set(world.ink_by) == {"pencil", "pen"} and len(set(world.ink_colors)) == 2  # dark gray and blue
+    swapped = Goal(object="paper", ink=[circle], by="pencil")  # the circle is there, but the pencil did not draw it
+    assert not goal_met(swapped, world) and "no ink from pencil" in goal_why(swapped, world)
+    again = World.restore(world.snapshot())
+    assert again.ink_by == world.ink_by and goal_met(skill.goals[1], again)
+    assert World.restore({**world.snapshot(), "ink_by": None}).ink_by == [None] * len(world.ink)  # a world saved before pens were told apart
+
+
+def test_a_drawing_too_big_for_the_sheet_or_the_ink_is_caught_when_the_skill_is_saved():
+    def problems(stroke):
+        steps = [{"op": "pick", "object": "pencil"}, {"op": "draw", "on": "paper", "strokes": [stroke]}]
+        return validate_skill(SkillInput(name="t", description="d", intent="i", program={"steps": steps}, goals=[{"object": "pencil", "on": "table", "offset": [0, 0.3]}]), DESK)
+
+    assert "run off" in problems({"text": "A long line of writing", "at": [0, 0], "height": 0.03})[0]
+    assert "holds about 0.6 m" in problems({"text": "The quick brown\nfox jumps over\nthe lazy dog", "at": [0, 0], "height": 0.018})[0]
+    assert problems({"text": "The quick brown\nfox jumps", "at": [0, 0], "height": 0.012}) == []
+    with pytest.raises(ValidationError, match="no letter shape for 'é'"):
+        problems({"text": "café"})
 
 
 def test_a_thing_that_must_stay_out_counts_against_the_run_when_it_goes_in():
@@ -479,3 +543,36 @@ def test_building_a_scene_tells_the_model_which_things_the_fingers_cannot_get_ar
 
     assert no_room(crowded(0.03)) == ""
     assert "middle (the arm would touch" in no_room(crowded(0.008))
+
+
+def test_a_loop_takes_things_in_a_stated_order_and_lays_them_in_a_row():
+    """A rule, not a list of names: rainbow order, a color the rule does not name last, each one 6 cm further along."""
+    colors = ["wood", "blue", "red", "yellow", "red"]
+    scene = SceneSpec(things=[Thing(name=f"b{i}", shape="box", size=(0.08, 0.03, 0.025), pos=(0.1 + 0.07 * (i % 3), 0.34 + 0.1 * (i // 3)),
+                                                   color=c, group="blocks") for i, c in enumerate(colors)])
+    row = {"op": "each", "in": "blocks", "ordered_by": "color", "order": ["red", "orange", "yellow", "green", "blue", "purple"],
+           "steps": [{"op": "pick", "object": "item"}, {"op": "place", "on": "table", "offset": [-0.25, 0.32], "step": [0, 0.06]}]}
+    goals = [Goal(object=name, on="table", offset=(-0.25, 0.32 + 0.06 * i)) for i, name in enumerate(["b2", "b4", "b3", "b1", "b0"])]
+    skill = SkillInput(name="rainbow-row", description="Rainbow row.", intent="Rainbow row.", program=Program(steps=[row]), goals=goals)
+    assert validate_skill(skill, scene) == []
+    result = run_skill(skill, World(scene), verification=True)
+    assert result.status == "completed" and score(result)["met"] == 5
+    moved = skill.model_copy(update={"goals": [Goal(object="b2", on="table", offset=(-0.25, 0.37))]})
+    assert check_goals(moved, World(scene))[0]["why"].endswith("cm from that place; 1 cm is allowed")
+    bad = skill.model_copy(update={"program": Program(steps=[{**row, "ordered_by": "weight"}])})
+    assert any('cannot order by "weight"' in problem for problem in validate_skill(bad, scene))
+
+
+def test_a_pen_can_be_put_down_after_a_long_drawing_and_is_not_on_the_table_while_held():
+    world = World(DESK)
+    driver = Driver(world)
+    driver.pick("pen")
+    star = [(0, 0.05), (0.03, -0.04), (-0.048, 0.015), (0.048, 0.015), (-0.03, -0.04), (0, 0.05)]
+    driver.draw("paper", [[world.point("paper", p) for p in star]])
+    gaps = [math.dist(a, b) for a, b in itertools.pairwise(world.ink)]
+    assert max(gaps) < 0.0035  # marks are evenly spaced however fast the pen moves, so a line has no holes
+    assert math.dist(world.ink[0], world.ink[-1]) < 0.003  # and it runs to where the pen lifts, so the star closes
+    home = Goal(object="pen", on="table", offset=(0.27, 0.46))
+    assert not goal_met(home, world)  # still in the gripper
+    driver.place([0.27, 0.46], yaw=90)  # the drawing left the elbow low, in the way of its own put-down: the arm swings clear
+    assert goal_met(home, world)
