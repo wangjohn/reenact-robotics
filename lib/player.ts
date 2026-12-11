@@ -7,24 +7,27 @@ import { api, type RunEvent, type Simulation } from "./api";
  * Plays a simulation run from the backend, live or saved. Frames and events are
  * fetched as they are produced and shown at the run's own frame rate, so a live
  * run and a replay look the same.
+ * With nothing playing it shows the scene at rest, or with `end` the table as that finished run left it.
  */
-export function useSimulationPlayer(simId: number | null, sceneId: number | null) {
+export function useSimulationPlayer(simId: number | null, sceneId: number | null, end?: { id: number; n_frames: number } | null) {
   const poses = useRef<Float32Array | null>(null);
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [simulation, setSimulation] = useState<Simulation | null>(null); // the run being shown: its scene and, once it ends, its goals
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // With nothing playing, show the scene at rest.
+  // With nothing playing, show the scene at rest, or the last frame of the run given as `end`.
+  const endId = end?.id ?? null;
+  const endFrame = (end?.n_frames ?? 0) - 1;
   useEffect(() => {
     if (simId !== null || sceneId === null) return;
     let canceled = false;
-    api.scenePose(sceneId).then(
+    (endId !== null && endFrame >= 0 ? api.frames(endId, endFrame) : api.scenePose(sceneId)).then(
       (pose) => !canceled && (poses.current = pose),
       (e: Error) => !canceled && setError(e.message),
     );
     return () => void (canceled = true);
-  }, [simId, sceneId]);
+  }, [simId, sceneId, endId, endFrame]);
 
   useEffect(() => {
     if (simId === null) return;

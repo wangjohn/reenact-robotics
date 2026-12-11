@@ -39,6 +39,8 @@ test("an address with ?preview=sidebar puts the skills down the side of every pa
   await side.locator('a[href^="/skills/"]').first().click();
   await expect(page.getByTestId("panel")).toBeVisible(); // the skill opens beside the list
   await expect(side.locator('a[aria-current="page"]')).toHaveCount(1);
+  await page.getByTestId("result-line").getByRole("button", { name: "See the start" }).click(); // a skill opens on what its last passing run left
+  await expect(page.getByTestId("result-line")).toBeHidden();
   await page.goto("/skills?preview=off");
   await expect(side).toHaveCount(0); // today's sidebar again
 });
