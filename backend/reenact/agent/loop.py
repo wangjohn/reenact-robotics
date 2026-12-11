@@ -567,7 +567,7 @@ class AgentSession:
         return None
 
     def _finish(self, verdict: str | None, cap: str | None = None) -> None:
-        """Ends the session: ready only when the skill it wrote passed its newest test run. `cap` says why it was cut short."""
+        """Ends the session: ready only when the skill it wrote passed its newest test run and that run made the change the video shows. `cap` says why it was cut short."""
         if not self.skill_id and not cap:
             self.log("done", "Stopped without writing a skill")  # Claude's last note says why
             self._update(status="declined")
@@ -576,8 +576,11 @@ class AgentSession:
             problem = "It had not written a skill." if cap else None
         elif not self.last_run:
             problem = "The skill was not tested after its last change."
-        else:
-            problem = None if self.last_run["passed"] else f"The last test run failed: {self.last_run['summary'].rstrip('.')}."
+        elif not self.last_run["passed"]:
+            problem = f"The last test run failed: {self.last_run['summary'].rstrip('.')}."
+        else:  # the goals are Reenact's own, so a run that meets them and does not do what the video shows is not ready either
+            end = self.video_checks.get("end")
+            problem = None if not end or end["matches"] else f"The last test run did not make the same change as your video. {end['differences']}"
         if self.skill_id:
             with db.SessionLocal() as s:
                 skill = s.get(db.Skill, self.skill_id)
