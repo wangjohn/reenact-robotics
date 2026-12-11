@@ -162,6 +162,9 @@ export type TeachingSession = {
   elapsed: number;
 };
 
+/** A session still at work, as the sidebar lists it. */
+export type RunningSession = { id: number; prompt: string; base_skill_id: number | null; asking: boolean; created_at: string };
+
 export type SceneGeom = {
   body: number;
   type: "box" | "cylinder" | "capsule" | "sphere" | "mesh";
@@ -246,6 +249,7 @@ export const api = {
     form.set("correction", `Try again from the video. ${why}`.trim());
     return json<TeachingSession>("/sessions", { method: "POST", body: form });
   },
+  sessions: () => json<RunningSession[]>("/sessions"),
   session: (id: number, after = 0) => json<TeachingSession>(`/sessions/${id}?after=${after}`),
   answer: (id: number, text: string) => post(`/sessions/${id}/answer`, { text }),
   note: (id: number, text: string) => post(`/sessions/${id}/note`, { text }),

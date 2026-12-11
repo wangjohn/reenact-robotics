@@ -54,9 +54,12 @@ def test_claude_asks_a_question_and_carries_on_with_the_answer(client, claude):
     assert client.post(f"/api/sessions/{session['id']}/answer", json={"text": ""}).status_code == 422
     asked = wait_until(client, session["id"], lambda state: state["question"])
     assert {"question": "Which block goes first?", "suggestions": ["Red", "Blue"]}.items() <= asked["question"].items()
+    # The list of sessions at work has it, waiting on the teacher.
+    assert [(row["id"], row["prompt"], row["asking"]) for row in client.get("/api/sessions").json()] == [(session["id"], "Stack them.", True)]
     assert client.post(f"/api/sessions/{session['id']}/answer", json={"text": "Red"}).json() == {"ok": True}
     state = wait_until(client, session["id"])
     assert state["status"] == "declined" and state["question"] is None
+    assert client.get("/api/sessions").json() == []
     assert "The teacher answered: Red" in str(seen[1])
     assert {"kind": "question", "text": "Which block goes first?", "detail": "Red"}.items() <= state["log"][1].items()
     # Once it is over there is nothing to answer, add to or stop.

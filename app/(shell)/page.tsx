@@ -4,6 +4,8 @@ import { Play } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { BenchView } from "@/components/BenchView";
+import { useLook } from "@/components/LookPicker";
+import { TrialHome } from "@/components/SessionViews";
 import { SkillStatus } from "@/components/SkillCard";
 import { Button, ButtonLink, Card, Note, Page, PageHeader } from "@/components/ui";
 import { api, type Skill } from "@/lib/api";
@@ -20,6 +22,7 @@ const STEPS = [
 /** Home: the robot, and the last skill you taught it. Before the first skill, how to teach one. */
 export default function HomePage() {
   const skills = useLoad(api.skills, []);
+  if (useLook() !== "current") return <TrialHome />;
   if (skills.error) {
     return (
       <Page>
