@@ -52,8 +52,8 @@ def _add_thing(spec: mujoco.MjSpec, t: Thing, base: float) -> None:
         body.add_geom(name=t.name, type=BOX, size=[sx / 2, sy / 2, sz / 2], **common)
     elif t.shape == "cylinder":
         body.add_geom(name=t.name, type=CYLINDER, size=[sx / 2, sz / 2], **common, **ROLLING)
-    elif t.shape == "rod" and t.marks:
-        # A pen or pencil narrows to a point at one end (its own -x), and that point is what writes.
+    elif t.shape == "rod" and t.marks and sx == max(t.size):
+        # A pen or pencil narrows to a point at one end (its own -x), and that point is what writes (World.tip).
         tip = tip_length(t)
         body.add_geom(name=t.name, type=CYLINDER, size=[sz / 2, (sx - tip) / 2], pos=[tip / 2, 0, 0], quat=[1, 0, 1, 0], **common, **ROLLING)
         cone = {**common, "rgba": [*(PENCIL_WOOD if ink_color(t) == PENCIL_LEAD else PEN_NOSE), 1]}
