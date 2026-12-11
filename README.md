@@ -134,6 +134,9 @@ flowchart LR
 | Web app | `app/`, `components/`, `lib/` | Home, Skills, Teach, Working, Review, Settings. The browser simulates nothing. |
 | Accounts | `lib/auth.ts`, `proxy.ts` | [Better Auth](https://better-auth.com) with organizations and invitations. The backend checks a signed token on every call. |
 
+Reenact has only run in simulation. [docs/real-robot.md](docs/real-robot.md) says what a skill would need
+to run on a real UR5e, and what is not built.
+
 ## Documentation
 
 | Read | For |
@@ -141,6 +144,7 @@ flowchart LR
 | [docs/architecture.md](docs/architecture.md) | The code layout, sign-in and organizations, spend limits, and what the simulation does not do yet |
 | [docs/development.md](docs/development.md) | Settings, checks, database changes, recordings |
 | [docs/deploy.md](docs/deploy.md) | Setting up a server from scratch |
+| [docs/real-robot.md](docs/real-robot.md) | What a skill needs to run on a real UR5e, and what is not built |
 | [docs/design.md](docs/design.md) | The product and its screens |
 | [skill_format.md](backend/reenact/runtime/skill_format.md) | Everything a skill's program and checks can say |
 | [evals/README.md](evals/README.md) | How skills are graded |
