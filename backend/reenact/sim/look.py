@@ -54,13 +54,13 @@ FLOOR = -0.75  # the table top is z = 0
 FINISHES = {
     "steel": (0.13, 0.14, 0.15, 1), "aluminum": (0.78, 0.79, 0.8, 1), "trackpad": (0.72, 0.73, 0.745, 1),
     "well": (0.03, 0.03, 0.032, 1), "keys": (0.075, 0.075, 0.08, 1), "bezel": (0.012, 0.012, 0.014, 1),
-    "screen": (0.07, 0.08, 0.1, 1), "glyphs": (0.62, 0.66, 0.72, 1), "accent": (0.25, 0.75, 0.56, 1),
+    "screen": (0.09, 0.1, 0.125, 1), "panel": (0.06, 0.068, 0.085, 1), "glyphs": (0.5, 0.54, 0.6, 1), "accent": (0.3, 0.68, 0.55, 1),
     "ceramic": (0.93, 0.92, 0.89, 1), "coffee": (0.16, 0.09, 0.05, 1), "cover": (0.1, 0.16, 0.28, 1),
-    "paper": (0.95, 0.94, 0.9, 1), "pen": (0.75, 0.1, 0.1, 1), "legend": (0.8, 0.82, 0.85, 1),
+    "paper": (0.95, 0.94, 0.9, 1), "pen": (0.75, 0.1, 0.1, 1), "legend": (0.5, 0.51, 0.53, 1),
     "bolt": (0.7, 0.71, 0.72, 1), "banding": (0.6, 0.44, 0.27, 1), "anodized": (0.05, 0.05, 0.055, 1),
     "cabinet": (0.72, 0.73, 0.74, 1), "hazard": (0.95, 0.75, 0.05, 1), "stop": (0.8, 0.06, 0.05, 1),
 }
-LIT = {"screen": 0.3, "glyphs": 0.9, "accent": 0.9, "legend": 0.5}  # what glows: a laptop's screen and what is on it
+LIT = {"screen": 0.3, "panel": 0.3, "glyphs": 0.9, "accent": 0.9}  # what glows: a laptop's screen and what is on it
 
 
 def _furnish(spec: mujoco.MjSpec, top: mujoco.MjsGeom) -> None:

@@ -33,18 +33,21 @@ def _outline(w: float, d: float, r: float, n: int = 6) -> np.ndarray:
 
 
 def _slab(w: float, d: float, h: float, r: float, bevel: float = 0.0004, at: tuple[float, float, float] = (0, 0, 0), corner: int = 6) -> Mesh:
-    """A rounded rectangle w by d, h thick, with softened top and bottom edges. `at` is the center of its underside."""
+    """A rounded rectangle w by d, h thick, with softened top and bottom edges. `at` is the center of its underside.
+    Each flat face has a narrow rim of its own, so the softened edge's shading stays in the rim and the face reflects as one flat sheet."""
     bevel = min(bevel, h / 2.5, w / 4, d / 4)
+    rim = bevel + min(bevel, w / 8, d / 8)
     n = 4 * (corner + 1)  # points in an outline
-    rings = [np.c_[_outline(w - 2 * inset, d - 2 * inset, r - inset, corner), np.full(n, z)] for inset, z in [(bevel, 0), (0, bevel), (0, h - bevel), (bevel, h)]]
+    rings = [np.c_[_outline(w - 2 * inset, d - 2 * inset, r - inset, corner), np.full(n, z)]
+             for inset, z in [(rim, 0), (bevel, 0), (0, bevel), (0, h - bevel), (bevel, h), (rim, h)]]
     verts = np.vstack([*rings, [[0, 0, 0], [0, 0, h]]])
     faces = []
-    for k in range(3):
+    for k in range(5):
         for i in range(n):
             a, b = k * n + i, k * n + (i + 1) % n
             faces += [[a, b, b + n], [a, b + n, a + n]]
     for i in range(n):
-        faces += [[4 * n, (i + 1) % n, i], [4 * n + 1, 3 * n + i, 3 * n + (i + 1) % n]]
+        faces += [[6 * n, (i + 1) % n, i], [6 * n + 1, 5 * n + i, 5 * n + (i + 1) % n]]
     return verts + np.array(at), np.array(faces)
 
 
@@ -159,12 +162,17 @@ def laptop(open_by: float = 1.92) -> dict[str, Mesh]:
         return _moved(mesh, frame, hinge)
 
     sw, sd = w - 0.012, d - 0.012  # the lit part of the screen, inside a thin black border
-    text, accent = [], []
-    for line, (indent, length, green) in enumerate([(0, 0.07, 1), (0, 0.15, 0), (1, 0.11, 0), (1, 0.17, 0), (2, 0.09, 1), (2, 0.14, 0), (1, 0.06, 0), (0, 0.04, 0), (0, 0, 0), (0, 0.12, 1), (1, 0.16, 0), (1, 0.08, 0), (0, 0.05, 0)]):
+    # An editor on the screen: a file list down the left, then lines of code as thin strips, a few of them green.
+    text, accent, step, tall, top = [], [], 0.0066, 0.0021, d - 0.026
+    lines = [(0, 0.052, 1), (0, 0.118, 0), (1, 0.094, 0), (1, 0.141, 0), (2, 0.073, 0), (2, 0.126, 1), (2, 0.088, 0), (1, 0.034, 0), (0, 0, 0), (0, 0.061, 1), (0, 0.132, 0), (1, 0.107, 0),
+             (2, 0.149, 0), (2, 0.066, 0), (3, 0.097, 1), (3, 0.121, 0), (2, 0.041, 0), (1, 0.083, 0), (1, 0.028, 0), (0, 0, 0), (0, 0.079, 0), (1, 0.136, 0), (1, 0.058, 1), (0, 0.024, 0)]
+    for line, (indent, length, green) in enumerate(lines):
         if length:
-            x, y = -sw / 2 + 0.07 + indent * 0.014, d - 0.03 - line * 0.011
-            (accent if green else text).append(_slab(length, 0.0034, 0.0002, 0.001, 0.00005, (x + length / 2, y, 0.0006)))
-    side = [_slab(0.036, 0.0034, 0.0002, 0.001, 0.00005, (-sw / 2 + 0.03, d - 0.03 - line * 0.011, 0.0006)) for line in range(0, 9, 2)]
+            x = -sw / 2 + 0.072 + indent * 0.011
+            (accent if green else text).append(_slab(length, tall, 0.0003, 0.0006, 0.00003, (x + length / 2, top - line * step, 0.0006)))
+    side = [_slab(length, tall, 0.0003, 0.0006, 0.00003, (-sw / 2 + 0.012 + length / 2, top - line * step, 0.0006))
+            for line, length in enumerate([0.03, 0.041, 0.026, 0.036, 0.044, 0.022, 0.033, 0.039, 0.028])]
+    panel = _slab(0.058, sd - 0.0005, 0.00015, 0.004, 0.00003, (-sw / 2 + 0.0292, d / 2, 0.0006))  # the file list's darker column
     return {
         "aluminum": _join(_slab(w, d, base, 0.011), on_lid(_slab(w, d, lid, 0.011, at=(0, d / 2, -lid)))),
         "well": _join(_slab(well_w, well_d, 0.0003, 0.003, 0.0001, (0, well_y, base - 0.0001)), _slab(0.25, 0.012, 0.007, 0.0035, at=(0, -d / 2 + 0.006, base - 0.0035)), *holes, *ports, *feet),
@@ -173,6 +181,7 @@ def laptop(open_by: float = 1.92) -> dict[str, Mesh]:
         "trackpad": _slab(0.13, 0.08, 0.0002, 0.004, 0.00005, (0, d / 2 - 0.049, base - 0.0001)),
         "bezel": _join(on_lid(_slab(w - 0.004, d - 0.004, 0.0003, 0.009, 0.0001, (0, d / 2, 0))), on_lid(_slab(0.02, 0.0052, 0.0002, 0.0026, 0.00005, (0, d - 0.0125, 0.0006)))),
         "screen": on_lid(_slab(sw, sd, 0.0003, 0.006, 0.0001, (0, d / 2, 0.0003))),
+        "panel": on_lid(panel),
         "glyphs": on_lid(_join(*text, *side)),
         "accent": on_lid(_join(*accent)),
     }
