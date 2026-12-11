@@ -43,7 +43,7 @@ function Composer({ onSent }: { onSent: () => void }) {
         setVideo(file);
         setExample(null);
       } else if (isPicture(file) || isNotes(file)) setAttached((files) => [...files, file]);
-      else setError(`Reenact can't read ${file.name}. Attach a JPEG, PNG, WebP or GIF picture, or a text file.`);
+      else setError(`Reenact can't read ${file.name}. Attach a JPEG, PNG, WebP, or GIF picture, or a text file.`);
     }
   };
 

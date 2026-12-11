@@ -16,7 +16,7 @@ export default function PrivacyPage() {
       <ul>
         <li>
           <strong>Account details.</strong> Your name and email address. If you create a password, we store it only in hashed form. If you sign in
-          with Google or GitHub, we receive your name, email address and profile picture from them, and nothing else. We never see your Google or
+          with Google or GitHub, we receive your name, email address, and profile picture from them, and nothing else. We never see your Google or
           GitHub password.
         </li>
         <li>
@@ -41,16 +41,16 @@ export default function PrivacyPage() {
       <h2>How we use it</h2>
       <ul>
         <li>To sign you in and keep your account and organization secure.</li>
-        <li>To do what you ask: study your video, build a scene, write a skill and test it in simulation.</li>
-        <li>To send emails the service needs, such as sign-in codes, password resets and invitations.</li>
+        <li>To do what you ask: study your video, build a scene, write a skill, and test it in simulation.</li>
+        <li>To send emails the service needs, such as sign-in codes, password resets, and invitations.</li>
         <li>To enforce spending limits, prevent abuse, and find and fix problems.</li>
       </ul>
       <p>We do not sell your data, show ads, or use your data for advertising. We do not use your data to train AI models.</p>
 
       <h2>Signing in with Google</h2>
       <p>
-        When you sign in with Google, Reenact asks only for your basic profile: your name, email address and profile picture. We do not ask for
-        access to your Gmail, Drive, contacts or any other Google data.
+        When you sign in with Google, Reenact asks only for your basic profile: your name, email address, and profile picture. We do not ask for
+        access to your Gmail, Drive, contacts, or any other Google data.
       </p>
       <ul>
         <li>
@@ -74,7 +74,7 @@ export default function PrivacyPage() {
       <ul>
         <li>
           <strong>Anthropic.</strong> Reenact uses Anthropic&rsquo;s Claude models to understand your videos and write skills. Frames from your
-          videos, your instructions, your answers and pictures of the simulation are sent to Anthropic&rsquo;s API for processing. Your
+          videos, your instructions, your answers, and pictures of the simulation are sent to Anthropic&rsquo;s API for processing. Your
           name and email address are not. Anthropic&rsquo;s commercial terms do not allow it to train its models on this data.
         </li>
         <li>
@@ -113,7 +113,7 @@ export default function PrivacyPage() {
       <h2>Your choices</h2>
       <p>
         You can ask us for a copy of your data, to correct it, or to delete your account and everything in it by emailing <Contact />. We will act on
-        your request within 30 days. If you are the only member of an organization, deleting your account deletes its videos, skills and runs too. Depending on where you live, you may have further rights under local law, and we will honor them.
+        your request within 30 days. If you are the only member of an organization, deleting your account deletes its videos, skills, and runs too. Depending on where you live, you may have further rights under local law, and we will honor them.
       </p>
 
       <h2>Videos of other people</h2>

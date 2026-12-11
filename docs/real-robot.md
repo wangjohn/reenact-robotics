@@ -15,7 +15,7 @@ pink-then-blue/
   program.json   the steps
   checks.json    where each thing must rest for the task to count as done
   scene.json     the table it was taught on
-  evidence/      the video, prompt, keyframes and test verdict
+  evidence/      the video, prompt, keyframes, and test verdict
   references/    how to read the two JSON files
 ```
 
@@ -37,7 +37,7 @@ pink-then-blue/
  {"object": "red", "on": "basket", "not": true}]
 ```
 
-Nothing in it is a coordinate or a joint angle. "item", "basket" and "blocks" are roles, and the runtime
+Nothing in it is a coordinate or a joint angle. "item", "basket", and "blocks" are roles, and the runtime
 finds what plays each role when a run starts. That is why the same skill runs on a shuffled table, and why
 it is the part that carries over to a real arm.
 
@@ -77,7 +77,7 @@ be untested code.
 Everything in the first row of the table above. In simulation the world model is free and exact. On a real
 table it has to be measured, before the run and after each move:
 
-- **Each role's pose**: which real thing is "basket" and which are "blocks", and each one's position, turn
+- **Each role's pose**: which real thing is "basket" and which are "blocks", and each one's position, turn,
   and size on the table, to a few millimeters for a grasp.
 - **Camera to robot calibration**: one transform from camera pixels to the robot's base frame (a hand-eye
   calibration), so those poses are in the frame the arm moves in.
@@ -85,7 +85,7 @@ table it has to be measured, before the run and after each move:
   already written as questions of this kind.
 
 What perception has to produce is small and already has a format: a scene, which is a list of things with a
-name, size, position and turn. Fiducial tags on the things and a camera over the table would fill it, and so
+name, size, position, and turn. Fiducial tags on the things and a camera over the table would fill it, and so
 would a vision model. Given that list, everything after it exists: the skill binds its roles to the things,
 and the driver plans a path for where they are. Sending that path to a real controller is the driver in the
 table above.
