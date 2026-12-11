@@ -14,6 +14,7 @@ import numpy as np
 
 START_SPEED = 0.5  # radians a second: how fast the arm goes to where the run starts
 STILL = 1e-6  # radians: joints that change less than this in a frame are waiting
+MAX_JOINT_SPEED = 2.5  # radians a second: under a UR5e's joint limit of 180 degrees a second (3.14)
 
 HEADER = """\
 # {title}
@@ -25,7 +26,7 @@ HEADER = """\
 # Not run on a real arm or in URSim. Try it in URSim first, then at reduced speed with the table clear.
 #
 # To run: send this file to the controller's port 30002, for example
-#   nc <robot address> 30002 < {name}.script
+#   nc <robot address> 30002 < this-file.script
 def {name}():
   # The gripper: a tool digital output here. Replace these two with your gripper's own calls.
   def close_gripper():
@@ -40,14 +41,16 @@ def {name}():
 """
 
 
-def urscript(title: str, commands: list[tuple[np.ndarray, float]], fps: int, things=()) -> str:
-    """A URScript program that follows the commands of a run (see world.Recording.commands): each frame's joint
-    angles and finger position. Frames where the arm holds still become one sleep, and a change of the fingers
-    becomes a gripper call."""
+def urscript(title: str, commands: list[tuple[np.ndarray, float, bool]], fps: int, things=()) -> str:
+    """A URScript program that follows the commands of a run (see world.Recording.commands). Frames where the arm
+    holds still become one sleep. The gripper is called when the fingers shut on a thing (or shut empty, to push)
+    and when they let go; the sim's fingers also narrow before a pick to clear the neighbors, which is not a grasp
+    and is left out. Where the simulated arm turned a joint faster than a real one can (its wrist swinging round
+    in a frame or two), that step is given the time a UR5e needs."""
     name = re.sub(r"\W+", "_", f"reenact_{title}")
     joints = lambda q: "[" + ", ".join(f"{a:.5f}" for a in q) + "]"
     lines = ["  open_gripper()", f"  movej({joints(commands[0][0])}, a=1.0, v={START_SPEED})"]
-    q, grip = commands[0]
+    q, _, shut = commands[0]
     still = 0
 
     def rest() -> None:
@@ -56,16 +59,17 @@ def urscript(title: str, commands: list[tuple[np.ndarray, float]], fps: int, thi
             lines.append(f"  sleep({still / fps:.3f})")
         still = 0
 
-    for next_q, next_grip in commands[1:]:
-        if next_grip != grip:
+    for next_q, grip, next_shut in commands[1:]:
+        if next_shut != shut:
             rest()
-            lines.append(f"  {'close' if next_grip < grip else 'open'}_gripper()  # fingers {next_grip * 2000:.0f} mm apart")
+            lines.append(f"  close_gripper()  # fingers {grip * 2000:.0f} mm apart" if next_shut else "  open_gripper()")
         if np.abs(next_q - q).max() < STILL:
             still += 1
         else:
             rest()
-            lines.append(f"  servoj({joints(next_q)}, 0, 0, {1 / fps:.4f}, 0.1, 300)")
-        q, grip = next_q, next_grip
+            seconds = max(1 / fps, np.abs(next_q - q).max() / MAX_JOINT_SPEED)
+            lines.append(f"  servoj({joints(next_q)}, 0, 0, {seconds:.4f}, 0.1, 300)" + ("  # slowed for a real arm" if seconds > 1 / fps else ""))
+        q, shut = next_q, next_shut
     rest()
     where = "\n".join(f"#   {t.name}: x {t.pos[0]:.3f}, y {t.pos[1]:.3f}, turned {t.yaw:g} degrees" for t in things)
     return HEADER.format(title=title, name=name, things=where) + "\n".join(lines) + "\n  stopj(2.0)\nend\n"

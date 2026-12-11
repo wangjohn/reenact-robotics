@@ -229,19 +229,23 @@ def skill_zip(s, row: db.Skill) -> bytes:
                                    approval=(row.approved_by, utc_iso(row.approved_at)) if row.approved else None))
 
 
-def skill_urscript(s, row: db.Skill, scene_id: int | None = None) -> str:
-    """The skill as a URScript program for a real UR5e: the joints the arm was told to follow on a fresh run, with no
-    model, on the given scene (the table as it is now: shuffled, dragged or measured) or the one it was taught on.
-    The path is planned for where that scene's things are. Only a run that meets every goal is written out."""
-    skill, scene = skill_input(row), scene_spec(scene_id or row.scene_id)
+def skill_urscript(skill_id: int, scene_id: int | None = None) -> tuple[str, str]:
+    """The skill as a URScript program for a real UR5e, and a file name for it: the joints the arm was told to follow
+    on a fresh run, with no model, on the given scene (the table as it is now: shuffled, dragged or measured) or the
+    one it was taught on. The path is planned for where that scene's things are. Only a run that meets every goal is
+    written out."""
+    with db.SessionLocal() as s:  # closed before the run, which takes seconds
+        row = get(s, db.Skill, skill_id, "skill")
+        skill, name, scene_id = skill_input(row), f"{row.name}-v{row.version}", scene_id or row.scene_id
+    scene = scene_spec(scene_id)
     problems = validate_skill(skill, scene)
     if problems:
         raise Invalid(cannot_run(problems))
     world = World(scene, record=True)
     result = run_skill(skill, world, verification=True)
-    if result.status != "completed" or not all(g["met"] for g in result.goals):
-        raise Invalid("This skill did not pass a run in simulation just now, so there is no path to write out. Run it on Review to see why.")
-    return urscript(f"{row.name} v{row.version}", world.recording.commands, world.recording.fps, scene.things)
+    if result.status != "completed" or not all(g["met"] for g in result.goals) or not world.recording.commands:
+        raise Invalid("This skill did not pass a run on this table just now, so there is no path to write out. Run it to see why.")
+    return urscript(name, world.recording.commands, world.recording.fps, scene.things), f"{name}.script"
 
 
 def latest_skills() -> list[db.Skill]:

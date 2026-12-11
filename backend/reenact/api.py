@@ -225,9 +225,7 @@ def download_skill(skill_id: int) -> Response:
 @app.get("/api/skills/{skill_id}/urscript")
 def download_urscript(skill_id: int, scene_id: int | None = None) -> Response:
     """The skill's path on a scene (its own, unless another is named) as a URScript program for a UR5e."""
-    with db.SessionLocal() as s:
-        row = service.get(s, db.Skill, skill_id, "skill")
-        body, filename = service.skill_urscript(s, row, scene_id), f"{row.name}-v{row.version}.script"
+    body, filename = service.skill_urscript(skill_id, scene_id)
     return Response(body, media_type="text/plain", headers={"content-disposition": f'attachment; filename="{filename}"'})
 
 

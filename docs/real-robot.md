@@ -67,7 +67,12 @@ It is there to show the last step concretely, and it has hard limits:
 - The fix for a moved block is to plan again, not to edit the file: shuffle the table on Review and download
   again, and the path is different. `GET /api/skills/{id}/urscript?scene_id=` takes any scene, so the one
   missing piece is something that writes a scene from a camera (see below).
-- The gripper calls set a tool digital output. A real gripper needs its own two calls there.
+- The gripper calls set a tool digital output. A real gripper needs its own two calls there. The gripper is
+  told to shut only on a grasp (or to push with shut fingers), not when the sim narrows its fingers on the
+  way down to clear the neighbors.
+- A move that stops on touch in simulation is written as the path it took. It does not feel for contact.
+- Where the simulated arm swings its wrist round faster than a UR5e's joints can turn, that step is given
+  the time a real arm needs and marked `# slowed for a real arm`.
 - It has not been run, on a real arm or in URSim (UR's free offline simulator). A test checks that every line
   is one of five known calls and that the path stays inside a UR5e's joint ranges and under its joint speed
   limit. The joint angles are those of the MuJoCo Menagerie UR5e model, which follows UR's joint order and
