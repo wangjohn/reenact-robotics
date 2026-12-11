@@ -1,0 +1,6 @@
+{
+  "kind": "phone",
+  "steps": 6,
+  "prompt": "Take all the blocks out of the envelope.",
+  "must_ask": false
+}
