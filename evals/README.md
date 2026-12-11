@@ -72,3 +72,24 @@ picture: put `{"CASE#REPEAT": true}` in the run's `hand-grades.json` and run `re
 first frame is not the same picture as Reenact's own view of the scene. Videos are cached in `.cache/`.
 
 Never use a case's skill as an example in the prompt.
+
+## The video check
+
+`check.py` measures the second opinion that compares a scene or a test run with the teacher's video. It asks the
+check the same question several times about tables whose right answer is known, and counts wrong answers and
+answers that disagree with each other.
+
+```
+cd backend
+uv run python ../evals/check.py                       # the four example clips, 5 answers for each table
+uv run python ../evals/check.py --run ../evals/runs/RUN --labels labels.json
+```
+
+For each example clip the hand-written scene and its skill's run are right; a scene with things taken away, a run
+that did nothing and a run that stopped part way are wrong. With `--run` it checks each session of an eval run
+(its last scene and last test run); `labels.json` says which of those a person found right
+(`{"CASE#REPEAT": {"start": true, "end": false}}`), and a table without a label only counts for steadiness.
+Each run writes `evals/runs/checks-<date>-<commit>/` with `report.md`, every answer in `results.jsonl`, and in
+`tables/` one sheet per table of what the check was shown. Run it before and after changing `MATCH_SYSTEM`,
+`CHANGE_SYSTEM` or how the check votes (`agent/loop.py`). It measures single answers and works out what three
+votes would do; teaching itself asks three times and goes with the majority.
