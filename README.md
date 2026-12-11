@@ -136,23 +136,23 @@ to run on a real UR5e, and what is not built.
 
 ## Evals
 
-The danger with a system like this is not that it fails. It is that it fails and looks fine. When Reenact
-misreads a video it writes a wrong program and goals that agree with it, so its own goals can't be the
-score. Instead each of the 32 cases in [`evals/cases/`](evals/cases) is taught with the live API and
-graded against an answer a person wrote. Code does the grading where goals can say what right means. For
-writing and drawing, a second model sees only a picture of the ink and has to say what it reads. The
-number to watch is the false pass, where Reenact thinks it succeeded and the person's answer says it did
-not. A few cases, like putting blocks into a soft envelope, pass only when Reenact refuses.
+The evals teach each case through the real teaching loop, with the live API, and grade the skill against
+an answer a person wrote. Reenact's own goals are never the score, because when it misreads a video it
+writes a wrong program and goals that agree with it. A case is graded by code against reference goals.
+For writing and drawing, a second model sees only a picture of the ink and says what it reads. A video
+that Reenact should turn down passes when it declines.
 
-| Tuned on December 10, 2026 | Before | After |
-| --- | --- | --- |
-| Writing and drawing on paper, 15 cases | 12 of 15 sessions right | 28 of 30 |
-| Video check, right tables called wrong | 28 of 95 answers | 0 of 85 |
+```bash
+cd backend
+uv run python ../evals/run.py                                   # every case that has a video, 3 times each
+uv run python ../evals/run.py write-hello --repeats 1 --cap 5   # one case once, spending at most $5
+```
 
-Neither number is as good as it looks, which is the reason to have them. Both writing misses were false
-passes on phone clips, and the video check's prompt was written from the same clips it was measured on,
-so its zero is a best case. A live run costs a few dollars, so the evals run by hand and never in CI. CI
-only tests the grader, with a scripted model. [evals/README.md](evals/README.md) has the rest.
+You need `ANTHROPIC_API_KEY`. Each run writes a scorecard to `evals/runs/`. A run costs a few dollars, so
+the evals run by hand and never in CI, where only the grader is tested, with a scripted model. To add a
+case, make a folder in [`evals/cases/`](evals/cases) with a `case.json` that holds the prompt and the
+answer (reference `goals`, or `reads` and `shows` for writing), plus a `video.mp4` if it has a video.
+[evals/README.md](evals/README.md) lists every field and what the scorecard measures.
 
 ## Documentation
 
