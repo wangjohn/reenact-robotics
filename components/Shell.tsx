@@ -118,7 +118,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const session = authClient.useSession();
   // Until the session has loaded the name is left empty, so "Account" does not flash before the real name.
   const who = { name: session.data?.user.name ?? (session.isPending ? "" : "Account"), email: session.data?.user.email };
-  const trial = useLook() !== "current"; // the sidebar lists the skills; with ?preview=off it lists the pages, as it used to
+  const list = useLook() !== "current"; // the sidebar lists the skills; with ?preview=off it lists the pages, as it used to
 
   return (
     <div className="flex min-h-dvh flex-1 max-sm:flex-col">
@@ -151,7 +151,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </Card>
         )}
       </header>
-      {trial ? (
+      {list ? (
         <SideList path={path}>
           <AccountMenu path={path} {...who} />
         </SideList>
@@ -193,7 +193,7 @@ export function Shell({ children }: { children: ReactNode }) {
 }
 
 /** The skill and progress pages sit beside the sidebar too. With ?preview=off they fill the window, as they used to. */
-export function TrialShell({ children }: { children: ReactNode }) {
+export function PageShell({ children }: { children: ReactNode }) {
   // These addresses carry an id, so the sidebar, which reads the address, waits for the browser.
   return (
     <Suspense>

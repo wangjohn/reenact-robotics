@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { useLook } from "@/components/LookPicker";
-import { TrialHome } from "@/components/SessionViews";
+import { RobotHome } from "@/components/SessionViews";
 import { SkillStatus } from "@/components/SkillCard";
 import { Button, ButtonLink, Card, Note, Page, PageHeader } from "@/components/ui";
 import { api, type Skill } from "@/lib/api";
@@ -23,8 +23,8 @@ const STEPS = [
 export default function HomePage() {
   const skills = useLoad(api.skills, []);
   const list = useLook() !== "current";
-  if (list && skills.error) return <TrialHome />;
   if (skills.error) {
+    if (list) return <RobotHome />; // the stage still shows the robot and the way to teach
     return (
       <Page>
         <Note>{skills.error}</Note>
@@ -37,7 +37,7 @@ export default function HomePage() {
   if (!skills.data) return null;
   const latest = skills.data.findLast((skill) => !isExample(skill)); // examples are not yours
   if (!latest) return <FirstVisit />;
-  return list ? <TrialHome /> : <Latest key={latest.id} skill={latest} />;
+  return list ? <RobotHome /> : <Latest key={latest.id} skill={latest} />;
 }
 
 function Latest({ skill }: { skill: Skill }) {

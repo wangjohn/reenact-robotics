@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * The trial layout (components/LookPicker.tsx): the sidebar lists the skills in the three groups of the Skills page,
- * so it takes the place of the Home and Skills links, and Home is the robot with the way to teach it.
+ * The sidebar layout, which is the default (components/LookPicker.tsx): the sidebar lists the skills in the three
+ * groups of the Skills page, so it takes the place of the Home and Skills links, and Home is the robot with the way
+ * to teach it.
  */
 import { ArrowUp, CircleHelp, LoaderCircle, Plus } from "lucide-react";
 import Link from "next/link";
@@ -95,7 +96,7 @@ function Line({ item, path }: { item: Item; path: string }) {
   );
 }
 
-/** The sidebar of the trial layout: the way to teach a skill, the skills in their groups, and `children` (the account) at the foot. */
+/** The sidebar: the way to teach a skill, the skills in their groups, and `children` (the account) at the foot. */
 export function SideList({
   path,
   children,
@@ -145,10 +146,10 @@ export function SideList({
 }
 
 /**
- * Home in the trial layout: the robot itself, on the same stage and with the same corners as a skill's page, and the
+ * Home once you have a skill: the robot itself, on the same stage and with the same corners as a skill's page, and the
  * way to teach it docked where a skill has its bar. The skills are down the side.
  */
-export function TrialHome() {
+export function RobotHome() {
   const skills = useLoad(api.skills, []).data ?? [];
   const sceneId = useLoad(api.scenes, []).data?.[0]?.id ?? null;
   const { poses } = useSimulationPlayer(null, sceneId);
