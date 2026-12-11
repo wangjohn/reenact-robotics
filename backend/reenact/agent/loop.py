@@ -103,6 +103,30 @@ class _Match(BaseModel):
 ToolResult = tuple[list[dict], str, dict]
 
 
+def video_check_request(moment: str, world: World, views: list, first, frame, before: World | None = None, before_views: list = (),
+                        prompt: str = "") -> dict:
+    """What the separate check is asked. At the "start": the scene beside the video before the task. At the "end": the
+    simulation before and after the run beside the video before and after the task. The evals ask the same (evals/check.py)."""
+    if moment == "start":
+        system, content = MATCH_SYSTEM, [_text({"things": world.describe()}), _text("The simulation, from the front and from above:"),
+                                         *map(_image, views), _text("The video before the task:"), _image(frame)]
+    else:
+        system, content = CHANGE_SYSTEM, [
+            _text({"things before the run": before.describe(), "things after the run": world.describe()}),
+            _text("The simulation before the run, from the front and from above:"), *map(_image, before_views),
+            _text("The video before the task:"), _image(first),
+            _text("The simulation after the run, from the front and from above:"), *map(_image, views),
+            _text("The video after the task:"), _image(frame)]
+    return {"model": MODEL, "max_tokens": 4000, "system": system, "output_config": {"effort": "low"}, "output_format": _Match,
+            "messages": [{"role": "user", "content": content}]}
+
+
+def judge_once(request: dict) -> tuple[dict, object]:
+    """One answer from the separate check: {shows_table, matches, differences}, and Claude's reply for its cost."""
+    response = client().messages.parse(**request)
+    return response.parsed_output.model_dump(), response
+
+
 class Stopped(Exception):
     """The teacher pressed Stop."""
 
@@ -210,21 +234,9 @@ class AgentSession:
         try:
             t_start, first = frames.frame_at(self.video, self.video_times.get("start", 0))
             t, frame = (t_start, first) if moment == "start" else frames.frame_at(self.video, self.video_times.get("end", float("inf")))
-            if moment == "start":
-                system, content = MATCH_SYSTEM, [_text({"things": world.describe()}), _text("The simulation, from the front and from above:"),
-                                                 *map(_image, views), _text("The video before the task:"), _image(frame)]
-            else:
-                system, content = CHANGE_SYSTEM, [
-                    _text({"things before the run": before.describe(), "things after the run": world.describe()}),
-                    _text("The simulation before the run, from the front and from above:"), *map(_image, self.views(before)),
-                    _text("The video before the task:"), _image(first),
-                    _text("The simulation after the run, from the front and from above:"), *map(_image, views),
-                    _text("The video after the task:"), _image(frame)]
             spend.check(spend.GRACE)
-            response = client().messages.parse(model=MODEL, max_tokens=4000, system=system, output_config={"effort": "low"},
-                                               output_format=_Match, messages=[{"role": "user", "content": content}])
+            check, response = judge_once(video_check_request(moment, world, views, first, frame, before, self.views(before) if before else [], self.prompt))
             spend.record(response, self.id)
-            check = response.parsed_output.model_dump()
         except Exception:  # noqa: BLE001 - the check is a second opinion; teaching goes on without it
             return [], {}
         if not check.pop("shows_table"):
