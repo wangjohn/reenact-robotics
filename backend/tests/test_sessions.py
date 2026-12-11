@@ -281,6 +281,17 @@ def test_a_session_without_a_passing_run_does_not_end_ready(client, claude, monk
     # A skill changed after its last run was never tested as it is.
     assert teach(*written, use("write_skill", write_skill=SKILL), say("Done.")) == ("failed", "The skill was not tested after its last change.")
     assert teach(*written, use("write_skill", write_skill=SKILL), use("run_simulation"), say("Done.")) == ("ready", "Ready for you to review")
+    # The goals are Reenact's own. A run that meets them and does not do what the video shows is not ready either.
+    passing = [use("build_scene", build_scene=SCENE), use("write_skill", write_skill=SKILL), use("run_simulation"), say("Done.")]
+
+    def differs(self, moment, *_, **__):
+        self.video_checks[moment] = {"matches": False, "differences": "The video shows the cube in a cup; the simulation shows it on a plate."}
+        return [], {}
+
+    monkeypatch.setattr(loop.AgentSession, "check_against_video", differs)
+    assert teach(*passing) == ("failed", "The last test run did not make the same change as your video. The video shows the cube in a cup; the simulation shows it on a plate.")
+    monkeypatch.undo()
+    monkeypatch.setattr(loop, "POLL", 0.01)
 
     # A session that costs too much is cut short, and so is one that works too long. Waiting for an answer is not work.
     costly = use("look_at_scene").model_copy(update={"usage": Tokens(input_tokens=1000, output_tokens=1000)})  # 3 cents
