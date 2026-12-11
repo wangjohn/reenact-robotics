@@ -151,12 +151,10 @@ def keepsake(views: list[Image.Image]) -> Image.Image | None:
     when there is one. None when there are no pictures."""
     if len(views) <= len(CAMERAS):
         return views[0] if views else None
-    front, extra = views[0], views[len(CAMERAS):]
-    both = Image.new("RGB", (front.width, front.height + sum(image.height for image in extra)))
-    top = 0
-    for image in (front, *extra):
-        both.paste(image, (0, top))
-        top += image.height
+    front, close = views[0], views[-1]
+    both = Image.new("RGB", (front.width, front.height + close.height))
+    both.paste(front, (0, 0))
+    both.paste(close, (0, front.height))
     return both
 
 
