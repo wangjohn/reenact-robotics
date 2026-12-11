@@ -24,6 +24,8 @@ UR5E = MODELS_DIR / "universal_robots_ur5e" / "ur5e.xml"
 INK_DOTS = 240  # marks each pen or pencil can leave, when the scene has a sheet to draw on
 PENCIL_LEAD = (0.2, 0.2, 0.23)  # what a pencil leaves, and any marker whose own color would not show on paper
 PALE = ("wood", "white", "gray", "yellow", "pink")
+PENCIL_WOOD = (0.9, 0.78, 0.6)  # the sharpened wood of a pencil, between its barrel and its lead
+PEN_NOSE = (0.62, 0.62, 0.66)  # the metal nose of a pen
 INK_PARKED = -0.01  # unused marks wait inside the table top, out of sight
 CONTACT_SOLREF = [0.005, 1]  # stiffer than MuJoCo's default, so a tall stack of slender blocks does not sway and topple
 TCP_OFFSET = 0.14  # flange to the tool point, between the finger pads
@@ -50,6 +52,15 @@ def _add_thing(spec: mujoco.MjSpec, t: Thing, base: float) -> None:
         body.add_geom(name=t.name, type=BOX, size=[sx / 2, sy / 2, sz / 2], **common)
     elif t.shape == "cylinder":
         body.add_geom(name=t.name, type=CYLINDER, size=[sx / 2, sz / 2], **common, **ROLLING)
+    elif t.shape == "rod" and t.marks:
+        # A pen or pencil narrows to a point at one end (its own -x), and that point is what writes.
+        tip = tip_length(t)
+        body.add_geom(name=t.name, type=CYLINDER, size=[sz / 2, (sx - tip) / 2], pos=[tip / 2, 0, 0], quat=[1, 0, 1, 0], **common, **ROLLING)
+        cone = {**common, "rgba": [*(PENCIL_WOOD if ink_color(t) == PENCIL_LEAD else PEN_NOSE), 1]}
+        point = {**common, "rgba": [*ink_color(t), 1]}
+        for i, (width, look) in enumerate(((0.78, cone), (0.56, cone), (0.34, point))):  # from the barrel to the point
+            body.add_geom(name=f"{t.name}/tip{i}", type=CYLINDER, size=[sz / 2 * width, tip / 6], pos=[-sx / 2 + tip * (5 - 2 * i) / 6, 0, 0],
+                          quat=[1, 0, 1, 0], **look, **ROLLING)
     elif t.shape == "rod":
         body.add_geom(name=t.name, type=CYLINDER, size=[sz / 2, sx / 2], quat=[1, 0, 1, 0], **common, **ROLLING)
     elif t.shape == "bin":
@@ -75,6 +86,11 @@ def _add_thing(spec: mujoco.MjSpec, t: Thing, base: float) -> None:
 # Round things resist rolling, as real ones do (a pencil has flats, a can a rim); without it a nudge sends them
 # rolling across the table. Rolling friction needs all six contact dimensions.
 ROLLING = {"condim": 6}
+
+
+def tip_length(t: Thing) -> float:
+    """How much of a marker's length is its narrowing tip."""
+    return min(0.015, t.size[0] / 5)
 
 
 def markers(scene: SceneSpec) -> list[str]:
