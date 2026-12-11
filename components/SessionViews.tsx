@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * The trial layout (components/LookPicker.tsx): the sidebar lists the skills in the three groups of the Skills page,
- * so it takes the place of the Home and Skills links, and Home is the robot with the way to teach it.
+ * The sidebar layout, which is the default (components/LookPicker.tsx): the sidebar lists the skills in the three
+ * groups of the Skills page, so it takes the place of the Home and Skills links, and Home is the robot with the way
+ * to teach it.
  */
 import { ArrowUp, CircleHelp, LoaderCircle, Plus } from "lucide-react";
 import Link from "next/link";
@@ -95,7 +96,7 @@ function Line({ item, path }: { item: Item; path: string }) {
   );
 }
 
-/** The sidebar of the trial layout: the way to teach a skill, the skills in their groups, and `children` (the account) at the foot. */
+/** The sidebar: the way to teach a skill, the skills in their groups, and `children` (the account) at the foot. */
 export function SideList({
   path,
   children,
@@ -127,9 +128,10 @@ export function SideList({
         {groups.map(
           ({ name, items }) =>
             items.length > 0 && (
-              <section key={name} className="flex flex-col gap-0.5 pt-4 first:pt-1">
+              // The count sits in a box as wide as the mark on a row, so a spinner or question mark lines up under it.
+              <section key={name} className="flex flex-col gap-0.5 pt-4 first:pt-3">
                 <h3 className="flex items-center justify-between px-2.5 pb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
-                  {name} <span className="font-normal tabular-nums">{items.length}</span>
+                  {name} <span className="min-w-4 text-center font-normal tabular-nums">{items.length}</span>
                 </h3>
                 {items.map((item) => (
                   <Line key={item.key} item={item} path={path} />
@@ -144,10 +146,10 @@ export function SideList({
 }
 
 /**
- * Home in the trial layout: the robot itself, on the same stage and with the same corners as a skill's page, and the
+ * Home once you have a skill: the robot itself, on the same stage and with the same corners as a skill's page, and the
  * way to teach it docked where a skill has its bar. The skills are down the side.
  */
-export function TrialHome() {
+export function RobotHome() {
   const skills = useLoad(api.skills, []).data ?? [];
   const sceneId = useLoad(api.scenes, []).data?.[0]?.id ?? null;
   const { poses } = useSimulationPlayer(null, sceneId);

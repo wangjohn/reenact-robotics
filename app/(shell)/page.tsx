@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { useLook } from "@/components/LookPicker";
-import { TrialHome } from "@/components/SessionViews";
+import { RobotHome } from "@/components/SessionViews";
 import { SkillStatus } from "@/components/SkillCard";
 import { Button, ButtonLink, Card, Note, Page, PageHeader } from "@/components/ui";
 import { api, type Skill } from "@/lib/api";
@@ -15,15 +15,16 @@ import { useSimulationPlayer } from "@/lib/player";
 
 const STEPS = [
   ["You show", "A short video of the task and a sentence about what matters."],
-  ["Reenact works", "It asks about anything unclear, writes the skill and tests it in simulation."],
+  ["Reenact works", "It asks about anything unclear, writes the skill, and tests it in simulation."],
   ["You review", "Watch it run, read the steps, then approve it or ask for a change."],
 ];
 
-/** Home: the robot, and the last skill you taught it. Before the first skill, how to teach one. */
+/** Home: the robot, with the skills down the side. Before your first skill, how to teach one. With ?preview=off, the last skill you taught it. */
 export default function HomePage() {
   const skills = useLoad(api.skills, []);
-  if (useLook() !== "current") return <TrialHome />;
+  const list = useLook() !== "current";
   if (skills.error) {
+    if (list) return <RobotHome />; // the stage still shows the robot and the way to teach
     return (
       <Page>
         <Note>{skills.error}</Note>
@@ -35,7 +36,8 @@ export default function HomePage() {
   }
   if (!skills.data) return null;
   const latest = skills.data.findLast((skill) => !isExample(skill)); // examples are not yours
-  return latest ? <Latest key={latest.id} skill={latest} /> : <FirstVisit />;
+  if (!latest) return <FirstVisit />;
+  return list ? <RobotHome /> : <Latest key={latest.id} skill={latest} />;
 }
 
 function Latest({ skill }: { skill: Skill }) {
@@ -86,7 +88,7 @@ function FirstVisit() {
   const recording = useLoad(api.examples, []).data?.recordings[0];
   return (
     <Page>
-      <PageHeader title="Welcome to Reenact" line="Show the robot a task once. Reenact turns it into a skill you can read, test and approve." />
+      <PageHeader title="Welcome to Reenact" line="Show the robot a task once. Reenact turns it into a skill you can read, test, and approve." />
       {recording ? <Watch session={recording.session_id} prompt={recording.prompt} /> : <Robot />}
       <div className="flex flex-wrap items-center gap-3">
         <ButtonLink href="/teach" variant="primary">

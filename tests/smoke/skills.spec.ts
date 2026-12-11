@@ -1,21 +1,26 @@
 /** Clicks through the app the way a person does. Run with `make smoke`. */
 import { expect, test } from "@playwright/test";
 
+// Next.js keeps the page left behind, hidden, with a sidebar of its own: these are the ones on screen.
+const SIDE = '[data-testid="side-list"]:visible';
+
 test("opening a second skill after running the first shows the second skill, at rest", async ({ page }) => {
   await page.goto("/skills");
-  const cards = page.locator('a[href^="/skills/"]');
-  await expect(cards.nth(1)).toBeVisible();
-  const [first, second] = await Promise.all([0, 1].map((i) => cards.nth(i).locator("h3").innerText()));
+  const links = page.locator(SIDE).locator('a[href^="/skills/"]');
+  await expect(links.nth(1)).toBeVisible();
+  const title = page.locator('[data-testid="panel"]:visible').getByRole("heading", { level: 1 });
 
-  await cards.nth(0).click();
-  await expect(page.getByRole("heading", { level: 1, name: first })).toBeVisible();
+  await links.nth(0).click();
+  await expect(page).toHaveURL(/\/skills\/\d+$/);
+  const first = await title.innerText();
+  const address = page.url();
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("status-line")).toBeVisible(); // a run is on screen
 
-  await page.getByRole("link", { name: "Back to Skills" }).click();
-  await page.locator('a[href^="/skills/"]').nth(1).click();
+  await links.nth(1).click();
+  await expect(page).not.toHaveURL(address);
   await expect(page).toHaveURL(/\/skills\/\d+$/);
-  await expect(page.getByRole("heading", { level: 1, name: second })).toBeVisible();
+  await expect(title).not.toHaveText(first);
   await expect(page.getByTestId("status-line")).toBeHidden(); // and the first skill's run is not
   await expect(page.getByRole("button", { name: "Run", exact: true })).toBeVisible();
 });
@@ -29,24 +34,31 @@ test("a link from before skills and sessions had their own addresses still opens
   await expect(page.getByTestId("panel").getByRole("heading", { level: 1 })).toBeVisible();
 });
 
-test("an address with ?preview=sidebar puts the skills down the side of every page, until ?preview=off", async ({ page }) => {
-  await page.goto("/skills");
-  await expect(page.getByTestId("side-list")).toHaveCount(0);
-  await page.goto("/skills?preview=sidebar");
+test("the skills are down the side of every page, until an address with ?preview=off", async ({ page }) => {
+  await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-look", "list");
-  const side = page.locator('[data-testid="side-list"]:visible'); // Next.js keeps the page left behind, hidden, with a sidebar of its own
+  const side = page.locator(SIDE);
+  await expect(page.getByRole("heading", { level: 1, name: "Welcome to Reenact" })).toBeVisible(); // before your first skill, Home says how teaching works
   await expect(side.getByRole("link", { name: "Skills", exact: true })).toHaveCount(0); // the list is the skills page now
   await side.locator('a[href^="/skills/"]').first().click();
   await expect(page.getByTestId("panel")).toBeVisible(); // the skill opens beside the list
   await expect(side.locator('a[aria-current="page"]')).toHaveCount(1);
   await page.getByTestId("result-line").getByRole("button", { name: "See the start" }).click(); // a skill opens on what its last passing run left
   await expect(page.getByTestId("result-line")).toBeHidden();
+  await side.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+
   await page.goto("/skills?preview=off");
-  await expect(side).toHaveCount(0); // today's sidebar again
+  await expect(side).toHaveCount(0); // the older sidebar, which lists the pages
+  await page.goto("/skills");
+  await expect(side).toHaveCount(0); // and this browser remembers
+  await page.goto("/skills?preview=sidebar");
+  await expect(side).toHaveCount(1);
 });
 
-test("the account menu at the foot of the sidebar leads to Settings, with the sidebar open or closed", async ({ page }) => {
-  await page.goto("/skills");
+test("with ?preview=off, the account menu at the foot of the older sidebar leads to Settings, open or closed", async ({ page }) => {
+  await page.goto("/skills?preview=off");
   await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Settings" })).toHaveCount(0); // it lives in the account menu now
   await page.getByRole("button", { name: "Close the sidebar" }).click();
   await page.getByRole("button", { name: "Account" }).click();

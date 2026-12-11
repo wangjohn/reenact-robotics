@@ -18,11 +18,11 @@ backend/reenact/
   db.py         storage (SQLite or Postgres)
   migrations/   one file per change to the tables, applied on start
   spend.py      what each call to Claude cost, and the monthly limits
-  examples.py   example skills, example videos and recorded sessions
+  examples.py   example skills, example videos, and recorded sessions
   api.py        HTTP API
   viewer.py     scene data for the browser
 backend/tests/  backend tests
-app/, components/, lib/   Home, Skills and the three teaching screens; the 3D viewer; the API client
+app/, components/, lib/   Home, Skills, and the three teaching screens; the 3D viewer; the API client
 tests/          frontend tests
 public/look/    room photo and textures (CC0, from Poly Haven)
 examples/<name>/          example skills, each with its scene.json. Loaded for each organization
@@ -30,14 +30,14 @@ examples/<name>/          example skills, each with its scene.json. Loaded for e
 examples/videos/          example videos to teach from, listed in videos.json
 examples/recordings/      finished teaching sessions to play back
 evals/          teaches real cases with the live API and grades the skills (see evals/README.md)
-deploy/         Docker Compose, Caddyfile and the encrypted settings (see deploy.md)
+deploy/         Docker Compose, Caddyfile, and the encrypted settings (see deploy.md)
 docs/           design draft, research and requirements, deploy guide
 ```
 
 ## Accounts and organizations
 
 Sign-in is [Better Auth](https://better-auth.com), configured in `lib/auth.ts` and served by this app
-at `/api/auth`. People sign up with GitHub, Google or email, get a personal organization, and can
+at `/api/auth`. People sign up with GitHub, Google, or email, get a personal organization, and can
 invite people to it from Settings (`/settings`). Accounts are by invitation: an address can
 sign up only if it has a pending invitation or is listed in `SIGNUP_ALLOWED` (put your own address
 there to create the first account, or `*` locally), or arrives by a join link, `/join/CODE`, with a code from `SIGNUP_CODES`.
@@ -51,7 +51,7 @@ that token against the public keys at `/api/auth/jwks` on every route except `/a
 `AUTH_JWKS_URL` says where it fetches the keys (default `http://127.0.0.1:3000/api/auth/jwks`);
 `AUTH_DISABLED=1` turns the check off for using the backend alone on your own machine.
 
-Every scene, skill, run and teaching session belongs to the organization that made it, and another
+Every scene, skill, run, and teaching session belongs to the organization that made it, and another
 organization gets "not found" for it (`db.current_org`, checked in `service.get`). Each organization
 gets its own copy of the examples on its first visit, and of each recorded session.
 

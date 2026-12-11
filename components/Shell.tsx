@@ -3,7 +3,7 @@
 import { ChevronsUpDown, House, LayoutGrid, LogOut, Menu, PanelLeft, Settings, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
 import { useLook } from "./LookPicker";
 import { SideList } from "./SessionViews";
@@ -118,7 +118,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const session = authClient.useSession();
   // Until the session has loaded the name is left empty, so "Account" does not flash before the real name.
   const who = { name: session.data?.user.name ?? (session.isPending ? "" : "Account"), email: session.data?.user.email };
-  const trial = useLook() !== "current"; // the trial layout lists the skills down the side instead of the pages
+  const list = useLook() !== "current"; // the sidebar lists the skills; with ?preview=off it lists the pages, as it used to
 
   return (
     <div className="flex min-h-dvh flex-1 max-sm:flex-col">
@@ -151,7 +151,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </Card>
         )}
       </header>
-      {trial ? (
+      {list ? (
         <SideList path={path}>
           <AccountMenu path={path} {...who} />
         </SideList>
@@ -192,7 +192,16 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-/** For the skill and progress pages, which fill the window today: in the trial layout they sit beside the sidebar too. */
-export function TrialShell({ children }: { children: ReactNode }) {
+/** The skill and progress pages sit beside the sidebar too. With ?preview=off they fill the window, as they used to. */
+export function PageShell({ children }: { children: ReactNode }) {
+  // These addresses carry an id, so the sidebar, which reads the address, waits for the browser.
+  return (
+    <Suspense>
+      <LookShell>{children}</LookShell>
+    </Suspense>
+  );
+}
+
+function LookShell({ children }: { children: ReactNode }) {
   return useLook() === "current" ? children : <Shell>{children}</Shell>;
 }

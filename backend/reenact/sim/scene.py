@@ -94,7 +94,7 @@ class SceneSpec(BaseModel):
             if not t.fixed and min(t.size[:2]) > GRIPPER_OPENING:
                 raise ValueError(f"{t.name}: too wide to grasp. A movable thing must be at most {GRIPPER_OPENING} m across one way")
             if t.shape in ("bin", "cup", "sheet") and not t.fixed:
-                raise ValueError(f"{t.name}: bins, cups and sheets must be fixed")
+                raise ValueError(f"{t.name}: bins, cups, and sheets must be fixed")
             if t.marks and t.fixed:
                 raise ValueError(f"{t.name}: only a movable thing can mark")
             if t.spots and not t.fixed:
