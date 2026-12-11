@@ -10,7 +10,7 @@ last: as models get more reliable they can run more of its steps, and the skill 
 
 **Try it:** [reenactrobotics.com](https://reenactrobotics.com) (accounts are by invitation) ·
 **Run it locally:** [Quick start](#quick-start) · **How it is built:** [Architecture](#architecture) ·
-**Read more:** [Documentation](#documentation)
+**How it is measured:** [Evals](#evals) · **Read more:** [Documentation](#documentation)
 
 <img src="docs/images/review.webp" alt="The Review screen: a pen-to-tray skill in a simulated room, with its steps beside the arm">
 
@@ -94,9 +94,6 @@ dominoes, and a smiley face.
 Run `make check` before a pull request. It runs the same lint, tests, type check and build as CI.
 [docs/development.md](docs/development.md) covers settings, database changes and recordings.
 
-The [evals](evals/README.md) teach a set of cases with the live API and grade each skill against goals a
-person wrote. They cost money, so they run by hand.
-
 ## Deploy
 
 Production is one Ubuntu server running Docker Compose: Caddy for HTTPS, the Next.js app, the Python
@@ -136,6 +133,26 @@ flowchart LR
 
 Reenact has only run in simulation. [docs/real-robot.md](docs/real-robot.md) says what a skill would need
 to run on a real UR5e, and what is not built.
+
+## Evals
+
+The evals teach each case through the real teaching loop, with the live API, and grade the skill against
+an answer a person wrote. Reenact's own goals are never the score, because when it misreads a video it
+writes a wrong program and goals that agree with it. A case is graded by code against reference goals.
+For writing and drawing, a second model sees only a picture of the ink and says what it reads. A video
+that Reenact should turn down passes when it declines.
+
+```bash
+cd backend
+uv run python ../evals/run.py                                   # every case that has a video, 3 times each
+uv run python ../evals/run.py write-hello --repeats 1 --cap 5   # one case once, spending at most $5
+```
+
+You need `ANTHROPIC_API_KEY`. Each run writes a scorecard to `evals/runs/`. A run costs a few dollars, so
+the evals run by hand and never in CI, where only the grader is tested, with a scripted model. To add a
+case, make a folder in [`evals/cases/`](evals/cases) with a `case.json` that holds the prompt and the
+answer (reference `goals`, or `reads` and `shows` for writing), plus a `video.mp4` if it has a video.
+[evals/README.md](evals/README.md) lists every field and what the scorecard measures.
 
 ## Documentation
 
