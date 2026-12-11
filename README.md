@@ -136,48 +136,23 @@ to run on a real UR5e, and what is not built.
 
 ## Evals
 
-The evals ask one question: when Reenact says a skill is ready, is it right? Each case is taught through
-the real teaching loop with the live API, and the skill is graded against an answer a person wrote.
-Reenact's own goals are never the score, because when it misreads a video it writes a wrong program and
-goals that agree with it. The result to watch is the false pass: Reenact's goals hold and the person's
-answer does not.
+The danger with a system like this is not that it fails. It is that it fails and looks fine. When Reenact
+misreads a video it writes a wrong program and goals that agree with it, so its own goals can't be the
+score. Instead each of the 32 cases in [`evals/cases/`](evals/cases) is taught with the live API and
+graded against an answer a person wrote. Code does the grading where goals can say what right means. For
+writing and drawing, a second model sees only a picture of the ink and has to say what it reads. The
+number to watch is the false pass, where Reenact thinks it succeeded and the person's answer says it did
+not. A few cases, like putting blocks into a soft envelope, pass only when Reenact refuses.
 
-There are 32 cases in [`evals/cases/`](evals/cases), one folder each. Nine are real phone clips, twelve
-are writing and drawing tasks given as a prompt and a desk with no video, and the rest are rendered
-videos, a correction made from Review, and clips still to be filmed. No case's skill is ever used as an
-example in the prompt. A case is graded in one of three ways:
-
-- By code, against reference goals in the same format a skill uses: the tower has the right shape, all
-  the pink blocks go in before any blue, every domino falls from one push.
-- By a blind reader, for writing and drawing. The skill's ink is drawn as a plain picture of the sheet,
-  and a model that is told nothing about the task types out what it reads and answers yes or no to a
-  list of statements ([`reading.py`](evals/reading.py)).
-- By a person, from the final picture, when neither of those fits.
-
-Some cases pass only when Reenact does not produce a skill. Unrelated footage and pouring water should be
-declined. Putting blocks into a soft envelope needs two hands, so a skill that comes out ready to approve
-counts as a false pass.
-
-A separate eval, [`check.py`](evals/check.py), measures the video check, the second opinion that compares
-a test run with the teacher's video. It asks the same question several times about tables whose right
-answer is known, and counts wrong answers and answers that disagree with each other.
-
-Two results from live runs on December 10, 2026:
-
-| What was tuned | Before | After |
+| Tuned on December 10, 2026 | Before | After |
 | --- | --- | --- |
 | Writing and drawing on paper, 15 cases | 12 of 15 sessions right | 28 of 30 |
 | Video check, right tables called wrong | 28 of 95 answers | 0 of 85 |
 
-The writing fixes were to the simulator and the drawing moves (ink, strokes for text and arcs), and none
-of them names a case. The two misses after tuning were false passes on phone clips: a square whose last corner did
-not close, fixed since, and a smiley whose outline was removed on the old video check's advice. The
-video check's prompt was written from the same nine clips it was measured on, so its number is a best
-case.
-
-A live run costs a few dollars, so the evals run by hand and never in CI. CI runs the same grading code
-against a scripted model ([`test_evals.py`](backend/tests/test_evals.py)), which tests the grader, not
-the skills. [evals/README.md](evals/README.md) has the commands, the measures and the case format.
+Neither number is as good as it looks, which is the reason to have them. Both writing misses were false
+passes on phone clips, and the video check's prompt was written from the same clips it was measured on,
+so its zero is a best case. A live run costs a few dollars, so the evals run by hand and never in CI. CI
+only tests the grader, with a scripted model. [evals/README.md](evals/README.md) has the rest.
 
 ## Documentation
 
