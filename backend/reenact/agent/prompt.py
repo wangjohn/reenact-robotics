@@ -122,7 +122,7 @@ CHANGE_SYSTEM = f"""You are checking whether a simulated robot run made the same
 For the change, these are not differences either:
 - Where exactly things lie after they fell or were knocked over. Only that the same things fell counts.
 - Where a tool or a leftover thing was put down when the work was done, as long as it is still on or off the same thing.
-- The color and thickness of drawn lines, and their exact size. A drawing matches when it shows the same shapes in the same relation to each other (a circle inside a square) on the same sheet. When the video's drawing is too faint to read, that is not a clear difference."""
+- The color and thickness of drawn lines, and their exact size. A drawing matches when it shows the same shapes in the same relation to each other (a circle inside a square) on the same sheet. When the video's drawing is too faint to read, what it shows is not a clear difference. But a sheet the simulation leaves blank, when the teacher asked for something to be drawn or written on it, is a clear difference however faint the video's lines are."""
 
 RECOVER_SYSTEM = """A robot skill is running as a fixed program and a step has failed after its retries were spent. Choose one recovery from the allowed list. Follow the skill's own "If something goes wrong" section where it covers the failure; if it does not, choose the most cautious option that fits. You cannot emit motion or change the program. Give the reason in one plain sentence."""
 
