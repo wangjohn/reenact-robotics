@@ -127,9 +127,10 @@ export function SideList({
         {groups.map(
           ({ name, items }) =>
             items.length > 0 && (
-              <section key={name} className="flex flex-col gap-0.5 pt-4 first:pt-1">
+              // The count sits in a box as wide as the mark on a row, so a spinner or question mark lines up under it.
+              <section key={name} className="flex flex-col gap-0.5 pt-4 first:pt-3">
                 <h3 className="flex items-center justify-between px-2.5 pb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
-                  {name} <span className="font-normal tabular-nums">{items.length}</span>
+                  {name} <span className="min-w-4 text-center font-normal tabular-nums">{items.length}</span>
                 </h3>
                 {items.map((item) => (
                   <Line key={item.key} item={item} path={path} />
