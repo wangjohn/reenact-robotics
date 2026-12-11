@@ -27,7 +27,7 @@ export default function TermsPage() {
 
       <h2>Your content</h2>
       <p>
-        The videos, instructions and corrections you give Reenact remain yours. You give us permission to store and process them, including by
+        The videos, instructions, and corrections you give Reenact remain yours. You give us permission to store and process them, including by
         sending them to the providers named in our <Link href="/privacy">Privacy Policy</Link>, only in order to run the service for you. You
         confirm that you have the right to upload what you upload.
       </p>
@@ -40,8 +40,8 @@ export default function TermsPage() {
       <p>Please do not:</p>
       <ul>
         <li>upload anything unlawful, anything you do not have the right to share, or videos of identifiable people who have not agreed to it;</li>
-        <li>try to get around spending limits, access controls or other safeguards, or reach another organization&rsquo;s data;</li>
-        <li>probe, overload or disrupt the service, or use it through automated means we have not agreed to;</li>
+        <li>try to get around spending limits, access controls, or other safeguards, or reach another organization&rsquo;s data;</li>
+        <li>probe, overload, or disrupt the service, or use it through automated means we have not agreed to;</li>
         <li>use the service to build anything meant to harm people.</li>
       </ul>
 
@@ -64,7 +64,7 @@ export default function TermsPage() {
 
       <h2>Our materials</h2>
       <p>
-        The Reenact name, logo, website and software belong to us or our licensors. These terms do not give you rights in them beyond using the
+        The Reenact name, logo, website, and software belong to us or our licensors. These terms do not give you rights in them beyond using the
         service as intended.
       </p>
 
@@ -82,7 +82,7 @@ export default function TermsPage() {
 
       <h2>Limit of liability</h2>
       <p>
-        To the fullest extent the law allows, Reenact will not be liable for indirect, incidental, special or consequential damages, or for lost
+        To the fullest extent the law allows, Reenact will not be liable for indirect, incidental, special, or consequential damages, or for lost
         data or profits, arising from your use of the service. Our total liability for any claim is limited to 100 US dollars.
       </p>
 

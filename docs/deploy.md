@@ -10,7 +10,7 @@ One Ubuntu server runs everything with Docker Compose ([deploy/compose.yaml](../
 
 Videos and the database live in Docker volumes (`reenact_data`, `reenact_db`), so they survive a deploy.
 Every merge to `main` deploys: the `deploy` job in [ci.yml](../.github/workflows/ci.yml) waits for
-the checks, copies the code to the server and runs `docker compose up -d --build --wait`.
+the checks, copies the code to the server, and runs `docker compose up -d --build --wait`.
 
 The server's settings and secrets are in `deploy/secrets.enc.env`, encrypted with
 [sops](https://getsops.io) and [age](https://age-encryption.org). The names are readable and the
@@ -97,7 +97,7 @@ For GitHub and Google sign-in, set each OAuth app's callback to
 Run these on the server in `~/reenact/deploy`.
 
 - Logs: `docker compose logs -f backend` (or `web`, `caddy`, `db`).
-- Change a setting: run `sops deploy/secrets.enc.env` on your own machine, edit, save, commit and merge.
+- Change a setting: run `sops deploy/secrets.enc.env` on your own machine, edit, save, commit, and merge.
   The deploy writes the new values to the server. Do not edit `deploy/.env` on the server; the next
   deploy replaces it.
 - Read the settings: `sops decrypt deploy/secrets.enc.env`.
@@ -107,7 +107,7 @@ Run these on the server in `~/reenact/deploy`.
 - Knowing when something breaks: set `ALERT_EMAIL` in the settings file (it needs `RESEND_API_KEY`). The backend
   then emails that address when a request ends in a server error or a teaching session fails (at most one
   email every ten minutes), and once a day, at 15:00 UTC, a summary of the last 24 hours: new accounts,
-  teaching sessions, runs, server errors, spending and free disk.
+  teaching sessions, runs, server errors, spending, and free disk.
   `docker compose exec backend uv run --no-dev --no-sync python -m reenact.monitor` prints the summary; add
   `send` to email it now. Server errors are kept in the `errors` table.
 - Is the site up: the `Uptime` workflow asks the site every hour from GitHub. When it gets no answer it opens
@@ -130,7 +130,7 @@ Run these on the server in `~/reenact/deploy`.
 - A video can be up to 200 MB. Caddy refuses anything bigger.
 - The backend keeps open scenes in memory, so it runs as one process. For more people at once, pick a
   bigger server before trying more copies.
-- To try the whole stack on your own machine, put `DOMAIN=localhost`, a `POSTGRES_PASSWORD` and a
+- To try the whole stack on your own machine, put `DOMAIN=localhost`, a `POSTGRES_PASSWORD`, and a
   `BETTER_AUTH_SECRET` in `deploy/.env` and run
   `docker compose up -d --build --wait` in `deploy/`. Caddy makes its own certificate, so the browser
   warns once.

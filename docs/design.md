@@ -23,7 +23,7 @@ sample tubes by a reader's value. The demo beats below still use it as their exa
   survives a shuffled scene.
 - Today the program is code. Claude is called at run time only after a step's retries are spent, and it
   can only choose from a fixed list of approved recoveries.
-- The skill outlasts that split. Its intent, roles and checks do not depend on who carries a step out,
+- The skill outlasts that split. Its intent, roles, and checks do not depend on who carries a step out,
   so a step can move from the program to the model once the model passes the step's checks as often as
   the code does. This handover is planned, not built.
 - Only the driver moves the arm, and it enforces the limits.
@@ -46,7 +46,7 @@ sample tubes by a reader's value. The demo beats below still use it as their exa
 Decided 2026-12-04: three screens, one thing at a time, replacing the earlier three-column layout. Mockup:
 https://claude.ai/artifact/PXb49aUogBPYzL2cVbSfZb (private to John).
 
-**1. Show.** Data gathering only. A drop zone for videos, the written protocol and bench photos; a bench
+**1. Show.** Data gathering only. A drop zone for videos, the written protocol, and bench photos; a bench
 picker (stands in for the hardware standard's device file); a prompt box; a "Teach" button. Below it:
 one-click examples for reviewers with no video, and the list of skills already taught on this bench.
 
@@ -67,7 +67,7 @@ four buttons opens one sidebar at a time:
 - **Stress test:** the policy-noise slider, "Run 20 times", and fault buttons (beats 5 and 6 live here).
 
 A bottom bar holds a box to tell Claude what to change (which returns to screen 2), "Run again",
-"Shuffle bench" and "Approve".
+"Shuffle bench", and "Approve".
 
 The flow is a loop: a correction on screen 3 reopens the agent loop on screen 2 with the existing skill.
 
@@ -76,7 +76,7 @@ The flow is a loop: a correction on screen 3 reopens the agent loop on screen 2 
 John chose these in order; each later choice refines the earlier one.
 
 - **Not Claude's design language.** A product of its own that could sit beside Claude. Rejected: a
-  Claude-like ivory, serif and clay look (reads as an imitation), plain default shadcn (looks like every
+  Claude-like ivory, serif, and clay look (reads as an imitation), plain default shadcn (looks like every
   new site), a dark stage, a glass look, a tinted Arc-style shell.
 - **References John likes:** Spline (controls over a 3D view), Family (soft shapes, spring motion),
   Arc and Dia (warm, precise chrome).

@@ -20,17 +20,17 @@ also serves them at `/brand/<file>`.
 | Slides and documents that cannot take SVG | `png/logo*.png`, `png/mark*-1024.png` |
 
 All SVG and PNG files have a transparent background, except the app icons, the favicons, the Apple
-touch icon and the link preview image. The favicons and app icons show the logo's own colors (ink arm,
-green block) on a white tile, so the browser tab, the home screen and the logo in the app look the same.
+touch icon, and the link preview image. The favicons and app icons show the logo's own colors (ink arm,
+green block) on a white tile, so the browser tab, the home screen, and the logo in the app look the same.
 The wordmark is drawn as outlines, so no font needs to be installed.
 
 ## Colors
 
 | Name | Hex | Use |
 |---|---|---|
-| Ink | `#15191a` | Base, link and wordmark on light |
+| Ink | `#15191a` | Base, link, and wordmark on light |
 | Green | `#0e7c5a` | The held block on light |
-| Paper | `#f2f5f3` | Base, link and wordmark on dark |
+| Paper | `#f2f5f3` | Base, link, and wordmark on dark |
 | Bright green | `#2fb98a` | The held block on dark |
 
 The wordmark is Instrument Sans, SemiBold for "reenact" and Regular for "robotics".
