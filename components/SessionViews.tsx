@@ -12,7 +12,7 @@ import { skillGroups, title } from "@/lib/describe";
 import { useLoad } from "@/lib/hooks";
 import { useSimulationPlayer } from "@/lib/player";
 import { BenchView } from "./BenchView";
-import { ButtonLink, Card, Logo, Page } from "./ui";
+import { ButtonLink, Card, Logo } from "./ui";
 
 /** One line of the sidebar: a skill, or a session teaching a new one. */
 type Item = {
@@ -143,38 +143,34 @@ export function SideList({
   );
 }
 
-/** Home in the trial layout: the robot itself, with the way to teach it docked under it. The skills are down the side. */
+/**
+ * Home in the trial layout: the robot itself, on the same stage and with the same corners as a skill's page, and the
+ * way to teach it docked where a skill has its bar. The skills are down the side.
+ */
 export function TrialHome() {
   const skills = useLoad(api.skills, []).data ?? [];
   const sceneId = useLoad(api.scenes, []).data?.[0]?.id ?? null;
   const { poses } = useSimulationPlayer(null, sceneId);
   const { approved, review } = skillGroups(skills);
   return (
-    <Page>
-      <Card className="relative overflow-hidden" data-testid="robot-home">
-        <div className="h-[calc(100dvh-5rem)] min-h-96 bg-studio">
-          {sceneId && (
-            <BenchView sceneId={sceneId} poses={poses} interactive={false} />
-          )}
-        </div>
-        <div className="absolute top-5 left-5 flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold">UR5e</h1>
-          <p className="text-sm text-muted">
-            In simulation. {approved.length}{" "}
-            {approved.length === 1 ? "skill" : "skills"} approved
-            {review.length > 0 && `, ${review.length} to review`}.
-          </p>
-        </div>
-        <Link
-          href="/teach"
-          className="absolute inset-x-5 bottom-5 mx-auto flex max-w-2xl items-center gap-3 rounded-full border border-line bg-white py-2 pr-2 pl-5 text-sm text-muted shadow-float"
-        >
-          <span className="flex-1">Show it a video and say what to do</span>
-          <span className="grid size-9 place-items-center rounded-full bg-ink text-white">
-            <ArrowUp className="size-5" />
+    <main className="flex h-dvh min-h-96 animate-rise flex-col p-4 lg:p-6">
+      <section className="relative flex-1 overflow-hidden rounded-card border border-line bg-studio" data-testid="robot-home">
+        {sceneId && <BenchView sceneId={sceneId} poses={poses} interactive={false} />}
+        <Card className="absolute top-4 left-4 flex max-w-[calc(100%-2rem)] items-center gap-2 px-4 py-3 text-sm shadow-float">
+          <h1 className="font-medium">UR5e</h1>
+          <span className="truncate text-muted">
+            In simulation. {approved.length} {approved.length === 1 ? "skill" : "skills"} approved{review.length > 0 && `, ${review.length} to review`}.
           </span>
-        </Link>
-      </Card>
-    </Page>
+        </Card>
+        <Card className="absolute inset-x-4 bottom-4 shadow-float">
+          <Link href="/teach" className="flex items-center gap-3 py-2 pr-2 pl-4 text-sm text-muted">
+            <span className="flex-1">Show it a video and say what to do</span>
+            <span className="grid size-10 place-items-center rounded-full bg-ink text-white">
+              <ArrowUp className="size-5" />
+            </span>
+          </Link>
+        </Card>
+      </section>
+    </main>
   );
 }

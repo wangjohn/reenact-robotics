@@ -31,7 +31,7 @@ test("a link from before skills and sessions had their own addresses still opens
 
 test("an address with ?preview=sidebar puts the skills down the side of every page, until ?preview=off", async ({ page }) => {
   await page.goto("/skills");
-  await expect(page.getByTestId("look-picker")).toBeHidden();
+  await expect(page.getByTestId("side-list")).toHaveCount(0);
   await page.goto("/skills?preview=sidebar");
   await expect(page.locator("html")).toHaveAttribute("data-look", "list");
   const side = page.locator('[data-testid="side-list"]:visible'); // Next.js keeps the page left behind, hidden, with a sidebar of its own
@@ -40,7 +40,6 @@ test("an address with ?preview=sidebar puts the skills down the side of every pa
   await expect(page.getByTestId("panel")).toBeVisible(); // the skill opens beside the list
   await expect(side.locator('a[aria-current="page"]')).toHaveCount(1);
   await page.goto("/skills?preview=off");
-  await expect(page.getByTestId("look-picker")).toBeHidden();
   await expect(side).toHaveCount(0); // today's sidebar again
 });
 
