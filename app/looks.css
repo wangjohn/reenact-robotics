@@ -1,8 +1,8 @@
 /*
- * The trial layout for the design system. Nothing here applies until <html> has data-look, which only the
- * inline script in app/layout.tsx (turned on by ?preview=sidebar) sets. Each look restates the tokens of
+ * The sidebar layout, which is the default. Nothing here applies until <html> has data-look, which the inline
+ * script in app/layout.tsx sets unless ?preview=off was used in this browser. Each look restates the tokens of
  * globals.css and adds a few rules for what tokens cannot say (density, pills, the sidebar).
- * When one is chosen, its values move into globals.css and the kit, and this file is deleted.
+ * Once the older layout is removed, these values move into globals.css and the kit, and this file is deleted.
  */
 
 /* Tokens only the looks have. Their defaults draw the site exactly as it is. */

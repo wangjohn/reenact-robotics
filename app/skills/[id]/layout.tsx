@@ -1,6 +1,6 @@
-import { TrialShell } from "@/components/Shell";
+import { PageShell } from "@/components/Shell";
 
-/** This page fills the window. The trial layout (?preview=sidebar) puts it beside the sidebar instead. */
+/** This page sits beside the sidebar. With ?preview=off it fills the window, as it used to. */
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <TrialShell>{children}</TrialShell>;
+  return <PageShell>{children}</PageShell>;
 }
