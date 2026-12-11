@@ -51,7 +51,9 @@ One folder per case in `cases/`, with `case.json`:
 - `render`: an example to film as the video (see below), optionally with a `program` that shows only part
   of the task. `scene`: an example scene the teacher picked, so names match the reference.
 - `correct`: reopen an example scene's skill with a correction from review.
-- `expect: "declined"` for videos Reenact should turn down. `protocol`: a written protocol to upload.
+- `expect: "declined"` for videos Reenact should turn down. `expect: "not_ready"` for a real task Reenact cannot
+  do yet (two hands, a soft envelope): it passes when the session ends declined or failed, and a skill that
+  comes out ready to approve is a false pass. `protocol`: a written protocol to upload.
 
 Phone and decline cases have `expected.md`, which says what to film and what passes. They are skipped
 until their video exists. A decline case passes when the session ends declined. A phone case with an

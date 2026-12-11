@@ -2,5 +2,5 @@
   "kind": "phone",
   "steps": 6,
   "prompt": "Put blocks into a plastic/paper envelope.",
-  "must_ask": false
+  "expect": "not_ready"
 }
