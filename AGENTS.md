@@ -3,7 +3,7 @@
 This repo teaches a simulated robot a task from a video: Claude watches, asks questions, tests in
 simulation, and writes code / skills that then run to perform that task. The backend (`backend/`,
 Python, FastAPI, MuJoCo) holds the simulator, executor, agent loop, and storage. The frontend
-(repository root, Next.js) is three screens and a 3D viewer.
+(repository root, Next.js) is the pages (Home, Skills, Teach, Working, Review, Settings) and a 3D viewer.
 
 Read [README.md](README.md) for how to run both servers, [docs/architecture.md](docs/architecture.md) for
 the code layout, and
