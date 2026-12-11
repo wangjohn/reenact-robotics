@@ -15,7 +15,7 @@ import numpy as np
 from ..sim.driver import Driver, DriverError
 from ..sim.model import FINGER_OPEN
 from ..sim.scene import SceneSpec
-from ..sim.world import FALLEN_TILT, World
+from ..sim.world import FALLEN_TILT, PLACE_TOLERANCE, World
 from .skill import RECOVERIES, Branch, Call, Each, Goal, Place, Program, SkillInput
 
 # The learned-policy stand-in. No neural network runs: a step marked "learned" is the normal
@@ -525,22 +525,48 @@ INK_REACH = 0.004  # each of those points needs a mark this close
 INK_COVERED = 0.9  # and this share of them must have one
 
 
+def _ink_gaps(goal: Goal, world: World) -> tuple[list[int], int]:
+    """The strokes of an ink goal that have a point with no mark near it (one entry per such point), and how many points were checked."""
+    marks = np.array(world.ink).reshape(-1, 2)
+    gaps, total = [], 0
+    for number, stroke in enumerate(goal.ink, 1):
+        corners = [world.point(goal.object, p) for p in stroke]
+        points = [corners[-1]]
+        for a, b in itertools.pairwise(corners):
+            n = max(1, int(np.linalg.norm(b - a) / INK_SPACING))
+            points += [a + (b - a) * i / n for i in range(n)]
+        total += len(points)
+        gaps += [number for p in points if not len(marks) or float(np.min(np.linalg.norm(marks - p, axis=1))) > INK_REACH]
+    return gaps, total
+
+
 def goal_met(goal: Goal, world: World) -> bool:
     if goal.fallen:
         return world.tilt(goal.object) > FALLEN_TILT
     if goal.ink is not None:
-        points = []
-        for stroke in goal.ink:
-            corners = [world.point(goal.object, p) for p in stroke]
-            for a, b in itertools.pairwise(corners):
-                n = max(1, int(np.linalg.norm(b - a) / INK_SPACING))
-                points += [a + (b - a) * i / n for i in range(n)]
-            points.append(corners[-1])
-        marks = np.array(world.ink).reshape(-1, 2)
-        covered = sum(bool(len(marks)) and float(np.min(np.linalg.norm(marks - p, axis=1))) <= INK_REACH for p in points)
-        return covered >= INK_COVERED * len(points)
+        gaps, total = _ink_gaps(goal, world)
+        return total - len(gaps) >= INK_COVERED * total
     met = world.is_on(goal.object, goal.on, goal.offset or (0.0, 0.0)) and (not goal.stand or world.standing(goal.object))
     return not met if goal.not_ else met
+
+
+def goal_why(goal: Goal, world: World) -> str | None:
+    """Why a goal is not met, in the simulator's numbers, so a repair starts from a reason and not a guess."""
+    if goal.ink is not None:
+        gaps, total = _ink_gaps(goal, world)
+        strokes = ", ".join(str(n) for n in sorted(set(gaps)))
+        return f"{len(gaps)} of the {total} points checked along the strokes have no ink within {INK_REACH * 1000:.0f} mm (strokes {strokes}, counting from 1)"
+    if goal.fallen or goal.not_ or goal.on is None:
+        return None
+    target = None if goal.on == "table" else world.thing(goal.on.partition(".")[0])
+    if target is not None and target.shape in ("bin", "cup"):
+        return None
+    off = float(np.linalg.norm(world.position(goal.object)[:2] - world.point(goal.on, goal.offset or (0.0, 0.0))))
+    if off > PLACE_TOLERANCE:
+        return f"{goal.object} is {off * 100:.1f} cm from that place; {PLACE_TOLERANCE * 100:.0f} cm is allowed"
+    if target is not None and world.position(goal.object)[2] <= world.position(target.name)[2]:
+        return f"{goal.object} is not above {target.name}"
+    return f"{goal.object} is not standing on end" if goal.stand and not world.standing(goal.object) else None
 
 
 def known_goals(skill: SkillInput, world: World) -> list[Goal]:
@@ -553,6 +579,8 @@ def check_goals(skill: SkillInput, world: World, met_at: dict[str, int] | None =
     results = []
     for g in known_goals(skill, world):
         result = {**g.dump(), "met": goal_met(g, world)}
+        if not result["met"] and goal_why(g, world):
+            result["why"] = goal_why(g, world)
         if g.after and result["met"] and met_at is not None:
             when = met_at.get(g.object, -1)
             late = [name for name in g.after if met_at.get(name, when + 1) > when]

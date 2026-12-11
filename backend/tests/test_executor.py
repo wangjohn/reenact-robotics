@@ -2,7 +2,15 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from reenact.runtime.executor import NotApproved, evaluate, goal_met, run_skill, validate_skill
+from reenact.runtime.executor import (
+    NotApproved,
+    check_goals,
+    evaluate,
+    goal_met,
+    goal_why,
+    run_skill,
+    validate_skill,
+)
 from reenact.runtime.reference import EXAMPLES, example
 from reenact.runtime.skill import Goal, Program, SkillInput
 from reenact.sim.driver import Driver, DriverError
@@ -302,6 +310,12 @@ def test_a_drawing_is_checked_against_where_its_strokes_should_be():
     assert len(world.ink) > 20 and all(goal_met(g, world) for g in SMILEY.goals)
     upside_down = Goal(object="paper", ink=[[(x, -y) for x, y in stroke] for stroke in SMILEY.goals[0].ink])
     assert not goal_met(upside_down, world)
+    assert "have no ink within 4 mm (strokes " in goal_why(upside_down, world)  # a failed check says where, so the repair is not a guess
+    dot = World(SMILEY_SCENE)  # a stroke as short as the dot of an "!" still leaves a mark, from its very start
+    driver = Driver(dot)
+    driver.pick("pencil")
+    driver.draw("paper", [[dot.point("paper", p) for p in stroke] for stroke in ([(0.03, 0.0), (0.03, 0.002)], [(-0.05, 0.03), (0.0, 0.03)])])
+    assert len(dot.ink) > 15 and goal_met(Goal(object="paper", ink=[[(0.03, 0.0), (0.03, 0.002)], [(-0.05, 0.03), (0.0, 0.03)]]), dot)
     again = World.restore(world.snapshot())  # ink is kept with the rest of the world
     assert again.ink == world.ink and goal_met(SMILEY.goals[0], again)
 
@@ -322,8 +336,8 @@ def test_a_pen_that_runs_out_of_ink_stops_the_run_and_says_so():
     world = World(SMILEY_SCENE)
     driver = Driver(world)
     driver.pick("pencil")
-    lines = [[world.point("paper", (x, i * 0.012 - 0.09)) for x in (-0.08, 0.08)] for i in range(8)]  # 1.3 m of line
-    with pytest.raises(DriverError, match="ran out of ink: it holds about 1 m"):
+    lines = [[world.point("paper", (x, i * 0.012 - 0.09)) for x in (-0.08, 0.08)] for i in range(8)]  # 1.3 m of line, and the pen holds 0.6 m
+    with pytest.raises(DriverError, match="ran out of ink: it holds about 0.6 m"):
         driver.draw("paper", lines)
 
 
@@ -493,5 +507,7 @@ def test_a_loop_takes_things_in_a_stated_order_and_lays_them_in_a_row():
     assert validate_skill(skill, scene) == []
     result = run_skill(skill, World(scene), verification=True)
     assert result.status == "completed" and score(result)["met"] == 5
+    moved = skill.model_copy(update={"goals": [Goal(object="b2", on="table", offset=(-0.25, 0.37))]})
+    assert check_goals(moved, World(scene))[0]["why"].endswith("cm from that place; 1 cm is allowed")
     bad = skill.model_copy(update={"program": Program(steps=[{**row, "ordered_by": "weight"}])})
     assert any('cannot order by "weight"' in problem for problem in validate_skill(bad, scene))
