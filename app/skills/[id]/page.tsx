@@ -80,8 +80,9 @@ function Review({ skillId }: { skillId: number }) {
 
   // "Make a step fail": the last learned step misses on every try, so the run has to choose a recovery.
   const slipPath = lastLearnedPath(s.program);
-  const run = (slip?: string) =>
-    act(async () => setSimId((await api.startSimulation({ skill_id: s.id, scene_id: scene ?? undefined, policy_noise: noise, slip })).id));
+  // A run places things exactly. Placing that is off belongs to the stress test, which has the setting for it: a run
+  // that quietly borrowed it failed about every other time on a tall stack, and read as the skill not passing.
+  const run = (slip?: string) => act(async () => setSimId((await api.startSimulation({ skill_id: s.id, scene_id: scene ?? undefined, slip })).id));
   const shuffle = () =>
     act(async () => {
       const next = await api.shuffleScene(scene ?? s.scene_id);
@@ -98,7 +99,7 @@ function Review({ skillId }: { skillId: number }) {
     act(async () => {
       const next = await api.shuffleScene(scene ?? s.scene_id);
       setSceneId(next.id);
-      setSimId((await api.startSimulation({ skill_id: s.id, scene_id: next.id, policy_noise: noise })).id);
+      setSimId((await api.startSimulation({ skill_id: s.id, scene_id: next.id })).id);
       setJustApproved(false);
     });
   const approval = approvalLine(s, members?.find((member) => member.userId === s.approved_by)?.user.name);
