@@ -93,3 +93,7 @@ Each run writes `evals/runs/checks-<date>-<commit>/` with `report.md`, every ans
 `tables/` one sheet per table of what the check was shown. Run it before and after changing `MATCH_SYSTEM`,
 `CHANGE_SYSTEM`, or how the check votes (`agent/loop.py`). It measures single answers and works out what three
 votes would do; teaching itself asks three times and goes with the majority.
+
+A recorded example (`examples/recordings/NAME`) keeps the verdicts the check gave on the day it was recorded.
+After changing the check, `uv run python ../evals/recheck.py NAME` asks today's check again and saves its answer
+in the recording. It costs about 20 cents a recording.

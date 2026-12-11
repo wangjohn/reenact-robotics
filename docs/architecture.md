@@ -18,20 +18,21 @@ backend/reenact/
   db.py         storage (SQLite or Postgres)
   migrations/   one file per change to the tables, applied on start
   spend.py      what each call to Claude cost, and the monthly limits
-  examples.py   example skills, example videos, and recorded sessions
+  examples.py   example videos and recorded sessions
+  monitor.py    error emails, the daily summary, and the uptime check
   api.py        HTTP API
   viewer.py     scene data for the browser
 backend/tests/  backend tests
 app/, components/, lib/   Home, Skills, and the three teaching screens; the 3D viewer; the API client
 tests/          frontend tests
 public/look/    room photo and textures (CC0, from Poly Haven)
-examples/<name>/          example skills, each with its scene.json. Loaded for each organization
-                          on its first visit
+examples/<name>/          hand-written example skills, each with its scene.json. Tests and evals use
+                          them; the app does not show them
 examples/videos/          example videos to teach from, listed in videos.json
-examples/recordings/      finished teaching sessions to play back
+examples/recordings/      finished teaching sessions to play back, with the skills they taught
 evals/          teaches real cases with the live API and grades the skills (see evals/README.md)
 deploy/         Docker Compose, Caddyfile, and the encrypted settings (see deploy.md)
-docs/           design draft, research and requirements, deploy guide
+docs/           design draft, development and deploy guides, the path to a real arm
 ```
 
 ## Accounts and organizations
@@ -53,7 +54,7 @@ that token against the public keys at `/api/auth/jwks` on every route except `/a
 
 Every scene, skill, run, and teaching session belongs to the organization that made it, and another
 organization gets "not found" for it (`db.current_org`, checked in `service.get`). Each organization
-gets its own copy of the examples on its first visit, and of each recorded session.
+gets its own copy of each recorded session, with the skill it taught, on its first visit.
 
 ## Examples and recordings
 
@@ -72,6 +73,12 @@ has already started may finish, up to $1 over (`spend.GRACE`). Settings shows an
 One session may work for `SESSION_MINUTES` (10, not counting the wait for an answer) and spend
 `SESSION_DOLLARS` (2), both in `agent/loop.py`. A session that ends, or is cut short, without a passing
 test run of the skill it wrote ends as `failed` with the reason, never as ready.
+
+Passing its own goals is not enough, because Reenact wrote those goals. A separate check compares the
+scene with the start of the video, and the last test run with the change the video shows. It is asked
+three times and the majority decides (`judge` in `agent/loop.py`). A session whose last run passes but
+does not make the change the video shows also ends as `failed`. [evals/README.md](../evals/README.md#the-video-check)
+says how the check itself is measured.
 
 ## Code today, model later
 
@@ -95,7 +102,7 @@ from its last finished step. A simulation run in progress stops.
 ## Limits
 
 - One arm, a tabletop, rigid things. It can pick up, set down, drop into a bin, stack, turn a thing,
-  stand it on end, tilt it with the wrist, push, and draw with a pen. It cannot pour, open drawers or
+  stand it on end, tilt it with the wrist, push, and draw or write with a pen. It cannot pour, open drawers or
   lids, handle cloth, or use two hands.
 - Movable things have contact physics, and the fingers must close on a thing to hold it. Once closed,
   the hold is rigid: an attachment, not friction, so nothing slips in the grip.
