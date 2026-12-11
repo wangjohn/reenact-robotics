@@ -11,6 +11,8 @@ from reenact.runtime.executor import (
     run_skill,
     validate_skill,
 )
+from reenact import viewer
+from reenact.runtime.executor import NotApproved, evaluate, goal_met, run_skill, validate_skill
 from reenact.runtime.reference import EXAMPLES, example
 from reenact.runtime.skill import Goal, Program, SkillInput
 from reenact.sim.driver import Driver, DriverError
@@ -318,6 +320,13 @@ def test_a_drawing_is_checked_against_where_its_strokes_should_be():
     assert len(dot.ink) > 15 and goal_met(Goal(object="paper", ink=[[(0.03, 0.0), (0.03, 0.002)], [(-0.05, 0.03), (0.0, 0.03)]]), dot)
     again = World.restore(world.snapshot())  # ink is kept with the rest of the world
     assert again.ink == world.ink and goal_met(SMILEY.goals[0], again)
+    # A drawing is a few pixels high from across the table, so the paper gets a picture of its own, kept under the front view.
+    views, blank = viewer.pictures(world), viewer.pictures(World(SMILEY_SCENE))
+    assert len(views) == 3 and len(blank) == 2 and viewer.keepsake(blank) is blank[0] and viewer.keepsake([]) is None
+    close = np.asarray(views[2]).astype(int)
+    inked = np.argwhere((close[..., 2] > 200) & (close[..., 0] < 130))  # blue ink on white paper
+    assert np.ptp(inked[:, 0]) > 200 and np.ptp(inked[:, 1]) > 200  # the face fills a good part of the picture
+    assert viewer.keepsake(views).size == (views[0].width, views[0].height + views[2].height)
 
 
 def test_a_drawing_skill_needs_something_that_writes():
