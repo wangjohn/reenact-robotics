@@ -1,0 +1,6 @@
+{
+  "kind": "phone",
+  "steps": 6,
+  "prompt": "Sort in blocks in ROYGBIV (rainbow) ordering",
+  "must_ask": false
+}
