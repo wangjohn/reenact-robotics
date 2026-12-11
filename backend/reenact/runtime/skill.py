@@ -39,6 +39,7 @@ class Place(_Step):
     op: Literal["place"]
     on: str
     offset: tuple[float, float] | None = None  # meters, in the target's own frame
+    step: tuple[float, float] | None = None  # inside a loop: the offset moves on by this much for every thing, making a row
     yaw: float | None = None  # degrees; turn the thing to face this way before setting it down
     stand: bool | None = None  # stand it on end, its longest side up
     learned: bool | None = None  # done by a learned policy: less exact, so it needs a check and retries
@@ -124,6 +125,8 @@ class Each(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
     op: Literal["each"]
     in_: str = Field(alias="in")  # a group
+    ordered_by: str | None = None  # a property to take the things in order of, such as "color" or "length"
+    order: list[str] | Literal["ascending", "descending"] = "ascending"  # the values in order (others go last), or by size
     steps: list[Step] = Field(min_length=1)
 
 

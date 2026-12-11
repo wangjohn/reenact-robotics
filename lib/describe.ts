@@ -37,7 +37,7 @@ export function describeStep(step: Step): string {
     case "draw":
       return `Draw ${step.strokes?.length ?? 0} ${step.strokes?.length === 1 ? "line" : "lines"} on the ${words(step.on)}`;
     case "each":
-      return `For each of the ${words(step.in)}:`;
+      return `For each of the ${words(step.in)}${step.ordered_by ? `, in order of ${step.ordered_by}` : ""}:`;
     case "move":
       return describeMove(step);
     case "grip":

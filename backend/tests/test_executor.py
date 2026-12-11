@@ -479,3 +479,19 @@ def test_building_a_scene_tells_the_model_which_things_the_fingers_cannot_get_ar
 
     assert no_room(crowded(0.03)) == ""
     assert "middle (the arm would touch" in no_room(crowded(0.008))
+
+
+def test_a_loop_takes_things_in_a_stated_order_and_lays_them_in_a_row():
+    """A rule, not a list of names: rainbow order, a color the rule does not name last, each one 6 cm further along."""
+    colors = ["wood", "blue", "red", "yellow", "red"]
+    scene = SceneSpec(things=[Thing(name=f"b{i}", shape="box", size=(0.08, 0.03, 0.025), pos=(0.1 + 0.07 * (i % 3), 0.34 + 0.1 * (i // 3)),
+                                                   color=c, group="blocks") for i, c in enumerate(colors)])
+    row = {"op": "each", "in": "blocks", "ordered_by": "color", "order": ["red", "orange", "yellow", "green", "blue", "purple"],
+           "steps": [{"op": "pick", "object": "item"}, {"op": "place", "on": "table", "offset": [-0.25, 0.32], "step": [0, 0.06]}]}
+    goals = [Goal(object=name, on="table", offset=(-0.25, 0.32 + 0.06 * i)) for i, name in enumerate(["b2", "b4", "b3", "b1", "b0"])]
+    skill = SkillInput(name="rainbow-row", description="Rainbow row.", intent="Rainbow row.", program=Program(steps=[row]), goals=goals)
+    assert validate_skill(skill, scene) == []
+    result = run_skill(skill, World(scene), verification=True)
+    assert result.status == "completed" and score(result)["met"] == 5
+    bad = skill.model_copy(update={"program": Program(steps=[{**row, "ordered_by": "weight"}])})
+    assert any('cannot order by "weight"' in problem for problem in validate_skill(bad, scene))

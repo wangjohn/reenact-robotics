@@ -126,6 +126,7 @@ class _Run:
         self.slip = slip  # the path of the step to make slip; cleared once it has
         self.result = RunResult()
         self.item: str | None = None  # the thing the loop is on
+        self.index = 0  # and how many things the loop took before it
         self.carrying: str | None = None  # the thing last picked
         self.picked_from = np.zeros(2)
         self.met_at: dict[str, int] = {}  # goal (by object) -> when it last became true, as a count of events
@@ -158,7 +159,7 @@ class _Run:
         self.note_goals()  # a goal can be true from the start
         try:
             if program.for_each:
-                self.each(parse_for_each(program), program.steps, "steps")
+                self.each(self.world.scene.group(parse_for_each(program)), program.steps, "steps")
             else:
                 self.run_steps(program.steps, "steps")
             self.driver.home()
@@ -170,12 +171,12 @@ class _Run:
         self.result.goals = check_goals(self.skill, self.world, self.met_at)
         return self.result
 
-    def each(self, group: str, steps, path: str) -> None:
-        """Run the steps once for every thing in a group, with "item" standing for it."""
-        outer = self.item
-        items = [t.name for t in self.world.scene.group(group)]
+    def each(self, things, steps, path: str) -> None:
+        """Run the steps once for every one of the things, with "item" standing for it."""
+        outer = self.item, self.index
+        items = [t.name for t in things]
         for index, item in enumerate(items):
-            self.item, self.carrying = item, None
+            self.item, self.index, self.carrying = item, index, None
             self.emit("item_start", item=item, index=index, total=len(items))
             try:
                 self.run_steps(steps, path)
@@ -183,7 +184,7 @@ class _Run:
             except _SkipItem as skip:
                 self.result.skipped.append(item)
                 self.emit("item_skipped", item=item, reason=str(skip))
-        self.item = outer
+        self.item, self.index = outer
 
     def run_steps(self, steps, path: str) -> None:
         for i, step in enumerate(steps):
@@ -191,7 +192,7 @@ class _Run:
                 raise _Stop("Stopped by the user.")
             here = f"{path}.{i}"
             if isinstance(step, Each):
-                self.each(step.in_, step.steps, f"{here}.steps")
+                self.each(ordered(self.world.scene.group(step.in_), step.ordered_by, step.order), step.steps, f"{here}.steps")
             elif isinstance(step, Call):
                 self.call(step, here)
             elif isinstance(step, Branch):
@@ -280,7 +281,8 @@ class _Run:
             d.pick(name)
         on = self.thing_name(step.on)
         target = None if on == "table" else w.thing(on.partition(".")[0])
-        aim = w.point(on, step.offset or (0.0, 0.0))
+        offset = tuple(np.add(step.offset or (0.0, 0.0), np.multiply(step.step or (0.0, 0.0), self.index)))
+        aim = w.point(on, offset)
         sigma = self.noise * LEARNED_SIGMA_M if step.learned else 0.0
         let_go_at = aim + np.array([self.rng.gauss(0, sigma), self.rng.gauss(0, sigma)])
         if slip:
@@ -288,7 +290,7 @@ class _Run:
             let_go_at = aim + SLIP_M * np.array([np.cos(angle), np.sin(angle)])
         into = target is not None and target.shape in ("bin", "cup")
         d.place(let_go_at, step.yaw, drop_from=w.position(target.name)[2] + w.half_height(target.name) if into else None, stand=bool(step.stand))
-        if self.checks and name and not w.is_on(name, on, step.offset or (0.0, 0.0)):
+        if self.checks and name and not w.is_on(name, on, offset):
             raise StepFailure(f"{name} did not end up on {on}")
         if self.checks and name and step.stand and not w.standing(name):
             raise StepFailure(f"{name} did not stay standing")
@@ -379,6 +381,19 @@ _PROPERTIES = {"color": lambda t: t.color, "shape": lambda t: t.shape, "name": l
                "width": lambda t: min(t.size[:2]), "length": lambda t: max(t.size[:2]), "height": lambda t: t.size[2]}
 
 
+def ordered(things: list, by: str | None, order) -> list:
+    """The things of a loop in the order it takes them: as the scene lists them, by a property's size, or by a
+    list of its values, with things whose value is not in the list last."""
+    if by is None:
+        return things
+    if by not in _PROPERTIES:
+        raise ValueError(f'each: cannot order by "{by}". Properties: {", ".join(_PROPERTIES)}.')
+    value = _PROPERTIES[by]
+    if isinstance(order, list):
+        return sorted(things, key=lambda t: order.index(value(t)) if value(t) in order else len(order))
+    return sorted(things, key=lambda t: "" if value(t) is None else value(t), reverse=order == "descending")
+
+
 def evaluate(condition: str, scene: SceneSpec, item: str | None) -> bool:
     """Evaluates `<thing>.<property> <op> <value>`, e.g. "item.color == red" or "item.length >= 0.1"."""
     condition = condition.replace(".colour", ".color").replace("grey", "gray")  # skills saved with the old spelling
@@ -461,6 +476,10 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
                 group = scene.group(s.in_)
                 if not group:
                     problems.append(f'each: no thing in the scene has group "{s.in_}"')
+                try:
+                    ordered(group, s.ordered_by, s.order)
+                except ValueError as error:
+                    problems.append(str(error))
                 walk(s.steps, group[0].name if group else None, True, params)
             elif s.op == "branch":
                 try:
