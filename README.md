@@ -22,7 +22,7 @@ last: as models get more reliable they can run more of its steps, and the skill 
    is unclear, writes the skill, and runs it in simulation until it passes. You can watch each step as it
    happens.
 3. **Review.** Watch the run, then try to break it. When you are happy with it, approve the skill or
-   download it, as an [Agent Skills](https://agentskills.io) folder or as URScript for a UR5e.
+   download it as an [Agent Skills](https://agentskills.io) folder.
 
 Trying to break it is the point of Review. You can:
 
@@ -79,12 +79,7 @@ Reenact has only run in simulation. This is where a skill stands on the way to a
   camera, a camera-to-robot calibration, and each thing's position measured before and during a run. None
   of that is built.
 
-To make the last step concrete, Review can also write the arm's path out as URScript, the language a UR
-controller runs. The path is planned for the table as it is on Review, so a shuffled table gives a
-different file. On a real table those positions would come from a camera. The file does not look at the
-table itself, and it has not been tried on a real arm or in URSim.
-
-[docs/real-robot.md](docs/real-robot.md) has the file formats, the driver interface and what perception
+[docs/real-robot.md](docs/real-robot.md) has the skill's files, the driver interface and what perception
 must supply.
 
 ## Quick start

@@ -6,9 +6,7 @@ driver is a thin adapter, and perception is the real work.
 
 ## What you download
 
-Review's Download button offers two files.
-
-**The skill folder (.zip)** is the skill itself, in the [Agent Skills](https://agentskills.io) format. This
+Review's Download button gives you the skill folder as a zip. It is the skill itself, in the [Agent Skills](https://agentskills.io) format. This
 one was taught from a phone clip (`examples/pink-then-blue`):
 
 ```
@@ -42,41 +40,6 @@ pink-then-blue/
 Nothing in it is a coordinate or a joint angle. "item", "basket" and "blocks" are roles, and the runtime
 finds what plays each role when a run starts. That is why the same skill runs on a shuffled table, and why
 it is the part that carries over to a real arm.
-
-**URScript for a UR5e (.script)** is one plan for one table. Reenact takes the table as it is on Review
-(as taught, shuffled, or with a thing dragged somewhere new), runs the skill on it once more, and if every
-goal is met writes what the arm was told to do as a program a Universal Robots controller understands. The
-file's header lists the position of each thing the path was planned for:
-
-```
-def reenact_pink_then_blue_v1():
-  open_gripper()
-  movej([-1.57080, -1.57080, 1.57080, -1.57080, -1.57080, 0.00000], a=1.0, v=0.5)
-  servoj([-1.57080, -1.57003, 1.61086, -1.61162, -1.57080, -0.00001], 0, 0, 0.0333, 0.1, 300)
-  ...
-  close_gripper()  # fingers 25 mm apart
-  ...
-  stopj(2.0)
-end
-```
-
-It is there to show the last step concretely, and it has hard limits:
-
-- It is right only for the positions in its header. If a block sits two centimeters from there, the arm
-  closes on air. It does not look at the table, check a goal, retry or recover.
-- The fix for a moved block is to plan again, not to edit the file: shuffle the table on Review and download
-  again, and the path is different. `GET /api/skills/{id}/urscript?scene_id=` takes any scene, so the one
-  missing piece is something that writes a scene from a camera (see below).
-- The gripper calls set a tool digital output. A real gripper needs its own two calls there. The gripper is
-  told to shut only on a grasp (or to push with shut fingers), not when the sim narrows its fingers on the
-  way down to clear the neighbors.
-- A move that stops on touch in simulation is written as the path it took. It does not feel for contact.
-- Where the simulated arm swings its wrist round faster than a UR5e's joints can turn, that step is given
-  the time a real arm needs and marked `# slowed for a real arm`.
-- It has not been run, on a real arm or in URSim (UR's free offline simulator). A test checks that every line
-  is one of five known calls and that the path stays inside a UR5e's joint ranges and under its joint speed
-  limit. The joint angles are those of the MuJoCo Menagerie UR5e model, which follows UR's joint order and
-  zero pose; that match has not been checked on a controller.
 
 ## What runs a skill today
 
@@ -124,7 +87,8 @@ table it has to be measured, before the run and after each move:
 What perception has to produce is small and already has a format: a scene, which is a list of things with a
 name, size, position and turn. Fiducial tags on the things and a camera over the table would fill it, and so
 would a vision model. Given that list, everything after it exists: the skill binds its roles to the things,
-the driver plans a path for where they are, and the export writes it out.
+and the driver plans a path for where they are. Sending that path to a real controller is the driver in the
+table above.
 
 The teaching side has a first piece of this: Reenact measures where things sit in the teacher's video from a
 sheet of paper of known size (`backend/reenact/agent/ground.py`). The run side has none. This is the gap

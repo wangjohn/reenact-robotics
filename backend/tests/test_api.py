@@ -1,6 +1,5 @@
 import io
 import json
-import re
 import time
 import zipfile
 from types import SimpleNamespace
@@ -132,54 +131,6 @@ def test_a_skill_downloads_as_an_agent_skills_folder_that_reads_back(client):
     folder = zipfile.ZipFile(io.BytesIO(client.get(f"/api/skills/{skill['id']}/download").content))
     front = yaml.safe_load(read("SKILL.md").split("---\n")[1])
     assert front["metadata"] == {"reenact-version": str(skill["version"]), "reenact-approved": "true", "reenact-approved-at": approved["approved_at"]}
-
-
-def test_a_skill_downloads_as_urscript_a_ur5e_could_follow(client):
-    skill = skill_named(client, "stack-blocks")
-    response = client.get(f"/api/skills/{skill['id']}/urscript")
-    assert response.headers["content-disposition"] == f'attachment; filename="stack-blocks-v{skill["version"]}.script"'
-    lines = [line.strip() for line in response.text.splitlines() if line.strip() and not line.startswith("#")]
-    assert lines[0] == f"def reenact_stack_blocks_v{skill['version']}():" and lines[-2:] == ["stopj(2.0)", "end"]
-    assert sum(line.startswith("def ") for line in lines) == lines.count("end") == 3  # the program and its two gripper calls
-    # Below the gripper's two definitions, every line is one of the few calls the program is made of.
-    number = r"-?\d+\.\d+"
-    joints = rf"\[({number}(?:, {number}){{5}})\]"
-    calls = (rf"movej\({joints}, a=1.0, v=0.5\)", rf"servoj\({joints}, 0, 0, ({number}), 0.1, 300\)(  # slowed for a real arm)?",
-             rf"sleep\({number}\)", r"open_gripper\(\)", r"close_gripper\(\)  # fingers \d+ mm apart", r"stopj\(2.0\)", "end")
-    body = lines[lines.index("end", 6) + 1:]
-    assert all(any(re.fullmatch(call, line) for call in calls) for line in body), "a line no UR controller would know"
-    # The gripper shuts once for each of the four blocks picked, and opens once to start and once to let each go. The
-    # sim's fingers also narrow before a pick, to clear the neighbors: that is not a grasp and must not shut a real gripper.
-    assert [line.split("(")[0] for line in body if "gripper" in line] == ["open_gripper"] + ["close_gripper", "open_gripper"] * 4
-    # The path is one a real UR5e can follow: inside its joint ranges and under its joint speed limit (180 degrees a second).
-    moves = [re.search(rf"{joints}, 0, 0, ({number})", line) for line in body if "servoj" in line]
-    path, seconds = np.array([[float(a) for a in m.group(1).split(", ")] for m in moves]), np.array([float(m.group(2)) for m in moves])
-    assert len(path) > 300 and np.abs(path).max() < 2 * np.pi
-    assert (np.abs(np.diff(path, axis=0)).max(axis=1) / seconds[1:]).max() < np.pi
-
-    # The path is planned for where things are: the same skill on a shuffled table gives another path, and says for where.
-    shuffled = client.post(f"/api/scenes/{skill['scene_id']}/shuffle").json()
-    moved = client.get(f"/api/skills/{skill['id']}/urscript?scene_id={shuffled['id']}").text
-    places = lambda text: [line for line in text.splitlines() if re.match(r"#   \w+: x ", line)]
-    assert len(places(moved)) == len(shuffled["spec"]["things"]) and places(moved) != places(response.text)
-    assert [line for line in moved.splitlines() if "servoj" in line] != [line for line in response.text.splitlines() if "servoj" in line]
-
-    # A skill that does not pass in simulation has no path worth writing out.
-    idle, scene = example("stack-blocks")
-    idle = idle.model_copy(update={"name": "stack-nothing", "program": idle.program.model_copy(update={"steps": idle.program.steps[:1]})})
-    saved = service.save_skill(idle, service.save_scene(scene, "Stack nothing").id, evidence=service.HAND_WRITTEN)
-    refused = client.get(f"/api/skills/{saved.id}/urscript")
-    assert refused.status_code == 422 and "did not pass" in refused.json()["detail"]
-
-
-def test_urscript_gives_a_step_the_sim_took_too_fast_the_time_a_real_arm_needs():
-    from reenact.runtime.urscript import urscript
-
-    at = lambda angle: np.array([angle, 0, 0, 0, 0, 0.0])
-    text = urscript("swing", [(at(0), 0.03, False), (at(0.05), 0.03, False), (at(1.05), 0.03, False), (at(1.05), 0.0125, True)], 30)
-    assert "servoj([0.05000, 0.00000, 0.00000, 0.00000, 0.00000, 0.00000], 0, 0, 0.0333, 0.1, 300)\n" in text
-    assert "servoj([1.05000, 0.00000, 0.00000, 0.00000, 0.00000, 0.00000], 0, 0, 0.4000, 0.1, 300)  # slowed for a real arm\n" in text
-    assert text.endswith("  close_gripper()  # fingers 25 mm apart\n  sleep(0.033)\n  stopj(2.0)\nend\n")
 
 
 def test_stress_compares_checks_with_a_bare_policy(client):

@@ -7,7 +7,7 @@ import { Suspense, useEffect, useState } from "react";
 import { BenchView } from "@/components/BenchView";
 import { CheckLine } from "@/components/ProgressRail";
 import { RecoveryCard, ReviewChecklist, type Detail } from "@/components/ReviewPanels";
-import { BackCard, Button, Card, ChoiceMenu, Input, Logo, Menu, Note, StatusPill } from "@/components/ui";
+import { BackCard, Button, Card, Input, Logo, Menu, Note, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { approvalLine, isExample, lastLearnedPath, moveNote, neverPassed as didNotPass, statusLine, title, type Move } from "@/lib/describe";
@@ -47,7 +47,6 @@ function Review({ skillId }: { skillId: number }) {
   const [justApproved, setJustApproved] = useState(false); // offers a run on a new layout, once
   const members = authClient.useActiveOrganization().data?.members;
   const { busy, error, act } = useAction();
-  const [preparing, setPreparing] = useState(false); // a download is being written
 
   const scene = sceneId ?? skill.data?.scene_id ?? null; // the scene the skill was written for, until shuffled
   const player = useSimulationPlayer(simId, scene);
@@ -124,17 +123,11 @@ function Review({ skillId }: { skillId: number }) {
     });
     return moved;
   };
-  // The URScript is planned for the table as it is now (shuffled or dragged) by a fresh run in simulation, which takes a few
-  // seconds, so the file is fetched first and then saved.
-  const download = (format: "folder" | "urscript") =>
-    act(async () => {
-      setPreparing(true);
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(await api.skillFile(s.id, format, scene ?? 0));
-      link.download = `${s.name}-v${s.version}.${format === "folder" ? "zip" : "script"}`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 10_000); // not at once: the browser may not have started saving it yet
-    }).finally(() => setPreparing(false));
+  const download = () => {
+    const link = document.createElement("a");
+    link.href = `/api/skills/${s.id}/download`; // the skill's folder, zipped in the Agent Skills format
+    link.click();
+  };
 
   const running = player.playing;
   const runningStep = running ? [...player.events].reverse().find((e) => e.type === "step_start") : undefined;
@@ -285,23 +278,10 @@ function Review({ skillId }: { skillId: number }) {
             <span className={`size-1.5 rounded-full ${s.approved ? "bg-primary" : neverPassed ? "bg-fail" : "bg-second"}`} />
             {s.approved ? approval : neverPassed ? "Did not pass its last test run" : "Needs review"}
           </span>
-          <ChoiceMenu
-            label={preparing ? "Preparing…" : "Download"}
-            icon={Download}
-            disabled={busy}
-            choices={[
-              {
-                title: "Skill folder (.zip)",
-                detail: "The skill itself: its steps, goals and scene.",
-                onSelect: () => download("folder"),
-              },
-              {
-                title: "URScript for a UR5e (.script)",
-                detail: "The arm's path for the table as it is now. It does not look at the table.",
-                onSelect: () => download("urscript"),
-              },
-            ]}
-          />
+          <Button variant="ghost" size="sm" onClick={download}>
+            <Download className="size-4" />
+            Download
+          </Button>
         </footer>
       </Card>
     </main>

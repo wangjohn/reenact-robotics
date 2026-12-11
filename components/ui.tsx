@@ -274,37 +274,3 @@ export function Menu({ items }: { items: MenuItem[] }) {
     </div>
   );
 }
-
-export type Choice = { title: string; detail: string; onSelect: () => void };
-
-/** A quiet button that opens a few choices above it, each with a line saying what it is. For a footer's right end. */
-export function ChoiceMenu({ label, icon: Icon, disabled, choices }: { label: string; icon: LucideIcon; disabled?: boolean; choices: Choice[] }) {
-  const [open, setOpen] = useState(false);
-  const root = useDismiss(open, useCallback(() => setOpen(false), []));
-  return (
-    <div ref={root} className="relative">
-      <Button variant="ghost" size="sm" disabled={disabled} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon className="size-4" />
-        {label}
-      </Button>
-      {open && (
-        <div role="menu" aria-label={label} className="absolute right-0 bottom-full z-20 mb-1 flex w-80 max-w-[calc(100vw-3rem)] flex-col rounded-card border border-line bg-white p-1.5 shadow-float">
-          {choices.map(({ title, detail, onSelect }) => (
-            <button
-              key={title}
-              role="menuitem"
-              className="flex flex-col gap-0.5 rounded-md px-2.5 py-2 text-left hover:bg-ground"
-              onClick={() => {
-                setOpen(false);
-                onSelect();
-              }}
-            >
-              <span className="text-sm font-medium">{title}</span>
-              <span className="text-sm text-muted">{detail}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}

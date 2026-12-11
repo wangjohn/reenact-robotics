@@ -55,16 +55,6 @@ test("the account menu at the foot of the sidebar leads to Settings, with the si
   await expect(page.getByRole("menu", { name: "Account" })).toBeHidden();
 });
 
-test("Download offers the skill folder and URScript, says what each is, and saves the one picked", async ({ page }) => {
-  await page.goto("/skills");
-  await page.locator('a[href^="/skills/"]').first().click();
-  await page.getByRole("button", { name: "Download" }).click();
-  await expect(page.getByRole("menuitem", { name: /Skill folder/ })).toContainText("steps, goals and scene");
-  await expect(page.getByRole("menuitem", { name: /URScript/ })).toContainText("does not look at the table");
-  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: /Skill folder/ }).click()]);
-  expect(file.suggestedFilename()).toMatch(/-v\d+\.zip$/);
-});
-
 test("the Review checklist opens one line at a time, and a long list takes the panel until you go back", async ({ page }) => {
   await page.route("**/api/scenes/**", (route) => route.abort()); // this is about the panel: drawing the 3D scene makes every click here take seconds
   await page.goto("/skills");
