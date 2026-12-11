@@ -110,12 +110,10 @@ def run_tables(folder: Path, labels: dict) -> list[dict]:
 
 def question(table: dict) -> tuple[dict, list]:
     """What the check is asked about a table, built the way the teaching loop builds it, and the pictures in it."""
-    from reenact.agent import frames
-    from reenact.agent.loop import AgentSession, video_check_request
+    from reenact.agent.loop import AgentSession, video_check_request, video_frames
 
-    times, before = table.get("times", {}), table["before"]
-    first = frames.frame_at(table["video"], times.get("start", 0))[1]
-    frame = first if table["moment"] == "start" else frames.frame_at(table["video"], times.get("end", float("inf")))[1]
+    before = table["before"]
+    _, first, _, frame = video_frames(table["video"], table.get("times", {}), table["moment"])
     views, before_views = AgentSession.views(table["world"]), AgentSession.views(before) if before else []
     shown = [first, *before_views, *([frame] if before else []), *views]
     return video_check_request(table["moment"], table["world"], views, first, frame, before, before_views, table["prompt"]), shown

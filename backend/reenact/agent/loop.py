@@ -21,6 +21,7 @@ import time
 import traceback
 import uuid
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import anthropic
@@ -45,6 +46,8 @@ SESSION_DOLLARS = 2.0
 EFFORT = os.environ.get("REENACT_EFFORT", "high")  # for teaching; the evals compare others
 ANSWER_WAIT = 600  # seconds Claude waits for an answer before carrying on with its best guess
 POLL = 1.0  # seconds between looks at the row while waiting for that answer
+CHECK_EDGE = 1568  # longest side of the video frames the separate check sees: on a phone video the things are small and far off
+VOTES = 3  # answers the separate check gives each time; its verdict is what most of them say
 
 WORKER = uuid.uuid4().hex  # this server, as written on the sessions it is running
 HEARTBEAT = 15  # seconds between this server's signs of life
@@ -94,25 +97,42 @@ class ToolError(Exception):
     pass
 
 
+class _Difference(BaseModel):
+    video: str
+    simulation: str
+    clear: bool  # the frame shows it beyond doubt; only these count
+
+
 class _Match(BaseModel):
+    """The check's answer. What it sees comes before what it concludes, so the conclusion follows from it."""
+
     shows_table: bool  # false when a video frame shows no table to judge: a title, credits, a black frame
-    matches: bool
-    differences: str
+    viewpoint: str
+    video_shows: str
+    differences: list[_Difference]
 
 
 ToolResult = tuple[list[dict], str, dict]
+
+
+def video_frames(video: str, times: dict, moment: str) -> tuple[float, Image.Image, float, Image.Image]:
+    """The video before the task and at the moment being checked, with their times: the moments Claude chose, else the
+    first and last frames."""
+    t_start, first = frames.frame_at(video, times.get("start", 0), CHECK_EDGE)
+    return (t_start, first, t_start, first) if moment == "start" else (t_start, first, *frames.frame_at(video, times.get("end", float("inf")), CHECK_EDGE))
 
 
 def video_check_request(moment: str, world: World, views: list, first, frame, before: World | None = None, before_views: list = (),
                         prompt: str = "") -> dict:
     """What the separate check is asked. At the "start": the scene beside the video before the task. At the "end": the
     simulation before and after the run beside the video before and after the task. The evals ask the same (evals/check.py)."""
+    asked = _text(f"The teacher asked for:\n{prompt or '(nothing written)'}")
     if moment == "start":
-        system, content = MATCH_SYSTEM, [_text({"things": world.describe()}), _text("The simulation, from the front and from above:"),
+        system, content = MATCH_SYSTEM, [asked, _text({"things": world.describe()}), _text("The simulation, from the front and from above:"),
                                          *map(_image, views), _text("The video before the task:"), _image(frame)]
     else:
         system, content = CHANGE_SYSTEM, [
-            _text({"things before the run": before.describe(), "things after the run": world.describe()}),
+            asked, _text({"things before the run": before.describe(), "things after the run": world.describe()}),
             _text("The simulation before the run, from the front and from above:"), *map(_image, before_views),
             _text("The video before the task:"), _image(first),
             _text("The simulation after the run, from the front and from above:"), *map(_image, views),
@@ -122,9 +142,35 @@ def video_check_request(moment: str, world: World, views: list, first, frame, be
 
 
 def judge_once(request: dict) -> tuple[dict, object]:
-    """One answer from the separate check: {shows_table, matches, differences}, and Claude's reply for its cost."""
+    """One answer from the separate check: {shows_table, matches, differences}, and Claude's reply for its cost.
+    It matches when the answer holds no clear difference, so the verdict cannot disagree with its own reasons."""
     response = client().messages.parse(**request)
-    return response.parsed_output.model_dump(), response
+    answer = response.parsed_output
+    clear = [f"The video shows {d.video}; the simulation shows {d.simulation}." for d in answer.differences if d.clear]
+    differences = "\n".join(clear) or "None" if answer.shows_table else answer.video_shows
+    return {"shows_table": answer.shows_table, "matches": answer.shows_table and not clear, "differences": differences}, response
+
+
+def judge(request: dict) -> tuple[dict, list]:
+    """The check's verdict: what most of VOTES answers say, asked at the same time, in the words of the first that says it.
+    One answer alone changes its mind too often. An even split counts as a difference. Also returns the replies, for their cost."""
+
+    def once(_) -> tuple[dict, object] | None:
+        try:
+            return judge_once(request)
+        except Exception:  # noqa: BLE001 - the others still count
+            return None
+
+    with ThreadPoolExecutor(VOTES) as pool:
+        answered = [a for a in pool.map(once, range(VOTES)) if a]
+    if not answered:
+        raise ConnectionError("The check gave no answer")
+    answers = [answer for answer, _ in answered]
+    shown = [a for a in answers if a["shows_table"]]
+    if len(shown) * 2 <= len(answers):  # most could not see the table
+        return next(a for a in answers if not a["shows_table"]), [r for _, r in answered]
+    matches = sum(a["matches"] for a in shown) * 2 > len(shown)
+    return next(a for a in shown if a["matches"] == matches), [r for _, r in answered]
 
 
 class Stopped(Exception):
@@ -232,11 +278,11 @@ class AgentSession:
         if not self.video or not views:
             return [], {}
         try:
-            t_start, first = frames.frame_at(self.video, self.video_times.get("start", 0))
-            t, frame = (t_start, first) if moment == "start" else frames.frame_at(self.video, self.video_times.get("end", float("inf")))
+            t_start, first, t, frame = video_frames(self.video, self.video_times, moment)
             spend.check(spend.GRACE)
-            check, response = judge_once(video_check_request(moment, world, views, first, frame, before, self.views(before) if before else [], self.prompt))
-            spend.record(response, self.id)
+            check, responses = judge(video_check_request(moment, world, views, first, frame, before, self.views(before) if before else [], self.prompt))
+            for response in responses:
+                spend.record(response, self.id)
         except Exception:  # noqa: BLE001 - the check is a second opinion; teaching goes on without it
             return [], {}
         if not check.pop("shows_table"):
