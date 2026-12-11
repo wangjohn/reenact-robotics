@@ -10,7 +10,7 @@ last: as models get more reliable they can run more of its steps, and the skill 
 
 **Try it:** [reenactrobotics.com](https://reenactrobotics.com) (accounts are by invitation) ·
 **Run it locally:** [Quick start](#quick-start) · **How it is built:** [Architecture](#architecture) ·
-**On a real arm:** [From sim to a real UR5e](#from-sim-to-a-real-ur5e) · **Read more:** [Documentation](#documentation)
+**Read more:** [Documentation](#documentation)
 
 <img src="docs/images/review.webp" alt="The Review screen: a pen-to-tray skill in a simulated room, with its steps beside the arm">
 
@@ -66,21 +66,6 @@ to the model once the model passes that step's checks as often as the code does,
 the fallback. That handover is not built yet.
 
 [docs/architecture.md](docs/architecture.md#code-today-model-later) has the longer version.
-
-## From sim to a real UR5e
-
-Reenact has only run in simulation. This is where a skill stands on the way to a real arm.
-
-- The skill does not change. It names things by role and holds no coordinates, so the folder you download
-  is what a real robot would run.
-- The driver is a thin adapter. The executor moves the arm only through `Driver` (move, grip, move until
-  touch, wait). A UR5e driver would do those over ur_rtde. It is not written.
-- Perception is the real gap. The simulator knows exactly where everything is. A real table needs a
-  camera, a camera-to-robot calibration, and each thing's position measured before and during a run. None
-  of that is built.
-
-[docs/real-robot.md](docs/real-robot.md) has the skill's files, the driver interface and what perception
-must supply.
 
 ## Quick start
 
@@ -148,6 +133,9 @@ flowchart LR
 | API and storage | `backend/reenact/api.py`, `service.py`, `db.py` | Scenes, skills, runs and sessions, each owned by an organization. Every run can be replayed. |
 | Web app | `app/`, `components/`, `lib/` | Home, Skills, Teach, Working, Review, Settings. The browser simulates nothing. |
 | Accounts | `lib/auth.ts`, `proxy.ts` | [Better Auth](https://better-auth.com) with organizations and invitations. The backend checks a signed token on every call. |
+
+Reenact has only run in simulation. [docs/real-robot.md](docs/real-robot.md) says what a skill would need
+to run on a real UR5e, and what is not built.
 
 ## Documentation
 
