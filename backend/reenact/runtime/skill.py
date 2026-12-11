@@ -4,7 +4,9 @@ program (program.json), the goals that say when it worked (checks.json) and evid
 from __future__ import annotations
 
 import io
+import itertools
 import json
+import math
 import re
 import zipfile
 from pathlib import Path
@@ -53,11 +55,78 @@ class Push(_Step):
     direction: float = 0.0  # degrees: 0 is the robot's right, 90 away from the robot
 
 
-Stroke = list[tuple[float, float]]
+Line = list[tuple[float, float]]
+LETTERS: dict[str, dict] = json.loads((Path(__file__).parent / "letters.json").read_text())  # see letters.md
+CAP = 21  # a capital's height in the letters' own units
+LINE_PITCH = 1.6  # from one line of writing to the next, in letter heights
+CURVE_STEP = 0.003  # a curve is traced through points this far apart, in meters, or 10 degrees if that is finer
+
+
+class Arc(BaseModel):
+    """A circle, or part of one: center x, y and radius, from one direction to another in degrees (0 is the sheet's
+    x, anticlockwise). The default is the whole circle."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    arc: tuple[float, float, float]
+    from_: float = Field(default=0.0, alias="from")
+    to: float = 360.0
+
+    def lines(self) -> list[Line]:
+        x, y, r = self.arc
+        sweep = math.radians(self.to - self.from_)
+        n = max(2, math.ceil(abs(sweep) / min(math.radians(10), CURVE_STEP / max(r, 1e-6))))
+        start = math.radians(self.from_)
+        return [[(round(x + r * math.cos(start + sweep * i / n), 5), round(y + r * math.sin(start + sweep * i / n), 5)) for i in range(n + 1)]]
+
+
+class Text(BaseModel):
+    """Writing in plain printed letters: `height` is a capital's height in meters, `at` the middle of the writing, and
+    `angle` the direction it runs in (0 along the sheet's x). A new line in the text starts a new line of writing."""
+
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1, max_length=200)
+    at: tuple[float, float] = (0.0, 0.0)
+    height: float = Field(default=0.02, ge=0.004, le=0.3)
+    angle: float = 0.0
+
+    @model_validator(mode="after")
+    def _known_letters(self) -> Text:
+        unknown = sorted({c for c in self.text if c != "\n" and c not in LETTERS})
+        if unknown:
+            raise ValueError(f"text: there is no letter shape for {', '.join(repr(c) for c in unknown)}. Draw it as strokes, or leave it out")
+        return self
+
+    def lines(self) -> list[Line]:
+        scale, a = self.height / CAP, math.radians(self.angle)
+        rows = self.text.split("\n")
+        out: list[Line] = []
+        for row, words in enumerate(rows):
+            x = -sum(LETTERS[c]["w"] for c in words) / 2
+            y = ((len(rows) - 1) / 2 - row) * LINE_PITCH * CAP - CAP / 2
+            for c in words:
+                for stroke in LETTERS[c]["s"]:
+                    points = [((x + px) * scale, (y + py) * scale) for px, py in stroke]
+                    out.append([(round(self.at[0] + u * math.cos(a) - v * math.sin(a), 5), round(self.at[1] + u * math.sin(a) + v * math.cos(a), 5))
+                                for u, v in points])
+                x += LETTERS[c]["w"]
+        return out
+
+
+Stroke = Line | Arc | Text
+
+
+def lines(strokes: list[Stroke]) -> list[Line]:
+    """Every stroke as lines through points: arcs and writing become the lines that trace them."""
+    return [line for stroke in strokes for line in (stroke.lines() if isinstance(stroke, (Arc, Text)) else [stroke])]
+
+
+def line_length(strokes: list[Stroke]) -> float:
+    return sum(math.dist(a, b) for line in lines(strokes) for a, b in itertools.pairwise(line))
 
 
 class Draw(_Step):
-    """Draw on a sheet with the held pen. Each stroke is a line through points, in meters from the sheet's center."""
+    """Draw on a sheet with the held pen. Each stroke is a line through points, in meters from the sheet's center, or an
+    arc, or writing."""
 
     op: Literal["draw"]
     on: str
@@ -167,12 +236,15 @@ class Goal(BaseModel):
     not_: bool | None = Field(default=None, alias="not")
     fallen: bool | None = None
     ink: list[Stroke] | None = None
+    by: str | None = None  # with ink: the pen or pencil that must have drawn it
     after: list[str] | None = None  # goals (by object) that must be met before this one, when the order matters
 
     @model_validator(mode="after")
     def _one_kind(self) -> Goal:
         if [self.on is not None, bool(self.fallen), self.ink is not None].count(True) != 1:
             raise ValueError('A goal says exactly one of: "on" (where it rests), "fallen": true, or "ink" (strokes on a sheet)')
+        if self.by is not None and self.ink is None:
+            raise ValueError('"by" goes with "ink": it names the pen or pencil that must have drawn the strokes')
         return self
 
     def dump(self) -> dict:

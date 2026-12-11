@@ -20,7 +20,7 @@ CASE_NAMES = sorted(p.name for p in (EVALS / "cases").iterdir())
 
 
 def video_named(case: dict) -> Path | None:
-    return case["folder"] / case["video"] if "video" in case else None
+    return case["folder"] / case["video"] if case.get("video") else None
 
 
 def program_of(name: str) -> dict:
@@ -30,7 +30,9 @@ def program_of(name: str) -> dict:
 @pytest.mark.parametrize("name", CASE_NAMES)
 def test_every_case_is_well_formed(name):
     case = evals.load_case(name)
-    assert case["kind"] in ("rendered", "phone", "correction", "decline")
+    assert case["kind"] in ("rendered", "phone", "correction", "decline", "written")
+    if case["kind"] == "written":  # no video: a prompt, a table kept with the evals, and what must be readable on the paper
+        assert case["video"] is False and (case["folder"] / case["scene_file"]).exists() and ("reads" in case or "shows" in case)
     if "goals" in case:  # reference goals name things in the scene the case gives
         scene_name = case.get("scene") or case["correct"]["scene"]
         scene = example(scene_name.lower().replace(" ", "-"))[1]
@@ -176,6 +178,35 @@ def test_a_correction_that_keeps_the_old_skill_is_graded_not_a_crash(client, cla
     assert run["status"] == "ready" and run["skill_id"] and run["verdict"] == "The skill already does this."
     graded = evals.score(case, run)
     assert graded["ok"] is False and graded["false_pass"] is True  # the unchanged skill passes its own goals, not the reference
+
+
+def test_writing_is_graded_by_a_reader_who_was_told_nothing(client, claude, monkeypatch, tmp_path):
+    monkeypatch.setattr(evals, "POLL", 0.02)
+    monkeypatch.syspath_prepend(str(EVALS))
+    import reading
+
+    seen = []
+
+    def reader(_client, _model, image, text):  # stands in for the model: it gets the picture and nothing about the task
+        seen.append((image.size, text))
+        return "ROBOT" if "Type out" in text else '{"drawn": "a word", "answers": [true, false]}'
+
+    monkeypatch.setattr(reading, "_ask", reader)
+    case = evals.load_case("write-robot")
+    word = {"text": "ROBOT", "at": [0, 0], "height": 0.03}
+    claude(use("write_skill", write_skill={"name": "write-robot", "description": "Writes ROBOT.", "intent": "Write it.", "program": {"steps": [
+        {"op": "pick", "object": "pencil"}, {"op": "draw", "on": "paper", "strokes": [word]}]}, "goals": [{"object": "paper", "ink": [word]}]}),
+        use("run_simulation"), say("Written."))
+    run = evals.teach(client, case) | {"repeat": 1}
+    assert run["status"] == "ready" and run["sims"] == 1
+    graded = evals.score(case, run, tmp_path)
+    assert graded["ok"] and graded["false_pass"] is False and graded["paper"]["read"] == "ROBOT" and 0.025 < graded["paper"]["height_m"] < 0.035
+    assert (tmp_path / "paper" / "write-robot-1.png").is_file() and "ROBOT" not in seen[0][1]  # the reader is not told the answer
+    # The same paper against a case it does not meet: Reenact's own goals hold, the reader disagrees, so it is a false pass.
+    graded = evals.score(case | {"reads": "Robot", "shows": ["a", "b"], "letter_height": [0.05, 0.07]}, run, tmp_path)
+    assert graded["ok"] is False and graded["false_pass"] is True
+    assert "it reads 'ROBOT', not 'Robot'" in graded["paper"]["why"] and "does not see: b" in graded["paper"]["why"] and "3.0 cm tall" in graded["paper"]["why"]
+    assert reading.same_writing(" pick \n\nplace ", "pick\nplace") and not reading.same_writing("pick place", "pick\nplace")
 
 
 def test_a_task_reenact_cannot_do_yet_passes_only_when_it_is_not_let_through():

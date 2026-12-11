@@ -41,7 +41,8 @@ MAX_DROP = 0.02  # or up to this much higher, if the fingers cannot go lower
 MAX_BIN_DROP = 0.08  # or this much, over a bin with things sticking up from it
 CLEARANCE = 0.06  # travel at least this far above where the move ends
 INK_GAP = 0.003  # a marker's tip this close to a sheet leaves ink: the arm counts as arrived within 2 mm, so less would clip the start of a stroke
-INK_LENGTH = "0.6 m"  # what the scene's ink dots (model.INK_DOTS) come to, measured: a dot about every 2.6 mm
+INK_STEP = 0.0025  # a dragged marker leaves a mark this often
+INK_LENGTH = "0.6 m"  # what one marker's ink dots (model.INK_DOTS) come to at that spacing
 STAND_TILT = -90.0  # tilted this way, the UR5e's wrist sits above the tool, not between it and the table
 PLAN_BUDGET = 40  # most straight lines and swings tried while planning one series of moves
 SWING_SPEED = 1.5  # radians a second: the fastest joint, swinging to another arm pose
@@ -93,6 +94,8 @@ class Driver:
         self.world = world
         self.keep_clear = [np.asarray(spot, dtype=float) for spot in keep_clear]
         self._ik_data = mujoco.MjData(world.model)
+        self._pen_at: np.ndarray | None = None  # the last mark of the stroke being drawn, while a marker is down on a sheet
+        self._pen_down: np.ndarray | None = None  # where its tip was the last time it was down
         self._q = world.data.qpos[:6].copy()  # last commanded arm joints
         self._rest = self._q.copy()  # the arm's pose at the start: elbow up, out of the way
         m = world.model
@@ -350,14 +353,25 @@ class Driver:
             self._ink(w.held)
 
     def _ink(self, name: str) -> None:
-        """A held marker leaves ink where its lower end touches a sheet."""
+        """A held marker leaves ink where its lower end touches a sheet: a mark where it comes down, then one every
+        INK_STEP along the way it is dragged, however fast it moves (a mark per step of time left gaps while the arm sped up)."""
         w = self.world
         tip = w.ends(name)[0]
-        for sheet in w.scene.things:
-            if sheet.shape == "sheet" and sheet.covers(tip[:2]) and tip[2] - w.top(sheet.name) < INK_GAP:
-                if not w.mark(tip[:2]):
-                    raise DriverError("no_ink", f"{name} ran out of ink: it holds about {INK_LENGTH} of line. Draw less, or smaller")
-                return
+        if not any(t.shape == "sheet" and t.covers(tip[:2]) and tip[2] - w.top(t.name) < INK_GAP for t in w.scene.things):
+            if self._pen_at is not None:  # lifted: the line runs to where the tip last was, so a closed shape closes
+                w.mark(self._pen_down, name)
+            self._pen_at = None
+            return
+        here, spots = np.array(tip[:2]), []
+        self._pen_down = here
+        if self._pen_at is None:
+            spots, self._pen_at = [here], here
+        while np.linalg.norm(here - self._pen_at) >= INK_STEP:
+            self._pen_at = self._pen_at + (here - self._pen_at) / np.linalg.norm(here - self._pen_at) * INK_STEP
+            spots.append(self._pen_at)
+        for spot in spots:
+            if not w.mark(spot, name):
+                raise DriverError("no_ink", f"{name} ran out of ink: it holds about {INK_LENGTH} of line. Draw less, or smaller")
 
     def wait(self, seconds: float) -> None:
         for _ in range(max(1, round(seconds * FPS))):
@@ -654,7 +668,12 @@ class Driver:
             except DriverError as error:
                 problem = problem or str(error)
         else:
-            raise DriverError("blocked", f"Cannot set {name} down there: {problem[0].lower()}{problem[1:]}")
+            # The arm itself may be what is in the way: a long drawing can leave its elbow low. Let it swing to another
+            # pose over the spot and come down once more.
+            try:
+                self.follow(self.plan([([*aim, height - 0.02], None, None), ([*aim, low], None, None)]))
+            except DriverError:
+                raise DriverError("blocked", f"Cannot set {name} down there: {problem[0].lower()}{problem[1:]}") from None
         w.let_go()
         self.wait(0.5)
 

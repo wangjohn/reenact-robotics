@@ -1,5 +1,5 @@
 /** Plain words for program steps and run events. Code is one tap away, not the first thing shown. */
-import type { Goal, Program, RunEvent, Scene, Simulation, Skill, Step } from "./api";
+import type { Goal, Program, RunEvent, Scene, Simulation, Skill, Step, Stroke } from "./api";
 
 /** A stored name as a person would say it: "red_bin" is "red bin", "leg1" is "leg 1". */
 export const words = (ref = "") => ref.replace(/[._-]/g, " ").replace(/([a-z]{2})(\d)/gi, "$1 $2");
@@ -35,7 +35,7 @@ export function describeStep(step: Step): string {
     case "push":
       return `Push ${thing(step.object)} ${direction(step.direction ?? 0)}`;
     case "draw":
-      return `Draw ${step.strokes?.length ?? 0} ${step.strokes?.length === 1 ? "line" : "lines"} on the ${words(step.on)}`;
+      return describeDrawing(step.strokes ?? [], words(step.on));
     case "each":
       return `For each of the ${words(step.in)}${step.ordered_by ? `, in order of ${step.ordered_by}` : ""}:`;
     case "move":
@@ -100,10 +100,18 @@ function direction(degrees: number): string {
   return Math.abs(degrees - Math.round(degrees / 90) * 90) < 1 ? names[quarter] : `toward ${degrees}°`;
 }
 
+/** A draw step in words: what it writes, then how many other lines, e.g. 'Write "Hello!" and draw 2 lines on the paper'. */
+function describeDrawing(strokes: Stroke[], sheet: string): string {
+  const written = strokes.flatMap((s) => ("text" in s ? [`"${s.text.replace(/\n/g, " / ")}"`] : []));
+  const lines = strokes.length - written.length;
+  const parts = [written.length ? `Write ${written.join(" and ")}` : "", lines ? `${written.length ? "draw" : "Draw"} ${lines} ${lines === 1 ? "line" : "lines"}` : ""];
+  return `${parts.filter(Boolean).join(" and ") || "Draw nothing"} on the ${sheet}`;
+}
+
 /** A goal in words, e.g. "Block 1 standing on the table" or "Red block not in the bin". */
 export function describeGoal(goal: Goal): string {
   if (goal.fallen) return `${title(goal.object)} knocked over`;
-  if (goal.ink) return `Drawing on the ${words(goal.object)}`;
+  if (goal.ink) return `Drawing on the ${words(goal.object)}${goal.by ? `, by the ${words(goal.by)}` : ""}`;
   return `${title(goal.object)}${goal.not ? " not" : ""}${goal.stand ? " standing" : ""} on ${goal.on === "table" ? "the table" : words(goal.on)}`;
 }
 

@@ -4,5 +4,9 @@
   "prompt": "Draw a smiley face on the piece of paper.",
   "video": "../../../examples/videos/smiley-face.mp4",
   "scene": "Smiley face",
-  "must_ask": false
+  "must_ask": false,
+  "shows": [
+    "There is a smiley face: a round outline with two eyes and a mouth inside it.",
+    "The mouth curves up at its ends, like a smile, when the eyes are above it."
+  ]
 }

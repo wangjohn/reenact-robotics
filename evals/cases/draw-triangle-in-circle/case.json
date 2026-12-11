@@ -1,0 +1,13 @@
+{
+  "kind": "written",
+  "steps": 2,
+  "prompt": "Draw a circle on the paper with the pencil, then a triangle inside the circle with its three corners touching the circle.",
+  "video": false,
+  "scene_file": "../../scenes/writing-desk.json",
+  "must_ask": false,
+  "shows": [
+    "There is one closed circle.",
+    "There is one closed triangle, inside the circle.",
+    "The triangle's corners reach the circle or come very close to it."
+  ]
+}

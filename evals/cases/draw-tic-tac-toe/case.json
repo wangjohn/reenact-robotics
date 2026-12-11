@@ -1,0 +1,15 @@
+{
+  "kind": "written",
+  "steps": 2,
+  "prompt": "Draw a tic-tac-toe board on the paper with the pencil. Then put an X in the center square and an O in the top left square, with the pen.",
+  "video": false,
+  "scene_file": "../../scenes/writing-desk.json",
+  "must_ask": false,
+  "shows": [
+    "There is a tic-tac-toe grid: two vertical and two horizontal lines that cross to make nine squares.",
+    "There is an X in the center square.",
+    "There is an O in a corner square.",
+    "No other square has a mark in it.",
+    "The grid is drawn in a different color from the X and the O."
+  ]
+}

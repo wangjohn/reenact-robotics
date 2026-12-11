@@ -1,0 +1,7 @@
+{
+  "things": [
+    {"name": "paper", "shape": "sheet", "size": [0.28, 0.2, 0.0005], "pos": [0.0, 0.5], "color": "white", "fixed": true},
+    {"name": "pencil", "shape": "rod", "size": [0.12, 0.008, 0.008], "pos": [0.21, 0.46], "yaw": 90, "color": "wood", "marks": true},
+    {"name": "pen", "shape": "rod", "size": [0.12, 0.008, 0.008], "pos": [0.27, 0.46], "yaw": 90, "color": "blue", "marks": true}
+  ]
+}

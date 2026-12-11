@@ -39,6 +39,8 @@ test("standing, pushing, drawing and repeating read as sentences too", () => {
   expect(describeStep({ op: "push", object: "item", direction: -90 })).toBe("Push it toward the robot");
   expect(describeStep({ op: "push", object: "domino_9" })).toBe("Push the domino 9 to the right");
   expect(describeStep({ op: "draw", on: "paper", strokes: [[[0, 0], [0, 0.02]]] })).toBe("Draw 1 line on the paper");
+  expect(describeStep({ op: "draw", on: "paper", strokes: [{ text: "Hello!", at: [0, 0], height: 0.03 }, { arc: [0, 0, 0.02] }] })).toBe('Write "Hello!" and draw 1 line on the paper');
+  expect(describeGoal({ object: "paper", ink: [{ arc: [0, 0, 0.02] }], by: "pen" })).toBe("Drawing on the paper, by the pen");
   expect(statusLine([event("step_start", { op: "draw", attempt: 1, attempts: 1 })])).toBe("Drawing");
   expect(lastLearnedPath({ steps: [{ op: "each", in: "blocks", steps: [{ op: "pick", object: "item" }, { op: "place", on: "bin", learned: true }] }] })).toBe("steps.0.steps.1");
 });

@@ -12,11 +12,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..sim.driver import Driver, DriverError
+from ..sim.driver import INK_LENGTH, Driver, DriverError
 from ..sim.model import FINGER_OPEN
 from ..sim.scene import SceneSpec
 from ..sim.world import FALLEN_TILT, PLACE_TOLERANCE, World
-from .skill import RECOVERIES, Branch, Call, Each, Goal, Place, Program, SkillInput
+from .skill import RECOVERIES, Branch, Call, Each, Goal, Place, Program, SkillInput, line_length, lines
 
 # The learned-policy stand-in. No neural network runs: a step marked "learned" is the normal
 # placement with this much random error (at noise = 1) added to where it lets go. Its success
@@ -26,6 +26,7 @@ LEARNED_SIGMA_M = 0.006
 SLIP_M = 0.015
 
 
+INK_M = float(INK_LENGTH.split()[0])
 MAX_CALL_DEPTH = 8  # routines calling routines
 
 
@@ -271,7 +272,7 @@ class _Run:
         if step.op == "draw":
             sheet = self.thing_name(step.on)
             before = len(w.ink)
-            d.draw(sheet, [[w.point(sheet, p) for p in stroke] for stroke in step.strokes])
+            d.draw(sheet, [[w.point(sheet, p) for p in line] for line in lines(step.strokes)])
             if self.checks and len(w.ink) == before:
                 raise StepFailure(f"The pen left no mark on {sheet}")
             return f"drew {len(step.strokes)} strokes on {sheet}"
@@ -432,6 +433,8 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
         thing = scene.thing(name)
         return thing is not None and (not spot or spot in thing.spots)
 
+    asked: dict[str | None, float] = {}  # meters of line asked of each marker
+
     def walk(steps, item, looping: bool, params=()) -> None:
         held = None  # the thing the step before picked up, when the program names it
         for s in steps:
@@ -452,6 +455,17 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
                 problems.append('draw: nothing in the scene can write. Build the scene again with "marks": true on the pen or pencil')
             elif s.op == "draw" and held is not None and not held.marks:
                 problems.append(f'draw: "{held.name}" does not write. Pick up a thing that has "marks": true in the scene')
+            elif s.op == "draw":
+                sheet, drawn = scene.thing(s.on), lines(s.strokes)
+                if sheet is not None and any(not (abs(x) <= sheet.size[0] / 2 and abs(y) <= sheet.size[1] / 2) for line in drawn for x, y in line):
+                    xs, ys = [x for line in drawn for x, _ in line], [y for line in drawn for _, y in line]
+                    problems.append(f'draw: the strokes run off "{s.on}". They span x {min(xs):.3f} to {max(xs):.3f} and y {min(ys):.3f} to {max(ys):.3f}, '
+                                    f'and the sheet is x ±{sheet.size[0] / 2:.3f}, y ±{sheet.size[1] / 2:.3f}. Make it smaller or move it')
+                who = held.name if held is not None else None
+                asked[who] = asked.get(who, 0.0) + line_length(s.strokes)
+                if asked[who] > INK_M:
+                    problems.append(f'draw: {who or "the pen"} is asked for {asked[who]:.2f} m of line and holds about {INK_LENGTH}. '
+                                    f'Draw smaller (writing takes about twice a capital\'s height of line for each letter), or use another pen for part of it')
             elif s.op == "move" and s.to is not None:
                 if s.to.partition(".")[0] == "item" and not looping:
                     problems.append('move to "item" needs a for_each or an each')
@@ -512,6 +526,8 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
             problems.append(f'goal: "{g.object}"' + (f' on "{g.on}"' if g.on else '') + ' names something that is not in the scene')
         elif g.ink is not None and scene.thing(g.object).shape != "sheet":
             problems.append(f'goal: ink goes on a sheet, and "{g.object}" is not one')
+        elif g.by is not None and not (scene.thing(g.by) and scene.thing(g.by).marks):
+            problems.append(f'goal: ink "by" "{g.by}", which is not a thing that marks in the scene')
         for name in g.after or []:
             if name not in objects or name == g.object:
                 problems.append(f'goal: "{g.object}" is after "{name}", which is not the object of another goal')
@@ -527,9 +543,9 @@ INK_COVERED = 0.9  # and this share of them must have one
 
 def _ink_gaps(goal: Goal, world: World) -> tuple[list[int], int]:
     """The strokes of an ink goal that have a point with no mark near it (one entry per such point), and how many points were checked."""
-    marks = np.array(world.ink).reshape(-1, 2)
+    marks = np.array(world.marks_by(goal.by)).reshape(-1, 2)
     gaps, total = [], 0
-    for number, stroke in enumerate(goal.ink, 1):
+    for number, stroke in enumerate(lines(goal.ink), 1):
         corners = [world.point(goal.object, p) for p in stroke]
         points = [corners[-1]]
         for a, b in itertools.pairwise(corners):
@@ -546,7 +562,8 @@ def goal_met(goal: Goal, world: World) -> bool:
     if goal.ink is not None:
         gaps, total = _ink_gaps(goal, world)
         return total - len(gaps) >= INK_COVERED * total
-    met = world.is_on(goal.object, goal.on, goal.offset or (0.0, 0.0)) and (not goal.stand or world.standing(goal.object))
+    resting = world.held != goal.object  # a thing still in the gripper rests nowhere, even held right over its place
+    met = resting and world.is_on(goal.object, goal.on, goal.offset or (0.0, 0.0)) and (not goal.stand or world.standing(goal.object))
     return not met if goal.not_ else met
 
 
@@ -555,7 +572,9 @@ def goal_why(goal: Goal, world: World) -> str | None:
     if goal.ink is not None:
         gaps, total = _ink_gaps(goal, world)
         strokes = ", ".join(str(n) for n in sorted(set(gaps)))
-        return f"{len(gaps)} of the {total} points checked along the strokes have no ink within {INK_REACH * 1000:.0f} mm (strokes {strokes}, counting from 1)"
+        whose = f" from {goal.by}" if goal.by else ""
+        return (f"{len(gaps)} of the {total} points checked along the strokes have no ink{whose} within {INK_REACH * 1000:.0f} mm "
+                f"(strokes {strokes}, counting from 1, with each line of an arc or of writing counted)")
     if goal.fallen or goal.not_ or goal.on is None:
         return None
     target = None if goal.on == "table" else world.thing(goal.on.partition(".")[0])

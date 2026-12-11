@@ -21,8 +21,11 @@ run the steps once.
   `learned` hands the motion to a learned policy, for stacking or a tight fit.
 - `{"op": "push", "object": "<thing>" or "item", "direction": degrees}` pushes a thing with the closed gripper,
   toward a direction (0 is the robot's right, 90 away from it): enough to tip over something standing on end.
-- `{"op": "draw", "on": "<sheet>", "strokes": [[[x, y], ...], ...]}` draws with the held pen, tip down. Each stroke
-  is a line through its points, in meters from the sheet's center.
+- `{"op": "draw", "on": "<sheet>", "strokes": [...]}` draws with the held pen, tip down. Strokes are in meters from
+  the sheet's center, and each is one of: a line through points, `[[x, y], ...]`; an arc,
+  `{"arc": [cx, cy, radius], "from"?: degrees, "to"?: degrees}` (a whole circle by default); or writing,
+  `{"text": "...", "at": [x, y], "height": meters, "angle"?: degrees}`, in plain printed letters a capital `height`
+  tall, centered on `at`.
 Pick, place, push and draw are routines: each plans the arm's path, checks it against the table, the things on it
 and the arm itself, and checks its result. Use them wherever they fit. For what they do not cover, use the low-level
 steps they are built from:
@@ -65,7 +68,7 @@ A try in which the arm never moved (the driver refused the move) is not repeated
 
 Most entries say where one thing must rest when the task is done, written like a place step, and with `stand` that
 it stands on end. `not` says it must not be there. `fallen` says the thing was knocked over. `ink` says the ink on a
-sheet traces these strokes, written as in a draw step. After every place, the
+sheet traces these strokes, written as in a draw step, and with `by` that a named pen or pencil drew them. After every place, the
 same check decides whether to retry. At the end of a run, every entry is checked and the run is scored by how many
 are met.
 
