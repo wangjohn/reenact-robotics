@@ -27,7 +27,9 @@ READ = """This is a sheet of paper seen from straight above. A robot wrote on it
 dots along each line it draws. The sheet may be turned on its side or upside down; read it the way that makes sense.
 
 Type out exactly what is written, character for character, keeping capital and small letters and punctuation as \
-they are drawn, with one line of your answer for each line of writing. Do not guess at what was meant: a letter you \
+they are drawn, with one line of your answer for each line of writing. Type only letters, digits and punctuation \
+that were written: leave out anything that is a drawing (an arrow, a box, a line, a face), and do not stand a symbol in \
+for it. Do not guess at what was meant: a letter you \
 cannot make out is a "?". If there is no writing you can read, answer NOTHING. Answer with the writing only."""
 
 SHOWS = """This is a sheet of paper seen from straight above. A robot drew on it with pens that leave a row of dots \
@@ -139,11 +141,10 @@ def grade_paper(case: dict, skill, scene, picture_path=None, client=None, model:
     length = sum(math.dist(a, b) for a, b in zip(world.ink, world.ink[1:]) if math.dist(a, b) < 0.006)
     graded = {"own_ok": own_ok, "ink_m": round(length, 3), "height_m": round(letter_height(world) or 0.0, 4)}
     if client is None:
-        import anthropic
-
+        from reenact.agent.loop import client as make_client
         from reenact.agent.prompt import MODEL
 
-        client, model = anthropic.Anthropic(), model or MODEL
+        client, model = make_client(), model or MODEL
     graded.update(read_paper(client, model, image, case.get("reads"), case.get("shows")))
     why = []
     if "read" in graded and not same_writing(graded["read"], case["reads"]):

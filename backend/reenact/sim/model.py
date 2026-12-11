@@ -21,8 +21,9 @@ from .scene import COLORS, WALL, SceneSpec, Thing
 MODELS_DIR = Path(os.environ.get("REENACT_MODELS_DIR", Path(__file__).resolve().parents[2] / "models"))
 UR5E = MODELS_DIR / "universal_robots_ur5e" / "ur5e.xml"
 
-INK_DOTS = 240  # marks a pen can leave, when the scene has a sheet to draw on
-INK_COLOR = [0.2, 0.36, 0.72, 1]
+INK_DOTS = 240  # marks each pen or pencil can leave, when the scene has a sheet to draw on
+PENCIL_LEAD = (0.2, 0.2, 0.23)  # what a pencil leaves, and any marker whose own color would not show on paper
+PALE = ("wood", "white", "gray", "yellow", "pink")
 INK_PARKED = -0.01  # unused marks wait inside the table top, out of sight
 CONTACT_SOLREF = [0.005, 1]  # stiffer than MuJoCo's default, so a tall stack of slender blocks does not sway and topple
 TCP_OFFSET = 0.14  # flange to the tool point, between the finger pads
@@ -76,6 +77,16 @@ def _add_thing(spec: mujoco.MjSpec, t: Thing, base: float) -> None:
 ROLLING = {"condim": 6}
 
 
+def markers(scene: SceneSpec) -> list[str]:
+    """The things that leave ink, in the scene's order."""
+    return [t.name for t in scene.things if t.marks]
+
+
+def ink_color(marker) -> tuple[float, float, float]:
+    """A pen writes in its own color; a pencil, or a marker too pale to show on paper, writes dark gray."""
+    return PENCIL_LEAD if marker is None or marker.color in PALE else COLORS[marker.color]
+
+
 def build_model(scene: SceneSpec) -> mujoco.MjModel:
     """A fresh model for this scene. Each world gets its own copy because holding a thing writes to the model."""
     return _compile(scene.model_dump_json()).__copy__()
@@ -121,8 +132,11 @@ def _compile(scene_json: str) -> mujoco.MjModel:
         _add_thing(spec, thing, scene.base(thing))
     if any(t.shape == "sheet" for t in scene.things):
         # Ink: flat dots that a pen leaves on paper. They are moved, never simulated, so a recording replays them.
-        for i in range(INK_DOTS):
-            dot = world.add_body(name=f"ink/{i}", pos=[0, 0.35, INK_PARKED], mocap=True)
-            dot.add_geom(type=CYLINDER, size=[0.0014, 0.00015], rgba=INK_COLOR, contype=0, conaffinity=0, group=THING_GROUP)
+        # Each marker has its own supply, in its own color. They come last and in the scene's order, so a recording
+        # made when there were fewer still lines up with the bodies it knows.
+        for n, marker in enumerate([scene.thing(name) for name in markers(scene)] or [None]):
+            for i in range(INK_DOTS):
+                dot = world.add_body(name=f"ink/{n * INK_DOTS + i}", pos=[0, 0.35, INK_PARKED], mocap=True)
+                dot.add_geom(type=CYLINDER, size=[0.0014, 0.00015], rgba=[*ink_color(marker), 1], contype=0, conaffinity=0, group=THING_GROUP)
     dress(spec, table="table/top")
     return spec.compile()
