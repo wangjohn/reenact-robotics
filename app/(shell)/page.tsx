@@ -15,7 +15,7 @@ import { useSimulationPlayer } from "@/lib/player";
 
 const STEPS = [
   ["You show", "A short video of the task and a sentence about what matters."],
-  ["Reenact works", "It asks about anything unclear, writes the skill and tests it in simulation."],
+  ["Reenact works", "It asks about anything unclear, writes the skill, and tests it in simulation."],
   ["You review", "Watch it run, read the steps, then approve it or ask for a change."],
 ];
 
@@ -86,7 +86,7 @@ function FirstVisit() {
   const recording = useLoad(api.examples, []).data?.recordings[0];
   return (
     <Page>
-      <PageHeader title="Welcome to Reenact" line="Show the robot a task once. Reenact turns it into a skill you can read, test and approve." />
+      <PageHeader title="Welcome to Reenact" line="Show the robot a task once. Reenact turns it into a skill you can read, test, and approve." />
       {recording ? <Watch session={recording.session_id} prompt={recording.prompt} /> : <Robot />}
       <div className="flex flex-wrap items-center gap-3">
         <ButtonLink href="/teach" variant="primary">

@@ -46,7 +46,7 @@ pen-to-tray/
 Things are named by role, never by coordinates. The program says "pen" and "tray", so the skill still
 works when the table is rearranged.
 
-A program is built from four ready-made moves: `pick`, `place`, `push` and `draw`. Each one plans the
+A program is built from four ready-made moves: `pick`, `place`, `push`, and `draw`. Each one plans the
 arm's path and checks its own result. When those do not fit, a program can use the smaller steps they are
 made of (`move`, `grip`, `wait`) and group them into its own routines. Loops and branches cover "every
 block" and "if it is pink".
@@ -85,14 +85,14 @@ confirmation code is printed in the terminal.
 Four examples come with it, each taught from a real phone clip: a block tower, pink then blue into a bin,
 dominoes, and a smiley face.
 
-- Without an API key, you can play back how each one was taught, then run, shuffle and stress-test the
+- Without an API key, you can play back how each one was taught, then run, shuffle, and stress-test the
   skill.
 - With an API key, you can teach from those same clips or from your own.
 
 ### Development
 
-Run `make check` before a pull request. It runs the same lint, tests, type check and build as CI.
-[docs/development.md](docs/development.md) covers settings, database changes and recordings.
+Run `make check` before a pull request. It runs the same lint, tests, type check, and build as CI.
+[docs/development.md](docs/development.md) covers settings, database changes, and recordings.
 
 The [evals](evals/README.md) teach a set of cases with the live API and grade each skill against goals a
 person wrote. They cost money, so they run by hand.
@@ -100,7 +100,7 @@ person wrote. They cost money, so they run by hand.
 ## Deploy
 
 Production is one Ubuntu server running Docker Compose: Caddy for HTTPS, the Next.js app, the Python
-backend and Postgres. No GPU is needed.
+backend, and Postgres. No GPU is needed.
 
 - Every merge to `main` deploys. After CI passes, a GitHub Actions job copies the code to the server and
   runs `docker compose up -d --build --wait`.
@@ -127,10 +127,10 @@ flowchart LR
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Teaching loop | `backend/reenact/agent/` | Claude with tools to watch the video, build the scene, ask the teacher, write the skill and test it. A session survives a restart. |
+| Teaching loop | `backend/reenact/agent/` | Claude with tools to watch the video, build the scene, ask the teacher, write the skill, and test it. A session survives a restart. |
 | Simulator | `backend/reenact/sim/` | A scene is plain data compiled to a MuJoCo model. Only `driver.py` moves the arm, and it refuses motion outside its limits. |
 | Executor | `backend/reenact/runtime/` | Runs a skill's steps as code and checks its goals. Today it calls a model only to choose a recovery. |
-| API and storage | `backend/reenact/api.py`, `service.py`, `db.py` | Scenes, skills, runs and sessions, each owned by an organization. Every run can be replayed. |
+| API and storage | `backend/reenact/api.py`, `service.py`, `db.py` | Scenes, skills, runs, and sessions, each owned by an organization. Every run can be replayed. |
 | Web app | `app/`, `components/`, `lib/` | Home, Skills, Teach, Working, Review, Settings. The browser simulates nothing. |
 | Accounts | `lib/auth.ts`, `proxy.ts` | [Better Auth](https://better-auth.com) with organizations and invitations. The backend checks a signed token on every call. |
 

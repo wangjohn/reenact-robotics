@@ -289,7 +289,7 @@ def export_files(skill: SkillInput, evidence: dict | None = None, scene: dict | 
         guide.append("- `scene.json`: the table it was taught and tested on. Things are named by role, so the program also runs on a rearranged table.")
     if evidence is not None:
         files["evidence/evidence.json"] = json.dumps(evidence, indent=2) + "\n"
-        guide.append("- `evidence/evidence.json`: how it was taught: the video, the prompt, the keyframes looked at and the test verdict.")
+        guide.append("- `evidence/evidence.json`: how it was taught: the video, the prompt, the keyframes looked at, and the test verdict.")
     guide.append("- `references/FORMAT.md`: how to read and edit `program.json` and `checks.json`.")
     more = 'compatibility: Runs on Reenact (reenactrobotics.com) with one arm and a top-down two-finger gripper.\n'
     metadata = {"reenact-version": version}
