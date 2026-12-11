@@ -20,15 +20,16 @@ const FINISH: Record<string, THREE.MeshPhysicalMaterialParameters> = {
   well: { roughness: 0.9 },
   keys: { roughness: 0.65 },
   bezel: { roughness: 0.08, clearcoat: 1 }, // black glass
-  screen: { roughness: 0.08, clearcoat: 1, emissive: "#1b2230", emissiveIntensity: 0.6 }, // a lit laptop screen, showing an editor
-  glyphs: { emissive: "#aeb9c9", emissiveIntensity: 0.9 },
-  accent: { emissive: "#3fc08f", emissiveIntensity: 0.9 },
+  screen: { roughness: 0.3, envMapIntensity: 0.35, emissive: "#1e2430", emissiveIntensity: 0.9 }, // a lit laptop screen, showing an editor: its own light, not the room's reflection, is what shows
+  panel: { roughness: 0.3, envMapIntensity: 0.35, emissive: "#161b25", emissiveIntensity: 0.9 }, // the editor's file list
+  glyphs: { roughness: 0.6, envMapIntensity: 0.2, emissive: "#8d97a8", emissiveIntensity: 0.8 },
+  accent: { roughness: 0.6, envMapIntensity: 0.2, emissive: "#4fae8c", emissiveIntensity: 0.8 },
   ceramic: { roughness: 0.15, clearcoat: 1 },
   coffee: { roughness: 0.05 },
   paper: { roughness: 0.95 },
   cover: { roughness: 0.8 },
   pen: { roughness: 0.3, clearcoat: 0.6 },
-  legend: { emissive: "#c9d2de", emissiveIntensity: 0.5 }, // backlit letters on the keys
+  legend: { roughness: 0.7 }, // printed letters on the keys; unlit, so they do not sparkle from across the room
   bolt: { metalness: 1, roughness: 0.3 }, // zinc-plated steel
   anodized: { metalness: 0.9, roughness: 0.45 }, // the gripper's housing
   cabinet: { metalness: 0.3, roughness: 0.5 }, // the control box's painted sheet steel
