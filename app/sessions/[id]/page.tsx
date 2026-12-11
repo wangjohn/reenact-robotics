@@ -134,7 +134,8 @@ function Working({ sessionId }: { sessionId: number }) {
           !session.has_video && <p className="grid h-full place-items-center text-sm text-muted">The scene appears here once it is built.</p>
         )}
 
-        <div className="absolute top-4 left-4 max-w-[calc(100%-2rem)]">
+        {/* On a phone the video card takes the right 45% once the scene is up, so the name stops short of it. */}
+        <div className={`absolute top-4 left-4 max-w-[calc(100%-2rem)] ${session.has_video && sceneId ? "max-sm:max-w-[calc(55%-2rem)]" : ""}`}>
           <BackCard title={skill.data ? title(skill.data.name) : "New skill"} example={playback.playing || (!!skill.data && isExample(skill.data))} />
         </div>
 
@@ -218,7 +219,9 @@ function Working({ sessionId }: { sessionId: number }) {
           ) : playback.playing ? (
             <Card className="flex items-center gap-3 p-2 pl-4 shadow-float" data-testid="playback">
               <p className="min-w-0 flex-1 truncate text-sm">
-                <span className="font-semibold">Replaying back a finished session</span> <span className="text-muted">(sped up)</span>
+                <span className="font-semibold">
+                  Replaying<span className="max-sm:hidden"> back a finished session</span>
+                </span> <span className="text-muted">(sped up)</span>
               </p>
               <Button size="sm" onClick={playback.skip}>
                 Skip to the end

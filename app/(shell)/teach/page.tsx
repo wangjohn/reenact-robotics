@@ -135,7 +135,7 @@ function Composer({ onSent }: { onSent: () => void }) {
             className="field-sizing-content max-h-60 min-h-[calc(2lh+1rem)] resize-none bg-transparent px-4 pt-3.5 pb-0.5 text-base placeholder:text-muted/70 focus:outline-none sm:text-sm"
           />
           <div className="flex items-center gap-1 p-1.5 sm:p-2">
-            <label title="Attach a photo or notes" className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-sm font-medium text-muted hover:bg-ground hover:text-ink">
+            <label title="Attach a photo or notes" className="relative inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-1 text-sm font-medium text-muted hover:bg-ground hover:text-ink">
               <Paperclip className="size-4" />
               <span className={attached.length ? "sr-only" : "max-sm:sr-only"}>Attach a photo or notes</span>
               <input type="file" multiple accept={ATTACH} className="sr-only" onChange={(e) => (onFiles(e.target.files), (e.target.value = ""))} />
@@ -145,7 +145,7 @@ function Composer({ onSent }: { onSent: () => void }) {
                 <span key={i} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control bg-ground pr-1 pl-3 text-sm font-medium">
                   {isPicture(file) ? <Picture className="size-4 text-primary" /> : <FileText className="size-4 text-primary" />}
                   <span className="max-w-24 truncate sm:max-w-40">{file.name}</span>
-                  <button type="button" aria-label={`Remove ${file.name}`} onClick={() => setAttached((files) => files.filter((_, j) => j !== i))} className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-white hover:text-ink">
+                  <button type="button" aria-label={`Remove ${file.name}`} onClick={() => setAttached((files) => files.filter((_, j) => j !== i))} className="relative flex size-7 items-center justify-center rounded-md text-muted hover:bg-white hover:text-ink pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5">
                     <X className="size-3.5" />
                   </button>
                 </span>
