@@ -29,21 +29,19 @@ test("a link from before skills and sessions had their own addresses still opens
   await expect(page.getByTestId("panel").getByRole("heading", { level: 1 })).toBeVisible();
 });
 
-test("the layout picker stays hidden until an address with ?looks, then puts the skills down the side of every page", async ({ page }) => {
+test("an address with ?preview=sidebar puts the skills down the side of every page, until ?preview=off", async ({ page }) => {
   await page.goto("/skills");
   await expect(page.getByTestId("look-picker")).toBeHidden();
-  await page.goto("/skills?looks");
-  await page.getByTestId("look-picker").getByRole("button", { name: "Current" }).click();
-  await page.getByRole("button", { name: /^Skills down the side/ }).click();
+  await page.goto("/skills?preview=sidebar");
   await expect(page.locator("html")).toHaveAttribute("data-look", "list");
   const side = page.locator('[data-testid="side-list"]:visible'); // Next.js keeps the page left behind, hidden, with a sidebar of its own
   await expect(side.getByRole("link", { name: "Skills", exact: true })).toHaveCount(0); // the list is the skills page now
   await side.locator('a[href^="/skills/"]').first().click();
   await expect(page.getByTestId("panel")).toBeVisible(); // the skill opens beside the list
   await expect(side.locator('a[aria-current="page"]')).toHaveCount(1);
-  await page.getByRole("button", { name: "Hide this picker" }).click();
+  await page.goto("/skills?preview=off");
   await expect(page.getByTestId("look-picker")).toBeHidden();
-  await expect(side).toHaveCount(0); // the skill page fills the window again
+  await expect(side).toHaveCount(0); // today's sidebar again
 });
 
 test("the account menu at the foot of the sidebar leads to Settings, with the sidebar open or closed", async ({ page }) => {

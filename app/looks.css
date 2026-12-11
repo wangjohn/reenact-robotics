@@ -1,6 +1,6 @@
 /*
  * Trial layouts for the design system. Nothing here applies until <html> has data-look, which only the
- * picker (components/LookPicker.tsx, turned on by ?looks) sets. Each look restates the tokens of
+ * picker (components/LookPicker.tsx, turned on by ?preview=sidebar) sets. Each look restates the tokens of
  * globals.css and adds a few rules for what tokens cannot say (density, pills, the sidebar).
  * When one is chosen, its values move into globals.css and the kit, and this file is deleted.
  */

@@ -37,7 +37,7 @@ function choose(name: string | null) {
   listeners.forEach((listener) => listener());
 }
 
-/** A small picker in the bottom-right corner for trying the layouts on the real pages. It only shows after an address with ?looks was opened in this browser. */
+/** A small picker in the bottom-right corner for trying the layouts on the real pages. It only shows after an address with ?preview=sidebar was opened in this browser. */
 export function LookPicker() {
   const current = useSyncExternalStore(subscribe, look, () => null);
   const [open, setOpen] = useState(false);
@@ -56,7 +56,7 @@ export function LookPicker() {
             </button>
           ))}
           <button onClick={() => choose(null)} className="mt-1 rounded-md border-t border-line px-2.5 py-2 text-left text-xs text-muted hover:bg-ground">
-            Hide this picker
+            Turn the preview off
           </button>
         </Card>
       )}
