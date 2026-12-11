@@ -19,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* A closed sidebar is drawn closed from the first paint, not closed after the page loads. */}
         <script dangerouslySetInnerHTML={{ __html: `document.documentElement.dataset.sidebar=localStorage.getItem("reenact.sidebar")||"open"` }} />
         {/* The trial layout (app/looks.css): an address with ?preview=sidebar turns it on in this browser, ?preview=off turns it off, and it is drawn from the first paint. */}
-        <script dangerouslySetInnerHTML={{ __html: `var m=/[?&]preview=(\\w+)/.exec(location.search),l=localStorage.getItem("reenact.look");if(m){if(m[1]==="sidebar")localStorage.setItem("reenact.look",l="list");else{localStorage.removeItem("reenact.look");l=null}}if(l)document.documentElement.dataset.look=l` }} />
+        <script dangerouslySetInnerHTML={{ __html: `var m=/[?&]preview=(\\w+)/.exec(location.search),l=localStorage.getItem("reenact.look");if(m){if(m[1]==="sidebar")localStorage.setItem("reenact.look",l="list");else{localStorage.removeItem("reenact.look");l=null}}if(l==="list"||l==="current")document.documentElement.dataset.look=l` }} />
         {children}
         <LookPicker />
       </body>

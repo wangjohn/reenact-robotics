@@ -83,32 +83,14 @@ function useGroups(): { name: string; items: Item[] }[] {
   ];
 }
 
+/** One line, one skill. What Reenact is doing with it is a small mark at the right edge, never a second line. */
 function Line({ item, path }: { item: Item; path: string }) {
   const current = path === item.href;
+  const doing = item.asking ? "Has a question for you" : "Reenact is working";
   return (
-    <Link
-      href={item.href}
-      aria-current={current ? "page" : undefined}
-      className={`flex min-h-8 items-center gap-2 rounded-control px-2.5 py-1 text-sm hover:bg-white ${current ? "bg-white font-medium" : ""}`}
-    >
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate">{item.name}</span>
-        {item.working && (
-          <span className="truncate text-xs text-muted">
-            {item.asking ? "Has a question for you" : "Reenact is working"}
-          </span>
-        )}
-      </span>
-      {item.asking ? (
-        <CircleHelp className="size-4 shrink-0 text-second" aria-hidden />
-      ) : (
-        item.working && (
-          <LoaderCircle
-            className="size-4 shrink-0 animate-spin text-third"
-            aria-hidden
-          />
-        )
-      )}
+    <Link href={item.href} aria-current={current ? "page" : undefined} title={item.working ? `${item.name}. ${doing}` : item.name} className={`flex h-8 items-center gap-2 rounded-control px-2.5 text-sm text-ink hover:bg-white ${current ? "bg-white font-medium" : ""}`}>
+      <span className="min-w-0 flex-1 truncate">{item.name}</span>
+      {item.asking ? <CircleHelp className="size-4 shrink-0 text-second" aria-label={doing} /> : item.working && <LoaderCircle className="size-4 shrink-0 animate-spin text-third" aria-label={doing} />}
     </Link>
   );
 }
@@ -140,17 +122,14 @@ export function SideList({
       </ButtonLink>
       <nav
         aria-label="Skills"
-        className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto"
       >
         {groups.map(
           ({ name, items }) =>
             items.length > 0 && (
-              <section key={name} className="flex flex-col gap-0.5">
-                <h3 className="flex items-center gap-1.5 px-2.5 pt-2 pb-1 text-xs font-semibold text-muted">
-                  {name}{" "}
-                  <span className="font-normal tabular-nums">
-                    {items.length}
-                  </span>
+              <section key={name} className="flex flex-col gap-0.5 pt-4 first:pt-1">
+                <h3 className="flex items-center justify-between px-2.5 pb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
+                  {name} <span className="font-normal tabular-nums">{items.length}</span>
                 </h3>
                 {items.map((item) => (
                   <Line key={item.key} item={item} path={path} />
