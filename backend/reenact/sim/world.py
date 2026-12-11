@@ -86,6 +86,10 @@ class World:
         a, b = self.position(name) - half, self.position(name) + half
         return (a, b) if a[2] <= b[2] else (b, a)
 
+    def tip(self, name: str) -> np.ndarray:
+        """The point a pen or pencil writes with: the end of its length that narrows (its own -x, see model.py)."""
+        return self.position(name) - self.length_axis(name) * max(self.thing(name).size) / 2
+
     def bottom(self, name: str) -> float:
         return float(self.position(name)[2] - self.half_height(name))
 

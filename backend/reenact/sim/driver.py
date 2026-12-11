@@ -356,7 +356,7 @@ class Driver:
         """A held marker leaves ink where its lower end touches a sheet: a mark where it comes down, then one every
         INK_STEP along the way it is dragged, however fast it moves (a mark per step of time left gaps while the arm sped up)."""
         w = self.world
-        tip = w.ends(name)[0]
+        tip = w.tip(name)
         if not any(t.shape == "sheet" and t.covers(tip[:2]) and tip[2] - w.top(t.name) < INK_GAP for t in w.scene.things):
             if self._pen_at is not None:  # lifted: the line runs to where the tip last was, so a closed shape closes
                 w.mark(self._pen_down, name)
@@ -560,20 +560,29 @@ class Driver:
     def _hold_near_end(self) -> float:
         """Make sure the held thing is held near the end of its length that the tool points toward once tilted to
         STAND_TILT, so that tilting the wrist stands it on end, held end on top, with the gripper clear of the table.
-        Sets it down and grasps it again if needed. Returns the direction, on the table, from its center toward the
-        held end."""
+        A pen or pencil is held by its blunt end, so that its tip is what comes down. Sets it down and grasps it
+        again if needed. Returns the direction, on the table, from its center toward the held end."""
         w = self.world
         name = w.held
         want = max(0.0, max(w.thing(name).size) / 2 - FINGER_REACH)
-        for _ in range(3):  # a regrasp can come out half a turn round, and so at the wrong end: one more puts it right
+        for _ in range(4):  # a regrasp can come out half a turn round, and so at the wrong end: one more puts it right
             length = w.length_axis(name)
             offset = float((self.position - w.position(name)) @ length)
             side = 1.0 if length @ tool_frame(self.yaw, STAND_TILT)[:, 2] >= 0 else -1.0
-            if abs(offset) >= want - 0.004 and np.sign(offset) == side:
+            tip_up = w.thing(name).marks and side < 0  # tilting would raise its tip: the hand has to come at it the other way round
+            if abs(offset) >= want - 0.004 and np.sign(offset) == side and not tip_up:
                 return math.degrees(math.atan2(length[1], length[0])) + (0 if side > 0 else 180)
             self.move_to([self.position[0], self.position[1], w.surface_height(w.position(name)[:2], ignore=name) + RELEASE_GAP + self.position[2] - w.bottom(name)])
             w.let_go()
             self.wait(0.3)
+            if tip_up:
+                # Pointing down the gripper looks the same half a turn round, so a turn is taken the short way: three
+                # sixths of a turn, well above the pen, bring the hand round to face the other end.
+                high = [self.position[0], self.position[1], TRAVEL_HEIGHT]
+                self.move_to(high)
+                for _ in range(3):
+                    self.move_to(high, yaw=self.yaw + 60)
+                side = 1.0
             if self.no_room(name, side * want):  # beside its end, where it lies: take it somewhere clear first
                 self.pick(name)
                 self.place(self._spot_aside(name))
@@ -604,10 +613,12 @@ class Driver:
         towards = [held_end + _half_turn(facing - held_end), held_end + _half_turn(facing - held_end) + 180] \
             if facing is not None else [held_end + k * 45 for k in (0, 2, 6, 4, 1, 7, 3, 5)]
         problem = None
-        for toward in towards:
+        # Every way round in straight lines first. A swing of the joints carries the held thing along an arc, and a
+        # pen's tip would trail across the paper on its way to the first stroke.
+        for swing, toward in itertools.product((False, True), towards):
             yaw = toward + 90  # a tool tilted -90 points 90 degrees clockwise of its finger axis
             try:
-                return self.plan(moves(self.yaw + (yaw - self.yaw + 180) % 360 - 180), allowed=allowed)
+                return self.plan(moves(self.yaw + (yaw - self.yaw + 180) % 360 - 180), swing=swing, allowed=allowed)
             except DriverError as error:
                 problem = problem or str(error)
         raise DriverError("unreachable", f"The arm cannot stand it up there. {problem}")
@@ -725,7 +736,7 @@ class Driver:
         touch = w.top(sheet) + 0.0002  # just on the paper
 
         def moves(tool_yaw):
-            tip = min((self._carried(end, tool_yaw, STAND_TILT) for end in w.ends(name)), key=lambda v: v[2])
+            tip = self._carried(w.tip(name), tool_yaw, STAND_TILT)
 
             def at(x, y, z):  # where the tool point is with the tip at x, y, z
                 return [x - tip[0], y - tip[1], z - tip[2]]

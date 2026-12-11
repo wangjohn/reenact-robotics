@@ -576,3 +576,20 @@ def test_a_pen_can_be_put_down_after_a_long_drawing_and_is_not_on_the_table_whil
     assert not goal_met(home, world)  # still in the gripper
     driver.place([0.27, 0.46], yaw=90)  # the drawing left the elbow low, in the way of its own put-down: the arm swings clear
     assert goal_met(home, world)
+
+
+@pytest.mark.parametrize("yaw", [90, 270])
+def test_a_pen_writes_with_its_tip_whichever_way_it_lies(yaw):
+    pen = Thing(name="pen", shape="rod", size=(0.14, 0.008, 0.008), pos=(0.22, 0.46), yaw=yaw, color="blue", marks=True)
+    world = World(SceneSpec(things=[DESK.things[0], pen]))
+    assert world.model.geom("pen/tip2").rgba[2] > 0.6  # the point of a blue pen is blue, and can be seen
+    driver = Driver(world)
+    driver.pick("pen")
+    tip_down = []
+    step = driver._step
+    driver._step = lambda: (step(), tip_down.append(driver._pen_at is None or world.tip("pen")[2] < world.position("pen")[2] - 0.05))
+    line = [world.point("paper", p) for p in ((-0.03, 0.0), (0.03, 0.0))]
+    driver.draw("paper", [line])
+    assert all(tip_down)  # the hand came at it from the blunt end, so the tip is what touched the paper
+    on_line = [abs(y - line[0][1]) < 0.003 and line[0][0] - 0.003 < x < line[1][0] + 0.003 for x, y in world.ink]
+    assert len(world.ink) > 20 and all(on_line)  # and it left the line asked for, with no trail on the way there or back
