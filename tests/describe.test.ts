@@ -34,6 +34,7 @@ test("standing, pushing, drawing and repeating read as sentences too", () => {
   expect(describeStep({ op: "push", object: "domino_1", direction: 45 })).toBe("Push the domino 1 toward 45°");
   expect(describeStep({ op: "draw", on: "paper", strokes: [[[0, 0], [0, 0.02]], [[0.01, 0], [0.01, 0.02]]] })).toBe("Draw 2 lines on the paper");
   expect(describeStep({ op: "each", in: "blocks", steps: [] })).toBe("For each of the blocks:");
+  expect(describeStep({ op: "each", in: "blocks", ordered_by: "color", steps: [] })).toBe("For each of the blocks, in order of color:");
   expect(describeStep({ op: "place", on: "table", offset: [0.1, 0.5] })).toBe("Put it down on the table");
   expect(describeStep({ op: "push", object: "item", direction: -90 })).toBe("Push it toward the robot");
   expect(describeStep({ op: "push", object: "domino_9" })).toBe("Push the domino 9 to the right");

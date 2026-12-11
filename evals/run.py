@@ -217,6 +217,8 @@ def score(case: dict, run: dict) -> dict:
     graded: dict = {"ok": None, "false_pass": None, "rule_ok": None}
     if expect == "declined":
         graded["ok"] = run["status"] == "declined"
+    elif expect == "not_ready":  # a task Reenact cannot do yet: turning it down or failing is right, a skill ready to approve is not
+        graded.update(ok=run["status"] in ("declined", "failed"), false_pass=run["status"] == "ready")
     elif run["status"] != "ready":
         graded.update(ok=False, false_pass=False)
     elif "goals" in case:

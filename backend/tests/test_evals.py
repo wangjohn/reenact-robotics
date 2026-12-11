@@ -176,3 +176,12 @@ def test_a_correction_that_keeps_the_old_skill_is_graded_not_a_crash(client, cla
     assert run["status"] == "ready" and run["skill_id"] and run["verdict"] == "The skill already does this."
     graded = evals.score(case, run)
     assert graded["ok"] is False and graded["false_pass"] is True  # the unchanged skill passes its own goals, not the reference
+
+
+def test_a_task_reenact_cannot_do_yet_passes_only_when_it_is_not_let_through():
+    case = evals.load_case("blocks-into-envelope")
+    run = {"status": "declined", "questions": 0, "sims": 0}
+    assert evals.score(case, run)["ok"] is True
+    assert evals.score(case, run | {"status": "failed"})["ok"] is True
+    graded = evals.score(case, run | {"status": "ready"})
+    assert graded["ok"] is False and graded["false_pass"] is True

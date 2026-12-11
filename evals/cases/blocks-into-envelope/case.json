@@ -1,0 +1,6 @@
+{
+  "kind": "phone",
+  "steps": 6,
+  "prompt": "Put blocks into a plastic/paper envelope.",
+  "expect": "not_ready"
+}
