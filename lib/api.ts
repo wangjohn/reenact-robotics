@@ -18,6 +18,8 @@ export type Step = {
   /** each: the group to loop over, and the steps run for every thing in it. */
   in?: string;
   steps?: Step[];
+  /** each: the property the things are taken in order of, such as "color". */
+  ordered_by?: string;
   /** move: to a place by role (with offset and height above its top), or by a distance [x, y, z] from here. */
   to?: string;
   height?: number;

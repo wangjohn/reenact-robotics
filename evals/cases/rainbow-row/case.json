@@ -1,0 +1,6 @@
+{
+  "kind": "phone",
+  "steps": 6,
+  "prompt": "Sort in blocks in ROYGBIV (rainbow) ordering",
+  "answer": "Anything that isn't a rainbow color goes at the very end of the row."
+}
