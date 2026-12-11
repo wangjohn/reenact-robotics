@@ -95,6 +95,7 @@ class Driver:
         self.keep_clear = [np.asarray(spot, dtype=float) for spot in keep_clear]
         self._ik_data = mujoco.MjData(world.model)
         self._pen_at: np.ndarray | None = None  # the last mark of the stroke being drawn, while a marker is down on a sheet
+        self._pen_down: np.ndarray | None = None  # where its tip was the last time it was down
         self._q = world.data.qpos[:6].copy()  # last commanded arm joints
         self._rest = self._q.copy()  # the arm's pose at the start: elbow up, out of the way
         m = world.model
@@ -357,9 +358,12 @@ class Driver:
         w = self.world
         tip = w.ends(name)[0]
         if not any(t.shape == "sheet" and t.covers(tip[:2]) and tip[2] - w.top(t.name) < INK_GAP for t in w.scene.things):
+            if self._pen_at is not None:  # lifted: the line runs to where the tip last was, so a closed shape closes
+                w.mark(self._pen_down, name)
             self._pen_at = None
             return
         here, spots = np.array(tip[:2]), []
+        self._pen_down = here
         if self._pen_at is None:
             spots, self._pen_at = [here], here
         while np.linalg.norm(here - self._pen_at) >= INK_STEP:

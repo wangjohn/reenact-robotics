@@ -571,6 +571,7 @@ def test_a_pen_can_be_put_down_after_a_long_drawing_and_is_not_on_the_table_whil
     driver.draw("paper", [[world.point("paper", p) for p in star]])
     gaps = [math.dist(a, b) for a, b in itertools.pairwise(world.ink)]
     assert max(gaps) < 0.0035  # marks are evenly spaced however fast the pen moves, so a line has no holes
+    assert math.dist(world.ink[0], world.ink[-1]) < 0.003  # and it runs to where the pen lifts, so the star closes
     home = Goal(object="pen", on="table", offset=(0.27, 0.46))
     assert not goal_met(home, world)  # still in the gripper
     driver.place([0.27, 0.46], yaw=90)  # the drawing left the elbow low, in the way of its own put-down: the arm swings clear
