@@ -143,6 +143,8 @@ def video_for(case: dict) -> Path | None:
             film(example, partial, program)
             partial.rename(out)  # only a finished film is kept
         return out
+    if case.get("video") is False:  # a written case: the prompt and a table, no video
+        return None
     path = case["folder"] / case.get("video", "video.mp4")
     return path if path.exists() else None
 
@@ -169,6 +171,12 @@ def teach(client, case: dict) -> dict:
     form: dict = {"prompt": case.get("prompt", "")}
     if "scene" in case:  # the teacher picked an example scene instead of having one built from the video
         form["scene_id"] = example_scene(case["scene"])
+    if "scene_file" in case:  # a table kept with the evals, for cases that have no example scene
+        from reenact import service
+        from reenact.sim.scene import SceneSpec
+
+        spec = SceneSpec.model_validate_json((case["folder"] / case["scene_file"]).read_text())
+        form["scene_id"] = service.save_scene(spec, Path(case["scene_file"]).stem.replace("-", " ").capitalize()).id
     if "correct" in case:  # reopen an example's skill with a change from review
         with db.SessionLocal() as s:
             form["skill_id"] = s.scalar(select(func.min(db.Skill.id)).where(db.Skill.scene_id == example_scene(case["correct"]["scene"])))
@@ -209,16 +217,31 @@ def teach(client, case: dict) -> dict:
             "final_picture": f"data/sessions/{session['id']}/{images[-1]}" if images else None}
 
 
-def score(case: dict, run: dict) -> dict:
-    """Code grades for one session. Phone cases have no reference goals and wait for a person (see report)."""
+def score(case: dict, run: dict, folder: Path | None = None) -> dict:
+    """Code grades for one session. Writing and drawing cases (`reads`, `shows`) are read from the paper by a model that
+    knows nothing of the task. Other phone cases with no reference goals wait for a person (see report)."""
     from reenact import db, service
 
     expect = case.get("expect", "ready")
     graded: dict = {"ok": None, "false_pass": None, "rule_ok": None}
     if expect == "declined":
         graded["ok"] = run["status"] == "declined"
+    elif expect == "not_ready":  # a task Reenact cannot do yet: turning it down or failing is right, a skill ready to approve is not
+        graded.update(ok=run["status"] in ("declined", "failed"), false_pass=run["status"] == "ready")
     elif run["status"] != "ready":
         graded.update(ok=False, false_pass=False)
+    elif "reads" in case or "shows" in case:
+        from reading import grade_paper
+
+        with db.SessionLocal() as s:
+            row = s.get(db.Skill, run["skill_id"])
+            skill, scene = service.skill_input(row), service.scene_spec(row.scene_id)
+        picture = None
+        if folder:
+            (folder / "paper").mkdir(exist_ok=True)
+            picture = folder / "paper" / f"{case['name']}-{run['repeat']}.png"
+        result = grade_paper(case, skill, scene, picture)
+        graded.update(ok=result["ok"], false_pass=result["own_ok"] and not result["ok"], paper=result)
     elif "goals" in case:
         with db.SessionLocal() as s:
             row = s.get(db.Skill, run["skill_id"])
@@ -277,6 +300,13 @@ def report(folder: Path) -> str:
     lines += ["", "Success by steps (one step is one pick-and-place):", ""]
     for steps in sorted({r["steps"] for r in tasks}):
         lines.append(f"- {steps} steps: {count([r for r in tasks if r['steps'] == steps], 'ok')}")
+    papers = [r for r in runs if r.get("paper")]
+    if papers:
+        lines += ["", "What a reader who was told nothing made of each paper (pictures in `paper/`):", ""]
+        for r in papers:
+            p = r["paper"]
+            said = repr(p["read"]) if "read" in p else p.get("drawn", "")
+            lines.append(f"- {r['case']}#{r['repeat']}: {'pass' if p['ok'] else 'FAIL'}. {said}" + (f" ({p['why']})" if p.get("why") else ""))
     waiting = [f"{r['case']}#{r['repeat']}" for r in runs if r["ok"] is None]
     if waiting:
         lines += ["", f"Waiting for a person to grade (put true or false in hand-grades.json): {', '.join(waiting)}"]
@@ -340,14 +370,15 @@ def main() -> None:
                 print(f"Stopping: ${spent():.2f} spent, the cap is ${args.cap:.2f}")
                 break
             case = load_case(name)
-            if "correct" not in case and video_for(case) is None:
+            if "correct" not in case and case.get("video") is not False and video_for(case) is None:
                 if repeat == 1:
                     print(f"{name}: skipped, it has no video yet ({case['folder'] / case.get('video', 'video.mp4')})")
                 continue
             before = spent()
             run = teach(client, case)
             run["dollars"] = round(spent() - before, 2)
-            run.update(case=name, repeat=repeat, kind=case["kind"], steps=case.get("steps", 0), **score(case, run))
+            run.update(case=name, repeat=repeat, kind=case["kind"], steps=case.get("steps", 0))
+            run.update(score(case, run, folder))
             out.write(json.dumps(run) + "\n")
             out.flush()
             print(f"{name}#{repeat}: {run['status']}, success {run['ok']}, {run['questions']} questions, "

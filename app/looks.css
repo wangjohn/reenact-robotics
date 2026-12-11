@@ -1,0 +1,93 @@
+/*
+ * The trial layout for the design system. Nothing here applies until <html> has data-look, which only the
+ * picker (components/LookPicker.tsx, turned on by ?preview=sidebar) sets. Each look restates the tokens of
+ * globals.css and adds a few rules for what tokens cannot say (density, pills, the sidebar).
+ * When one is chosen, its values move into globals.css and the kit, and this file is deleted.
+ */
+
+/* Tokens only the looks have. Their defaults draw the site exactly as it is. */
+html[data-look] {
+  --color-panel: #fff; /* cards, the sidebar, inputs */
+  --color-side: var(--color-panel); /* the sidebar */
+  --color-action: var(--color-primary); /* the main button */
+  --color-action-hover: var(--color-primary-ink);
+  --color-on-action: #fff;
+  --color-on-ink: #fff; /* text on an ink fill */
+  --color-ok: #0e7c5a; /* "Approved", whatever the accent is */
+  --color-ok-soft: #e2f4ec;
+  --color-ok-ink: #0a5a41;
+  --color-nav: var(--color-primary-soft); /* the current page in the sidebar */
+  --color-nav-ink: var(--color-primary-ink);
+  --radius-button: var(--radius-control);
+}
+
+html[data-look] .bg-white,
+html[data-look] .hover\:bg-white:hover {
+  background-color: var(--color-panel);
+}
+html[data-look] aside.bg-white {
+  background-color: var(--color-side);
+}
+html[data-look] aside nav a[aria-current="page"] {
+  background-color: var(--color-nav);
+  color: var(--color-nav-ink);
+}
+html[data-look] .bg-primary.text-white {
+  background-color: var(--color-action);
+  color: var(--color-on-action);
+}
+html[data-look] .bg-primary.text-white:hover:not(:disabled) {
+  background-color: var(--color-action-hover);
+}
+html[data-look] .bg-ink.text-white {
+  color: var(--color-on-ink);
+}
+html[data-look] span.rounded-full.bg-primary-soft {
+  background-color: var(--color-ok-soft);
+  color: var(--color-ok-ink);
+}
+html[data-look] span.rounded-full.bg-primary-soft > .bg-primary {
+  background-color: var(--color-ok);
+}
+/* Buttons: the kit's are the only centered inline-flex with the control radius. */
+html[data-look] .rounded-control.inline-flex.justify-center {
+  border-radius: var(--radius-button);
+}
+
+/* The look the trial layouts share: white cards floating on warm gray, no outlines, every button a pill. */
+html[data-look]:not([data-look="current"]) {
+  --color-ground: #f4f4f1;
+  --color-side: #f4f4f1;
+  --color-ink: #1a1a19;
+  --color-muted: #6f6f6a;
+  --color-line: #e7e6e1;
+  --color-third: #1f6feb;
+  --color-action: #1a1a19;
+  --color-action-hover: #33332f;
+  --color-nav: #fff;
+  --color-nav-ink: #1a1a19;
+  --radius-card: 20px;
+  --radius-control: 12px;
+  --radius-button: 999px;
+  --shadow-float: 0 12px 40px rgb(26 26 25 / 0.1), 0 1px 2px rgb(26 26 25 / 0.05);
+}
+html[data-look]:not([data-look="current"]) [data-wide] {
+  justify-content: flex-start;
+}
+html[data-look]:not([data-look="current"]) .rounded-card.border {
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgb(26 26 25 / 0.05), 0 6px 20px rgb(26 26 25 / 0.05);
+}
+html[data-look]:not([data-look="current"]) aside {
+  border-color: transparent;
+}
+/* The skill and progress pages sit beside the list they were opened from, so the way back to Skills goes. */
+@media (min-width: 640px) {
+  html[data-look]:not([data-look="current"]) [data-testid="back-card"] > a,
+  html[data-look]:not([data-look="current"]) [data-testid="back-card"] > span > .max-sm\:hidden:not(.font-normal) {
+    display: none;
+  }
+  html[data-look]:not([data-look="current"]) [data-testid="back-card"] {
+    padding-left: 1rem;
+  }
+}

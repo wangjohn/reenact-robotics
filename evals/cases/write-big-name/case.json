@@ -1,0 +1,13 @@
+{
+  "kind": "written",
+  "steps": 2,
+  "prompt": "Write \"Ada\" in big letters about 6 cm tall in the middle of the paper, with the pencil.",
+  "video": false,
+  "scene_file": "../../scenes/writing-desk.json",
+  "must_ask": false,
+  "reads": "Ada",
+  "letter_height": [
+    0.045,
+    0.075
+  ]
+}

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 import mujoco
 import numpy as np
 
-from .model import FINGER_OPEN, THING_GROUP, TIPS_BELOW_TCP, build_model
+from .model import FINGER_OPEN, INK_DOTS, THING_GROUP, TIPS_BELOW_TCP, build_model, ink_color, markers
 from .scene import SceneSpec, Thing
 
 GRIP_DEPTH = 0.008  # meters: how far below a thing's top the fingertips must reach to hold it
@@ -45,6 +45,7 @@ class World:
         self.data = mujoco.MjData(self.model)
         self.held: str | None = None
         self.ink: list[tuple[float, float]] = []  # marks left on paper, in table coordinates
+        self.ink_by: list[str | None] = []  # the pen or pencil that left each mark (None in a world saved before pens were told apart)
         self.grip = FINGER_OPEN  # finger position the gripper is commanded to
         self.recording = Recording() if record else None
         self.tcp_site = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SITE, "tcp")
@@ -147,24 +148,40 @@ class World:
 
     # --- ink ----------------------------------------------------------------------
 
-    def mark(self, xy) -> bool:
-        """Leave ink at a point, unless the last mark is right there. False once the ink has run out: no dots are left."""
-        if self.ink and math.dist(self.ink[-1], xy) < 0.002:
+    def mark(self, xy, by: str | None = None) -> bool:
+        """Leave ink at a point, unless that marker's last mark is right there. False once it has run out of ink: each
+        marker has its own dots, and none of its are left."""
+        own = [p for p, who in zip(self.ink, self.ink_by, strict=True) if who == by]
+        if own and math.dist(own[-1], xy) < 0.002:
             return True
-        if self._ink_dot(len(self.ink)) is None:
+        if len(own) >= INK_DOTS or not any(t.shape == "sheet" for t in self.scene.things):
             return False
         self.ink.append((round(float(xy[0]), 4), round(float(xy[1]), 4)))
+        self.ink_by.append(by)
         self._show_ink()
         return True
 
-    def _ink_dot(self, i: int) -> int | None:
-        body = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, f"ink/{i}")
-        return None if body < 0 else int(self.model.body_mocapid[body])
+    def marks_by(self, by: str | None = None) -> list[tuple[float, float]]:
+        """The marks one pen or pencil left, or all of them."""
+        return [p for p, who in zip(self.ink, self.ink_by, strict=True) if by is None or who == by]
+
+    @property
+    def ink_colors(self) -> list[tuple[float, float, float]]:
+        """The color of each mark."""
+        return [ink_color(self.scene.thing(who) if who else None) for who in self.ink_by]
 
     def _show_ink(self) -> None:
-        for i, (x, y) in enumerate(self.ink):
+        names = markers(self.scene)
+        used: dict[int, int] = {}
+        for (x, y), who in zip(self.ink, self.ink_by, strict=True):
+            supply = names.index(who) if who in names else 0
+            dot = supply * INK_DOTS + used.get(supply, 0)
+            used[supply] = used.get(supply, 0) + 1
+            body = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, f"ink/{dot}")
+            if body < 0:  # more marks than dots: only in a world saved when the supply was shared
+                continue
             paper = max((t for t in self.scene.things if t.shape == "sheet" and t.covers((x, y))), key=lambda t: t.size[2], default=None)
-            self.data.mocap_pos[self._ink_dot(i)] = [x, y, (paper.size[2] if paper else 0.0) + 0.00015]
+            self.data.mocap_pos[self.model.body_mocapid[body]] = [x, y, (paper.size[2] if paper else 0.0) + 0.00015]
 
     # --- holding ------------------------------------------------------------------
 
@@ -273,7 +290,7 @@ class World:
     def snapshot(self) -> dict:
         """Everything needed to rebuild this world later."""
         return {"scene": self.scene.model_dump(), "qpos": self.data.qpos.tolist(), "qvel": self.data.qvel.tolist(),
-                "time": self.data.time, "held": self.held, "ink": self.ink}
+                "time": self.data.time, "held": self.held, "ink": self.ink, "ink_by": self.ink_by}
 
     @staticmethod
     def restore(snapshot: dict, *, record: bool = False) -> World:
@@ -283,6 +300,7 @@ class World:
         world.data.ctrl[:8] = snapshot["qpos"][:8]
         world.data.time = snapshot["time"]
         world.ink = [tuple(p) for p in snapshot.get("ink", [])]
+        world.ink_by = snapshot.get("ink_by") or [None] * len(world.ink)
         world._show_ink()
         mujoco.mj_forward(world.model, world.data)
         if snapshot["held"]:

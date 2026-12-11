@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
+import { useLook } from "./LookPicker";
+import { SideList } from "./SessionViews";
 import { Button, Card, Logo, useDismiss } from "./ui";
 
 const PAGES = [
@@ -116,6 +118,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const session = authClient.useSession();
   // Until the session has loaded the name is left empty, so "Account" does not flash before the real name.
   const who = { name: session.data?.user.name ?? (session.isPending ? "" : "Account"), email: session.data?.user.email };
+  const trial = useLook() !== "current"; // the trial layout lists the skills down the side instead of the pages
 
   return (
     <div className="flex min-h-dvh flex-1 max-sm:flex-col">
@@ -148,37 +151,48 @@ export function Shell({ children }: { children: ReactNode }) {
           </Card>
         )}
       </header>
-      <aside
-        className={`sticky top-0 z-20 flex h-dvh w-56 shrink-0 flex-col gap-4 overflow-hidden border-r border-line bg-white p-3 ease-out in-data-[sidebar=closed]:w-17 max-sm:hidden ${moved ? "transition-[width] duration-200" : ""}`}
-      >
-        <div className="flex h-10 items-center justify-between gap-2">
-          <Link href="/" className="in-data-[sidebar=closed]:hidden">
-            <Logo />
-          </Link>
-          <Button variant="ghost" size="icon" aria-label={open ? "Close the sidebar" : "Open the sidebar"} aria-expanded={open} onClick={toggle}>
-            <PanelLeft className="size-5" />
-          </Button>
-        </div>
-        <nav aria-label="Pages" className="flex flex-col gap-1">
-          {PAGES.map(({ href, label: name, icon: Icon }) => {
-            const current = path === href;
-            return (
-              <Link
-                key={href}
-                href={href}
-                title={name}
-                aria-current={current ? "page" : undefined}
-                className={`flex h-10 items-center gap-3 rounded-control px-3 text-sm font-medium whitespace-nowrap transition-colors ${current ? "bg-primary-soft text-primary-ink" : "text-muted hover:bg-ground hover:text-ink"}`}
-              >
-                <Icon className="size-5 shrink-0" />
-                <span className="transition-opacity duration-200 in-data-[sidebar=closed]:opacity-0">{name}</span>
-              </Link>
-            );
-          })}
-        </nav>
-        <AccountMenu path={path} {...who} />
-      </aside>
+      {trial ? (
+        <SideList path={path}>
+          <AccountMenu path={path} {...who} />
+        </SideList>
+      ) : (
+        <aside
+          className={`sticky top-0 z-20 flex h-dvh w-56 shrink-0 flex-col gap-4 overflow-hidden border-r border-line bg-white p-3 ease-out in-data-[sidebar=closed]:w-17 max-sm:hidden ${moved ? "transition-[width] duration-200" : ""}`}
+        >
+          <div className="flex h-10 items-center justify-between gap-2">
+            <Link href="/" className="in-data-[sidebar=closed]:hidden">
+              <Logo />
+            </Link>
+            <Button variant="ghost" size="icon" aria-label={open ? "Close the sidebar" : "Open the sidebar"} aria-expanded={open} onClick={toggle}>
+              <PanelLeft className="size-5" />
+            </Button>
+          </div>
+          <nav aria-label="Pages" className="flex flex-col gap-1">
+            {PAGES.map(({ href, label: name, icon: Icon }) => {
+              const current = path === href;
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  title={name}
+                  aria-current={current ? "page" : undefined}
+                  className={`flex h-10 items-center gap-3 rounded-control px-3 text-sm font-medium whitespace-nowrap transition-colors ${current ? "bg-primary-soft text-primary-ink" : "text-muted hover:bg-ground hover:text-ink"}`}
+                >
+                  <Icon className="size-5 shrink-0" />
+                  <span className="transition-opacity duration-200 in-data-[sidebar=closed]:opacity-0">{name}</span>
+                </Link>
+              );
+            })}
+          </nav>
+          <AccountMenu path={path} {...who} />
+        </aside>
+      )}
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
+}
+
+/** For the skill and progress pages, which fill the window today: in the trial layout they sit beside the sidebar too. */
+export function TrialShell({ children }: { children: ReactNode }) {
+  return useLook() === "current" ? children : <Shell>{children}</Shell>;
 }

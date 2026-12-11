@@ -12,11 +12,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..sim.driver import Driver, DriverError
+from ..sim.driver import INK_LENGTH, Driver, DriverError
 from ..sim.model import FINGER_OPEN
 from ..sim.scene import SceneSpec
-from ..sim.world import FALLEN_TILT, World
-from .skill import RECOVERIES, Branch, Call, Each, Goal, Place, Program, SkillInput
+from ..sim.world import FALLEN_TILT, PLACE_TOLERANCE, World
+from .skill import RECOVERIES, Branch, Call, Each, Goal, Place, Program, SkillInput, line_length, lines
 
 # The learned-policy stand-in. No neural network runs: a step marked "learned" is the normal
 # placement with this much random error (at noise = 1) added to where it lets go. Its success
@@ -26,6 +26,7 @@ LEARNED_SIGMA_M = 0.006
 SLIP_M = 0.015
 
 
+INK_M = float(INK_LENGTH.split()[0])
 MAX_CALL_DEPTH = 8  # routines calling routines
 
 
@@ -126,6 +127,7 @@ class _Run:
         self.slip = slip  # the path of the step to make slip; cleared once it has
         self.result = RunResult()
         self.item: str | None = None  # the thing the loop is on
+        self.index = 0  # and how many things the loop took before it
         self.carrying: str | None = None  # the thing last picked
         self.picked_from = np.zeros(2)
         self.met_at: dict[str, int] = {}  # goal (by object) -> when it last became true, as a count of events
@@ -158,7 +160,7 @@ class _Run:
         self.note_goals()  # a goal can be true from the start
         try:
             if program.for_each:
-                self.each(parse_for_each(program), program.steps, "steps")
+                self.each(self.world.scene.group(parse_for_each(program)), program.steps, "steps")
             else:
                 self.run_steps(program.steps, "steps")
             self.driver.home()
@@ -170,12 +172,12 @@ class _Run:
         self.result.goals = check_goals(self.skill, self.world, self.met_at)
         return self.result
 
-    def each(self, group: str, steps, path: str) -> None:
-        """Run the steps once for every thing in a group, with "item" standing for it."""
-        outer = self.item
-        items = [t.name for t in self.world.scene.group(group)]
+    def each(self, things, steps, path: str) -> None:
+        """Run the steps once for every one of the things, with "item" standing for it."""
+        outer = self.item, self.index
+        items = [t.name for t in things]
         for index, item in enumerate(items):
-            self.item, self.carrying = item, None
+            self.item, self.index, self.carrying = item, index, None
             self.emit("item_start", item=item, index=index, total=len(items))
             try:
                 self.run_steps(steps, path)
@@ -183,7 +185,7 @@ class _Run:
             except _SkipItem as skip:
                 self.result.skipped.append(item)
                 self.emit("item_skipped", item=item, reason=str(skip))
-        self.item = outer
+        self.item, self.index = outer
 
     def run_steps(self, steps, path: str) -> None:
         for i, step in enumerate(steps):
@@ -191,7 +193,7 @@ class _Run:
                 raise _Stop("Stopped by the user.")
             here = f"{path}.{i}"
             if isinstance(step, Each):
-                self.each(step.in_, step.steps, f"{here}.steps")
+                self.each(ordered(self.world.scene.group(step.in_), step.ordered_by, step.order), step.steps, f"{here}.steps")
             elif isinstance(step, Call):
                 self.call(step, here)
             elif isinstance(step, Branch):
@@ -270,7 +272,7 @@ class _Run:
         if step.op == "draw":
             sheet = self.thing_name(step.on)
             before = len(w.ink)
-            d.draw(sheet, [[w.point(sheet, p) for p in stroke] for stroke in step.strokes])
+            d.draw(sheet, [[w.point(sheet, p) for p in line] for line in lines(step.strokes)])
             if self.checks and len(w.ink) == before:
                 raise StepFailure(f"The pen left no mark on {sheet}")
             return f"drew {len(step.strokes)} strokes on {sheet}"
@@ -280,7 +282,8 @@ class _Run:
             d.pick(name)
         on = self.thing_name(step.on)
         target = None if on == "table" else w.thing(on.partition(".")[0])
-        aim = w.point(on, step.offset or (0.0, 0.0))
+        offset = tuple(np.add(step.offset or (0.0, 0.0), np.multiply(step.step or (0.0, 0.0), self.index)))
+        aim = w.point(on, offset)
         sigma = self.noise * LEARNED_SIGMA_M if step.learned else 0.0
         let_go_at = aim + np.array([self.rng.gauss(0, sigma), self.rng.gauss(0, sigma)])
         if slip:
@@ -288,7 +291,7 @@ class _Run:
             let_go_at = aim + SLIP_M * np.array([np.cos(angle), np.sin(angle)])
         into = target is not None and target.shape in ("bin", "cup")
         d.place(let_go_at, step.yaw, drop_from=w.position(target.name)[2] + w.half_height(target.name) if into else None, stand=bool(step.stand))
-        if self.checks and name and not w.is_on(name, on, step.offset or (0.0, 0.0)):
+        if self.checks and name and not w.is_on(name, on, offset):
             raise StepFailure(f"{name} did not end up on {on}")
         if self.checks and name and step.stand and not w.standing(name):
             raise StepFailure(f"{name} did not stay standing")
@@ -379,6 +382,19 @@ _PROPERTIES = {"color": lambda t: t.color, "shape": lambda t: t.shape, "name": l
                "width": lambda t: min(t.size[:2]), "length": lambda t: max(t.size[:2]), "height": lambda t: t.size[2]}
 
 
+def ordered(things: list, by: str | None, order) -> list:
+    """The things of a loop in the order it takes them: as the scene lists them, by a property's size, or by a
+    list of its values, with things whose value is not in the list last."""
+    if by is None:
+        return things
+    if by not in _PROPERTIES:
+        raise ValueError(f'each: cannot order by "{by}". Properties: {", ".join(_PROPERTIES)}.')
+    value = _PROPERTIES[by]
+    if isinstance(order, list):
+        return sorted(things, key=lambda t: order.index(value(t)) if value(t) in order else len(order))
+    return sorted(things, key=lambda t: "" if value(t) is None else value(t), reverse=order == "descending")
+
+
 def evaluate(condition: str, scene: SceneSpec, item: str | None) -> bool:
     """Evaluates `<thing>.<property> <op> <value>`, e.g. "item.color == red" or "item.length >= 0.1"."""
     condition = condition.replace(".colour", ".color").replace("grey", "gray")  # skills saved with the old spelling
@@ -417,6 +433,8 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
         thing = scene.thing(name)
         return thing is not None and (not spot or spot in thing.spots)
 
+    asked: dict[str | None, float] = {}  # meters of line asked of each marker
+
     def walk(steps, item, looping: bool, params=()) -> None:
         held = None  # the thing the step before picked up, when the program names it
         for s in steps:
@@ -437,6 +455,17 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
                 problems.append('draw: nothing in the scene can write. Build the scene again with "marks": true on the pen or pencil')
             elif s.op == "draw" and held is not None and not held.marks:
                 problems.append(f'draw: "{held.name}" does not write. Pick up a thing that has "marks": true in the scene')
+            elif s.op == "draw":
+                sheet, drawn = scene.thing(s.on), lines(s.strokes)
+                if sheet is not None and any(not (abs(x) <= sheet.size[0] / 2 and abs(y) <= sheet.size[1] / 2) for line in drawn for x, y in line):
+                    xs, ys = [x for line in drawn for x, _ in line], [y for line in drawn for _, y in line]
+                    problems.append(f'draw: the strokes run off "{s.on}". They span x {min(xs):.3f} to {max(xs):.3f} and y {min(ys):.3f} to {max(ys):.3f}, '
+                                    f'and the sheet is x ±{sheet.size[0] / 2:.3f}, y ±{sheet.size[1] / 2:.3f}. Make it smaller or move it')
+                who = held.name if held is not None else None
+                asked[who] = asked.get(who, 0.0) + line_length(s.strokes)
+                if asked[who] > INK_M:
+                    problems.append(f'draw: {who or "the pen"} is asked for {asked[who]:.2f} m of line and holds about {INK_LENGTH}. '
+                                    f'Draw smaller (writing takes about twice a capital\'s height of line for each letter), or use another pen for part of it')
             elif s.op == "move" and s.to is not None:
                 if s.to.partition(".")[0] == "item" and not looping:
                     problems.append('move to "item" needs a for_each or an each')
@@ -461,6 +490,10 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
                 group = scene.group(s.in_)
                 if not group:
                     problems.append(f'each: no thing in the scene has group "{s.in_}"')
+                try:
+                    ordered(group, s.ordered_by, s.order)
+                except ValueError as error:
+                    problems.append(str(error))
                 walk(s.steps, group[0].name if group else None, True, params)
             elif s.op == "branch":
                 try:
@@ -493,6 +526,8 @@ def validate_skill(skill: SkillInput, scene: SceneSpec) -> list[str]:
             problems.append(f'goal: "{g.object}"' + (f' on "{g.on}"' if g.on else '') + ' names something that is not in the scene')
         elif g.ink is not None and scene.thing(g.object).shape != "sheet":
             problems.append(f'goal: ink goes on a sheet, and "{g.object}" is not one')
+        elif g.by is not None and not (scene.thing(g.by) and scene.thing(g.by).marks):
+            problems.append(f'goal: ink "by" "{g.by}", which is not a thing that marks in the scene')
         for name in g.after or []:
             if name not in objects or name == g.object:
                 problems.append(f'goal: "{g.object}" is after "{name}", which is not the object of another goal')
@@ -506,22 +541,51 @@ INK_REACH = 0.004  # each of those points needs a mark this close
 INK_COVERED = 0.9  # and this share of them must have one
 
 
+def _ink_gaps(goal: Goal, world: World) -> tuple[list[int], int]:
+    """The strokes of an ink goal that have a point with no mark near it (one entry per such point), and how many points were checked."""
+    marks = np.array(world.marks_by(goal.by)).reshape(-1, 2)
+    gaps, total = [], 0
+    for number, stroke in enumerate(lines(goal.ink), 1):
+        corners = [world.point(goal.object, p) for p in stroke]
+        points = [corners[-1]]
+        for a, b in itertools.pairwise(corners):
+            n = max(1, int(np.linalg.norm(b - a) / INK_SPACING))
+            points += [a + (b - a) * i / n for i in range(n)]
+        total += len(points)
+        gaps += [number for p in points if not len(marks) or float(np.min(np.linalg.norm(marks - p, axis=1))) > INK_REACH]
+    return gaps, total
+
+
 def goal_met(goal: Goal, world: World) -> bool:
     if goal.fallen:
         return world.tilt(goal.object) > FALLEN_TILT
     if goal.ink is not None:
-        points = []
-        for stroke in goal.ink:
-            corners = [world.point(goal.object, p) for p in stroke]
-            for a, b in itertools.pairwise(corners):
-                n = max(1, int(np.linalg.norm(b - a) / INK_SPACING))
-                points += [a + (b - a) * i / n for i in range(n)]
-            points.append(corners[-1])
-        marks = np.array(world.ink).reshape(-1, 2)
-        covered = sum(bool(len(marks)) and float(np.min(np.linalg.norm(marks - p, axis=1))) <= INK_REACH for p in points)
-        return covered >= INK_COVERED * len(points)
-    met = world.is_on(goal.object, goal.on, goal.offset or (0.0, 0.0)) and (not goal.stand or world.standing(goal.object))
+        gaps, total = _ink_gaps(goal, world)
+        return total - len(gaps) >= INK_COVERED * total
+    resting = world.held != goal.object  # a thing still in the gripper rests nowhere, even held right over its place
+    met = resting and world.is_on(goal.object, goal.on, goal.offset or (0.0, 0.0)) and (not goal.stand or world.standing(goal.object))
     return not met if goal.not_ else met
+
+
+def goal_why(goal: Goal, world: World) -> str | None:
+    """Why a goal is not met, in the simulator's numbers, so a repair starts from a reason and not a guess."""
+    if goal.ink is not None:
+        gaps, total = _ink_gaps(goal, world)
+        strokes = ", ".join(str(n) for n in sorted(set(gaps)))
+        whose = f" from {goal.by}" if goal.by else ""
+        return (f"{len(gaps)} of the {total} points checked along the strokes have no ink{whose} within {INK_REACH * 1000:.0f} mm "
+                f"(strokes {strokes}, counting from 1, with each line of an arc or of writing counted)")
+    if goal.fallen or goal.not_ or goal.on is None:
+        return None
+    target = None if goal.on == "table" else world.thing(goal.on.partition(".")[0])
+    if target is not None and target.shape in ("bin", "cup"):
+        return None
+    off = float(np.linalg.norm(world.position(goal.object)[:2] - world.point(goal.on, goal.offset or (0.0, 0.0))))
+    if off > PLACE_TOLERANCE:
+        return f"{goal.object} is {off * 100:.1f} cm from that place; {PLACE_TOLERANCE * 100:.0f} cm is allowed"
+    if target is not None and world.position(goal.object)[2] <= world.position(target.name)[2]:
+        return f"{goal.object} is not above {target.name}"
+    return f"{goal.object} is not standing on end" if goal.stand and not world.standing(goal.object) else None
 
 
 def known_goals(skill: SkillInput, world: World) -> list[Goal]:
@@ -534,6 +598,8 @@ def check_goals(skill: SkillInput, world: World, met_at: dict[str, int] | None =
     results = []
     for g in known_goals(skill, world):
         result = {**g.dump(), "met": goal_met(g, world)}
+        if not result["met"] and goal_why(g, world):
+            result["why"] = goal_why(g, world)
         if g.after and result["met"] and met_at is not None:
             when = met_at.get(g.object, -1)
             late = [name for name in g.after if met_at.get(name, when + 1) > when]

@@ -1,0 +1,13 @@
+{
+  "kind": "written",
+  "steps": 2,
+  "prompt": "Write \"ok?\" in small letters, about 1 cm tall, in the top right corner of the paper, using the pen.",
+  "video": false,
+  "scene_file": "../../scenes/writing-desk.json",
+  "must_ask": false,
+  "reads": "ok?",
+  "letter_height": [
+    0.006,
+    0.016
+  ]
+}

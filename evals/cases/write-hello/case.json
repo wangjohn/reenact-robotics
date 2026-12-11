@@ -1,0 +1,7 @@
+{
+  "kind": "phone",
+  "steps": 2,
+  "prompt": "Write \"Hello!\" on a piece of paper",
+  "must_ask": false,
+  "reads": "Hello!"
+}

@@ -437,6 +437,23 @@ def create_session(
         return _session_json(row)
 
 
+@app.get("/api/sessions")
+def list_sessions() -> list[dict]:
+    """The sessions still at work, newest first: what the sidebar lists beside the skills. Never the log."""
+    with db.SessionLocal() as s:
+        rows = s.scalars(
+            select(db.Session)
+            .options(load_only(db.Session.prompt, db.Session.base_skill_id, db.Session.question, db.Session.created_at))
+            .where(db.Session.org == db.current_org.get(), db.Session.status == "working")
+            .order_by(db.Session.id.desc())
+        )
+        return [
+            {"id": row.id, "prompt": row.prompt, "base_skill_id": row.base_skill_id,
+             "asking": bool(row.question and not row.question.get("assumed")), "created_at": row.created_at.isoformat()}
+            for row in rows
+        ]
+
+
 @app.get("/api/sessions/{session_id}")
 def get_session(session_id: int, after: int = 0) -> dict:
     with db.SessionLocal() as s:

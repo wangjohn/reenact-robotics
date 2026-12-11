@@ -1,5 +1,8 @@
 /** The browser's view of the backend. Types mirror backend/reenact/api.py. */
 
+/** One stroke of a drawing: a line through points, a circle or part of one, or writing. */
+export type Stroke = [number, number][] | { arc: [number, number, number]; from?: number; to?: number } | { text: string; at?: [number, number]; height?: number; angle?: number };
+
 export type Step = {
   op: "pick" | "place" | "branch" | "push" | "draw" | "each" | "move" | "grip" | "wait" | "call";
   object?: string;
@@ -13,11 +16,13 @@ export type Step = {
   else?: Step[];
   /** push: which way, in degrees (0 is the robot's right, 90 away from it). */
   direction?: number;
-  /** draw: lines through points, in meters from the sheet's center. */
-  strokes?: [number, number][][];
+  /** draw: lines through points, arcs and writing, in meters from the sheet's center. */
+  strokes?: Stroke[];
   /** each: the group to loop over, and the steps run for every thing in it. */
   in?: string;
   steps?: Step[];
+  /** each: the property the things are taken in order of, such as "color". */
+  ordered_by?: string;
   /** move: to a place by role (with offset and height above its top), or by a distance [x, y, z] from here. */
   to?: string;
   height?: number;
@@ -76,7 +81,9 @@ export type Goal = {
   /** The thing must have been knocked over. */
   fallen?: boolean;
   /** Ink on this sheet must trace these strokes. */
-  ink?: [number, number][][];
+  ink?: Stroke[];
+  /** With ink: the pen or pencil that must have drawn it. */
+  by?: string;
   /** Goals (by object) that must be met first. */
   after?: string[];
   met?: boolean;
@@ -161,6 +168,9 @@ export type TeachingSession = {
   /** Seconds of work so far. */
   elapsed: number;
 };
+
+/** A session still at work, as the sidebar lists it. */
+export type RunningSession = { id: number; prompt: string; base_skill_id: number | null; asking: boolean; created_at: string };
 
 export type SceneGeom = {
   body: number;
@@ -249,6 +259,7 @@ export const api = {
     form.set("correction", `Try again from the video. ${why}`.trim());
     return json<TeachingSession>("/sessions", { method: "POST", body: form });
   },
+  sessions: () => json<RunningSession[]>("/sessions"),
   session: (id: number, after = 0) => json<TeachingSession>(`/sessions/${id}?after=${after}`),
   answer: (id: number, text: string) => post(`/sessions/${id}/answer`, { text }),
   note: (id: number, text: string) => post(`/sessions/${id}/note`, { text }),

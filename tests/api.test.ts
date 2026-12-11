@@ -29,6 +29,7 @@ test("calls go to the backend's routes with the right method and body", async ()
     ["GET /api/scenes", () => api.scenes(), "GET"],
     ["POST /api/scenes/4/shuffle", () => api.shuffleScene(4), "POST"],
     ["POST /api/scenes/4/move", () => api.moveThing(4, "pen", [0.1, 0.5]), "POST", { thing: "pen", pos: [0.1, 0.5] }],
+    ["GET /api/sessions", () => api.sessions(), "GET"],
     ["GET /api/skills/7", () => api.skill(7), "GET"],
     ["POST /api/skills/7/approve", () => api.approve(7), "POST"],
     ["POST /api/simulations", () => api.startSimulation({ skill_id: 7, scene_id: 4 }), "POST", { skill_id: 7, scene_id: 4 }],
