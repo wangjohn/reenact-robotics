@@ -1,69 +1,17 @@
 "use client";
 
-import { Check, Palette } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
-import { Button, Card } from "./ui";
+import { useSyncExternalStore } from "react";
 
-/** The trial layout (components/SessionViews.tsx, app/looks.css) beside the site as it is. */
-export const LOOKS = {
-  current: { label: "Current", line: "As the site is today" },
-  list: { label: "Skills down the side", line: "The sidebar is the skills: Approved, Needs review, Examples" },
-} as const;
-export type Look = keyof typeof LOOKS;
+/**
+ * Whether this browser is previewing the trial layout (components/SessionViews.tsx, app/looks.css). An address with
+ * ?preview=sidebar turns it on and ?preview=off turns it off: the inline script in app/layout.tsx remembers the choice
+ * and sets data-look on <html> before the first paint.
+ */
+export type Look = "current" | "list";
 
-const KEY = "reenact.look";
-const listeners = new Set<() => void>();
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
+const subscribe = () => () => {}; // it only changes with a page load
 const look = () => document.documentElement.dataset.look ?? null;
 
-/** The layout the site is drawn in. "current" unless the picker chose another. */
 export function useLook(): Look {
-  const name = useSyncExternalStore(subscribe, look, () => null);
-  return name && name in LOOKS ? (name as Look) : "current";
-}
-
-/** Draws the site in a look and remembers it, or with null puts the picker away. */
-function choose(name: string | null) {
-  if (name) {
-    document.documentElement.dataset.look = name;
-    localStorage.setItem(KEY, name);
-  } else {
-    delete document.documentElement.dataset.look;
-    localStorage.removeItem(KEY);
-  }
-  listeners.forEach((listener) => listener());
-}
-
-/** A small picker in the bottom-right corner for trying the layouts on the real pages. It only shows after an address with ?preview=sidebar was opened in this browser. */
-export function LookPicker() {
-  const current = useSyncExternalStore(subscribe, look, () => null);
-  const [open, setOpen] = useState(false);
-  if (current === null) return null;
-  return (
-    <div className="fixed right-3 bottom-3 z-50 flex flex-col items-end gap-2" data-testid="look-picker">
-      {open && (
-        <Card className="flex w-80 flex-col p-1.5 shadow-float">
-          {Object.entries(LOOKS).map(([name, { label, line }]) => (
-            <button key={name} aria-pressed={name === current} onClick={() => choose(name)} className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-ground">
-              <span className="flex-1">
-                <span className="font-medium">{label}</span>
-                <span className="block text-xs text-muted">{line}</span>
-              </span>
-              {name === current && <Check className="size-4 text-primary" />}
-            </button>
-          ))}
-          <button onClick={() => choose(null)} className="mt-1 rounded-md border-t border-line px-2.5 py-2 text-left text-xs text-muted hover:bg-ground">
-            Turn the preview off
-          </button>
-        </Card>
-      )}
-      <Button size="sm" className="shadow-float" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Palette className="size-4" />
-        {LOOKS[current as Look]?.label ?? "Look"}
-      </Button>
-    </div>
-  );
+  return useSyncExternalStore(subscribe, look, () => null) === "list" ? "list" : "current";
 }

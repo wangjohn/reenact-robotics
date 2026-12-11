@@ -1,6 +1,6 @@
 /*
  * The trial layout for the design system. Nothing here applies until <html> has data-look, which only the
- * picker (components/LookPicker.tsx, turned on by ?preview=sidebar) sets. Each look restates the tokens of
+ * inline script in app/layout.tsx (turned on by ?preview=sidebar) sets. Each look restates the tokens of
  * globals.css and adds a few rules for what tokens cannot say (density, pills, the sidebar).
  * When one is chosen, its values move into globals.css and the kit, and this file is deleted.
  */
@@ -77,6 +77,11 @@ html[data-look]:not([data-look="current"]) [data-wide] {
 html[data-look]:not([data-look="current"]) .rounded-card.border {
   border-color: transparent;
   box-shadow: 0 1px 2px rgb(26 26 25 / 0.05), 0 6px 20px rgb(26 26 25 / 0.05);
+}
+/* A card inside a card (the prompt box on Teach) stays a lined box: two floating layers read as one container too many. */
+html[data-look]:not([data-look="current"]) .rounded-card .rounded-card.border:not(.shadow-float) {
+  border-color: var(--color-line);
+  box-shadow: none;
 }
 html[data-look]:not([data-look="current"]) aside {
   border-color: transparent;

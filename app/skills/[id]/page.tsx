@@ -49,8 +49,13 @@ function Review({ skillId }: { skillId: number }) {
   const { busy, error, act } = useAction();
 
   const scene = sceneId ?? skill.data?.scene_id ?? null; // the scene the skill was written for, until shuffled
-  const player = useSimulationPlayer(simId, scene);
   const runs = useLoad(() => api.simulations(skillId), [skillId]);
+  // A skill opens on its result: the table as its newest passing run left it, which is what tells one skill from the
+  // next. Only on the table it was written for, and until the start is asked for.
+  const [fromStart, setFromStart] = useState(false);
+  const passed = (runs.data ?? []).find((r) => r.status === "completed" && r.n_frames > 0 && r.scene_id === scene && r.result !== null && r.result.score.met === r.result.score.total);
+  const result = !fromStart && sceneId === null && passed ? passed : null;
+  const player = useSimulationPlayer(simId, scene, result);
 
   // When a run starts or ends, the run list changes. When it ends, its record is on the skill's evidence too.
   const reloadSkill = skill.reload;
@@ -138,7 +143,7 @@ function Review({ skillId }: { skillId: number }) {
   return (
     <main className="flex min-h-dvh flex-col gap-4 p-4 lg:h-dvh lg:flex-row lg:gap-6 lg:p-6">
       <section className="relative h-[55dvh] shrink-0 overflow-hidden rounded-card border border-line bg-white lg:h-auto lg:flex-1" data-testid="stage">
-        {stageScene && <BenchView sceneId={stageScene} poses={player.poses} cinematic={cinematic} onMove={simId === null && !busy ? move : undefined} />}
+        {stageScene && <BenchView sceneId={stageScene} poses={player.poses} cinematic={cinematic} onMove={simId === null && !result && !busy ? move : undefined} />}
 
         <div className="absolute top-4 left-4 max-w-[calc(100%-2rem)]">
           <BackCard title={title(s.name)} detail={`Version ${s.version}`} example={isExample(s)}>
@@ -195,6 +200,16 @@ function Review({ skillId }: { skillId: number }) {
               </Button>
               <Button variant="primary" size="sm" disabled={running || busy} onClick={() => void tryNewLayout()}>
                 Try a new layout
+              </Button>
+            </Card>
+          )}
+          {simId === null && result && (
+            <Card className="flex items-center gap-3 p-2 pl-4 shadow-float" data-testid="result-line">
+              <p className="min-w-0 flex-1 truncate text-sm">
+                <span className="font-semibold">The result.</span> <span className="text-muted">The table as run {result.id} left it.</span>
+              </p>
+              <Button size="sm" onClick={() => setFromStart(true)}>
+                See the start
               </Button>
             </Card>
           )}
