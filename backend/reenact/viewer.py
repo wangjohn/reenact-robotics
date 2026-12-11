@@ -124,10 +124,44 @@ CAMERAS = {
 
 def render(world: World, camera: str = "front", width: int = 960, height: int = 600) -> Image.Image | None:
     """A picture from MuJoCo's own renderer. Returns None when no OpenGL is available."""
-    lookat, distance, azimuth, elevation = CAMERAS[camera]
+    return _render(world, *CAMERAS[camera], plan=camera == "top", width=width, height=height)
+
+
+def closeup(world: World, width: int = 960, height: int = 600) -> Image.Image | None:
+    """The paper from straight above, filling the picture, turned as the plan is. None when nothing is drawn, or with no OpenGL.
+    From the other cameras a drawing is a few pixels high, too small to read or to see which stroke is off."""
+    sheets = [t for t in world.scene.things if t.shape == "sheet"]
+    if not world.ink or not sheets:
+        return None
+    corners = np.array([world.point(t.name, (x * t.size[0] / 2, y * t.size[1] / 2)) for t in sheets for x in (-1, 1) for y in (-1, 1)])
+    low, high = corners.min(axis=0), corners.max(axis=0)
+    across, up = (high - low) * 1.15  # a margin, so the edges of the paper show
+    tall = max(up, across * height / width)  # what the picture must show from top to bottom, in meters
+    distance = tall / (2 * math.tan(math.radians(world.model.vis.global_.fovy) / 2))
+    return _render(world, [*(low + high) / 2, 0.0], distance, 90.0, -90.0, plan=True, width=width, height=height)
+
+
+def pictures(world: World) -> list[Image.Image]:
+    """The world from each camera, then the close-up of the paper when something is drawn. Empty with no OpenGL."""
+    return [image for image in (*(render(world, camera) for camera in CAMERAS), closeup(world)) if image is not None]
+
+
+def keepsake(views: list[Image.Image]) -> Image.Image | None:
+    """The one picture kept of a moment, from `pictures`: the view from the front, and under it the close-up of the paper
+    when there is one. None when there are no pictures."""
+    if len(views) <= len(CAMERAS):
+        return views[0] if views else None
+    front, close = views[0], views[-1]
+    both = Image.new("RGB", (front.width, front.height + close.height))
+    both.paste(front, (0, 0))
+    both.paste(close, (0, front.height))
+    return both
+
+
+def _render(world: World, lookat, distance: float, azimuth: float, elevation: float, *, plan: bool, width: int, height: int) -> Image.Image | None:
     cam = mujoco.MjvCamera()
     cam.lookat[:], cam.distance, cam.azimuth, cam.elevation = lookat, distance, azimuth, elevation
-    cam.orthographic = camera == "top"  # a flat plan view: perspective makes a tower look off-center
+    cam.orthographic = plan  # a flat plan view: perspective makes a tower look off-center
     with _render_lock:  # an OpenGL context belongs to one thread at a time
         try:
             renderer = mujoco.Renderer(world.model, height, width)
@@ -136,7 +170,7 @@ def render(world: World, camera: str = "front", width: int = 960, height: int = 
         try:
             mujoco.mj_forward(world.model, world.data)
             option = mujoco.MjvOption()
-            if camera == "top":  # a plan of the table: no arm in the way, and no shadows, which read as extra things
+            if plan:  # a plan of the table: no arm in the way, and no shadows, which read as extra things
                 option.geomgroup[:] = [g == THING_GROUP for g in range(6)]
                 renderer.scene.flags[mujoco.mjtRndFlag.mjRND_SHADOW] = False
             renderer.update_scene(world.data, cam, option)
